@@ -1,15 +1,18 @@
-FROM php:8.3-apache
+ARG PHP_VERSION=8.5
+FROM php:${PHP_VERSION}-apache
+
+ARG PHP_FIREBIRD_VERSION=v6.1.1
 
 RUN apt-get update && apt-get install -y \
     firebird-dev \
     git \
     autoconf \
     build-essential \
-    && git clone https://github.com/FirebirdSQL/php-firebird.git /tmp/php-firebird \
+    && git clone --branch ${PHP_FIREBIRD_VERSION} --depth 1 https://github.com/FirebirdSQL/php-firebird.git /tmp/php-firebird \
     && cd /tmp/php-firebird \
     && phpize \
     && ./configure \
-    && make \
+    && make -j"$(nproc)" \
     && make install \
     && docker-php-ext-install pdo_firebird \
     && docker-php-ext-enable interbase \

@@ -35,15 +35,15 @@ function get_triggers($oldtriggers)
         $tsource = '';
         if ((isset($oldtriggers[$name]) &&  $display == 'open')
         ||  isset($_POST['acc_trigger_mod'])) {
-            $bid = fbird_blob_open($obj->TSOURCE);
-            $arr = fbird_blob_info($obj->TSOURCE);
+            $bid = fbird_blob_open($dbhandle, $obj->TSOURCE);
+            $arr = fbird_blob_info($dbhandle, $obj->TSOURCE);
 
             // $arr[0] holds the blob length
-            $tsource = fbird_blob_get($bid, $arr[0]);
+            $tsource = (!empty($arr[0]) && $arr[0] > 0) ? fbird_blob_get($bid, (int) $arr[0]) : '';
             fbird_blob_close($bid);
 
             // discard the 'AS ' from the source-string
-            $tsource = substr(trim($tsource), 3);
+            $tsource = substr(trim((string) $tsource), 3);
         }
         $triggers[$name] = array('table' => trim($obj->TNAME),
                                  'phase' => get_trigger_phase($obj->TTYPE),
@@ -137,7 +137,7 @@ function get_opened_trigger($name, $trigger, $url)
 
     $html = <<<EOT
         <nobr>
-          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="${ptitle_strings['Close']}" title="${ptitle_strings['Close']}"></span> $name</a>
+          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $name</a>
         </nobr>
         <nobr>
         <table>
@@ -147,20 +147,20 @@ function get_opened_trigger($name, $trigger, $url)
             <td>
               <table class="table table-bordered">
                 <tr>
-                  <th>${acc_strings['Table']}</th>
-                  <th>${acc_strings['Phase']}</th>
-                  <th>${acc_strings['Type']}</th>
-                  <th>${acc_strings['Pos']}</th>
-                  <th>${acc_strings['Status']}</th>
-                  <th>${acc_strings['Source']}</th>
+                  <th>{$acc_strings['Table']}</th>
+                  <th>{$acc_strings['Phase']}</th>
+                  <th>{$acc_strings['Type']}</th>
+                  <th>{$acc_strings['Pos']}</th>
+                  <th>{$acc_strings['Status']}</th>
+                  <th>{$acc_strings['Source']}</th>
                 </tr>
                 <tr>
-	          <td valign="top">${trigger['table']}</td>
-	          <td valign="top">${trigger['phase']}</td>
+	          <td valign="top">{$trigger['table']}</td>
+	          <td valign="top">{$trigger['phase']}</td>
 	          <td valign="top">$type_str</td>
-	          <td valign="top">${trigger['pos']}</td>
-	          <td valign="top">${trigger['status']}</td>
-	          <td valign="top"><pre>${trigger['source']}</pre></td>
+	          <td valign="top">{$trigger['pos']}</td>
+	          <td valign="top">{$trigger['status']}</td>
+	          <td valign="top"><pre>{$trigger['source']}</pre></td>
                 </tr>
               </table>
             </td>
@@ -188,11 +188,11 @@ function get_trigger_source($name)
     $obj = fbird_fetch_object($res);
 
     if (is_object($obj)) {
-        $bid = fbird_blob_open($obj->TSOURCE);
-        $arr = fbird_blob_info($obj->TSOURCE);
+        $bid = fbird_blob_open($dbhandle, $obj->TSOURCE);
+        $arr = fbird_blob_info($dbhandle, $obj->TSOURCE);
 
         // $arr[0] holds the blob length
-        $tsource = trim(fbird_blob_get($bid, $arr[0]));
+        $tsource = (!empty($arr[0]) && $arr[0] > 0) ? trim((string) fbird_blob_get($bid, (int) $arr[0])) : '';
         fbird_blob_close($bid);
 
         // discard the 'AS ' from the source-string
@@ -371,11 +371,12 @@ function toggle_all_triggers($triggers, $status)
 //
 function have_active_trigger($triggers, $table, $phase, $type = null)
 {
-    $func = '$a["table"]=="'.$table.'"  && $a["status"] == "Active" && $a["phase"]=="'.$phase.'"'
-          .($type != null ? ' && in_array("'.$type.'", $a["type"])' : '')
-          .';';
-
-    $trigger = array_filter($triggers, function($a) {return $func;});
+    $trigger = array_filter($triggers, function ($a) use ($table, $phase, $type) {
+        return $a['table'] == $table
+            && $a['status'] == 'Active'
+            && $a['phase'] == $phase
+            && ($type === null || in_array($type, $a['type']));
+    });
 
     return !empty($trigger);
 }

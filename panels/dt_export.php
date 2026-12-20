@@ -113,6 +113,14 @@ if ($s_connected):
                                             <?php echo get_textfield('dt_export_time', 10, 255, $s_export['general']['time']); ?>
                                         </td>
                                     </tr>
+                                    <tr>
+                                        <td>
+                                            <?php echo $dt_strings['IgnoreBlobs']."\n"; ?>
+                                        </td>
+                                        <td>
+                                            <?php echo get_checkbox('dt_export_ignore_blobs', '1', !empty($s_export['general']['ignore_blobs'])); ?>
+                                        </td>
+                                    </tr>
                                 </table>
                             </td>
                         </tr>

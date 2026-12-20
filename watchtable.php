@@ -121,13 +121,17 @@ function init_edit_values($edit_where, $fields)
     $quote = identifier_quote($GLOBALS['s_login']['dialect']);
     $sql = 'SELECT * FROM '.$quote.$edit_where['table'].$quote.' '.$edit_where['where'];
     $res = fbird_query($GLOBALS['dbhandle'], $sql) or fb_error();
-    if ($row = fbird_fetch_assoc($res, IBASE_TEXT)) {
+    if ($row = fbird_fetch_assoc($res, IBASE_FETCH_BLOBS)) {
         fbird_free_result($res);
         foreach ($fields as $field) {
             if (isset($field['comp'])) {
                 $values[] = $field['csource'];
             } else {
-                $values[] = $row[$field['name']];
+                $val = $row[$field['name']];
+                if (is_string($val)) {
+                    $val = fb_to_html_charset($val);
+                }
+                $values[] = $val;
             }
         }
     } else {

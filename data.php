@@ -163,7 +163,7 @@ if (have_panel_permissions($s_login['user'], 'dt_enter', true)
             // blob from textarea
             elseif (!empty($value)) {
                 $bhandle = fbird_blob_create($dbhandle) or die('cannot create blob: '.__FILE__.', '.__LINE__);
-                fbird_blob_add($bhandle, $value);
+                fbird_blob_add($bhandle, html_to_fb_charset($value));
                 $bstr = fbird_blob_close($bhandle);
                 $bindargs[] = $bstr;
             } else {
@@ -219,15 +219,17 @@ if (have_panel_permissions($s_login['user'], 'dt_export', true)) {
 
     if (isset($_POST['dt_export_doit'])) {
         $s_export = get_export_form_data($s_export);
-        list($warning, $error) = check_export_form_data($s_export);
+        list($error, $warning) = check_export_form_data($s_export);
 
         if (empty($error)  &&  empty($warning)) {
 
             // display result in an iframe by iframe_content.php
             if ($s_export['target']['option'] == 'screen') {
 
-                // remove pending dbstat-jobs from session
-                $s_iframejobs = array_filter($s_iframejobs, function($a) {return '$a["job"]!="export";';});
+                // remove pending export-jobs from session
+                $s_iframejobs = array_filter($s_iframejobs, function ($a) {
+                    return $a['job'] != 'export';
+                });
 
                 $iframekey_export = md5(uniqid('export'));
                 $s_iframejobs[$iframekey_export] = array('job' => 'export',
@@ -286,14 +288,7 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
 
         $sql = 'INSERT INTO '.$itable.'('.implode(', ', $col_names).')'
                               .' VALUES ('.implode(', ', array_fill(0, count($col_names), '?')).')';
-        $query = fbird_prepare($sql) or fb_error(__FILE__, __LINE__, $sql);
-
-        // string of variablenames needed for fbird_execute()
-        $var_string = '';
-        foreach (array_keys($col_names) as $idx) {
-            $var_string .= '$data['.$idx.'],';
-        }
-        $var_string = substr($var_string, 0, -1);
+        $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
 
         // find indexes of blob fields and NULL-able fields
         $blob_fields = array();
@@ -314,7 +309,7 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
         // assemble the INSERT-query for putting all values into the selected table,
         // but omit blob fields and computed fields
         $csv_cnt = 0;
-        while ($data = fgetcsv($ihandle, MAX_CSV_LINE)) {
+        while ($data = fgetcsv($ihandle, MAX_CSV_LINE, ',', '"', '')) {
 
             // handle NULL values
             if (!empty($null_fields)) {
@@ -338,8 +333,8 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
                 }
             }
 
-            call_user_func_array('fbird_execute', array_merge(array($query), $data))
-                or $fb_error = fb_error(__FILE__, __LINE__, $query);
+            fbird_execute($query, ...array_values($data))
+                or $fb_error = fb_error(__FILE__, __LINE__, $sql);
 
             // an error occurs during the import
             if (!empty($fb_error)) {
@@ -347,6 +342,7 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
             }
             ++$csv_cnt;
         }
+        fbird_free_query($query);
         fclose($ihandle);
         $sql = '';
 

@@ -61,10 +61,8 @@ foreach ($panels as $nr => $panel) {
 }
 
 // close the db connection
-if (isset($dbhandle)  &&  is_resource($dbhandle)) {
-    // fbird_close() chrashes the apache-process,
-    // this was a bug in some revisions of the ibase-module
-    //    fbird_close($dbhandle);
+if (isset($dbhandle) && is_resource($dbhandle)) {
+    fbird_close($dbhandle);
 }
 
 if (DEBUG_HTML) {

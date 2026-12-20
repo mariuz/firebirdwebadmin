@@ -5,7 +5,7 @@
 [![Crowdin](https://d322cqt584bo4o.cloudfront.net/firebirdwebadmin/localized.svg)](https://crowdin.com/project/firebirdwebadmin)
 [![Code Climate](https://codeclimate.com/github/mariuz/firebirdwebadmin/badges/gpa.svg)](https://codeclimate.com/github/mariuz/firebirdwebadmin)
 [![License: GPL v2](https://img.shields.io/badge/License-GPL%20v2-blue.svg)](https://opensource.org/licenses/GPL-2.0)
-[![PHP Version](https://img.shields.io/badge/php-%3E%3D%205.5-8892bf.svg)](https://php.net)
+[![PHP Version](https://img.shields.io/badge/php-%3E%3D%208.3-8892bf.svg)](https://php.net)
 
 ---
 
@@ -37,10 +37,10 @@
 
 ## 📋 Requirements
 
-* **PHP:** Version 5.5 or higher (PHP 7.x and 8.x recommended).
-  * Must be compiled with `pdo_firebird` or `interbase` support.
-  * `pcre` support enabled.
-* **Database:** Firebird 2.x, 3.x, or 4.x.
+* **PHP:** Version 8.3 or higher (tested on PHP 8.3, 8.4, 8.5, and 8.6).
+  * Must have the Firebird PHP driver ([FirebirdSQL/php-firebird](https://github.com/FirebirdSQL/php-firebird) 6.1+) (`interbase` extension) enabled.
+  * `mbstring` or `iconv` extension recommended for non-UTF-8 database character set conversion.
+* **Database:** Firebird 2.5, 3.0, 4.0, or 5.0.
 * **Web Server:** Apache 2.x, Nginx, or any server with PHP support.
 * **Operating System:** Linux (tested), Windows (compatible).
 

@@ -69,7 +69,13 @@ $fieldtypes = array(7 => 'SMALLINT',
            13 => 'TIME',
            14 => 'CHAR',
            16 => 'INT64',
+           23 => 'BOOLEAN',
+           24 => 'DECFLOAT(16)',
+           25 => 'DECFLOAT(34)',
+           26 => 'INT128',
            27 => 'DOUBLE',
+           28 => 'TIME WITH TIME ZONE',
+           29 => 'TIMESTAMP WITH TIME ZONE',
            35 => 'TIMESTAMP',
            37 => 'VARCHAR',
            40 => 'CSTRING',
@@ -83,7 +89,13 @@ function get_datatypes($server_family = null, $server_version = null)
     $datatypes = array(7 => 'SMALLINT',
                        8 => 'INTEGER',
                        10 => 'FLOAT',
+                       23 => 'BOOLEAN',
+                       24 => 'DECFLOAT(16)',
+                       25 => 'DECFLOAT(34)',
+                       26 => 'INT128',
                        27 => 'DOUBLE',
+                       28 => 'TIME WITH TIME ZONE',
+                       29 => 'TIMESTAMP WITH TIME ZONE',
                        701 => 'DECIMAL',
                        702 => 'NUMERIC',
                        14 => 'CHARACTER',
@@ -97,6 +109,73 @@ function get_datatypes($server_family = null, $server_version = null)
                        );
 
     return $datatypes;
+}
+
+//
+// Map Firebird character set names to PHP mbstring/iconv encoding names
+//
+function firebird_charset_to_php_encoding($fb_charset)
+{
+    if (empty($fb_charset)) {
+        return null;
+    }
+
+    $key = strtoupper(trim((string) $fb_charset));
+    $map = array(
+        'UTF8' => 'UTF-8',
+        'UNICODE_FSS' => 'UTF-8',
+        'ASCII' => 'ASCII',
+        'NONE' => null,
+        'OCTETS' => null,
+        'ISO8859_1' => 'ISO-8859-1',
+        'ISO8859_2' => 'ISO-8859-2',
+        'ISO8859_3' => 'ISO-8859-3',
+        'ISO8859_4' => 'ISO-8859-4',
+        'ISO8859_5' => 'ISO-8859-5',
+        'ISO8859_6' => 'ISO-8859-6',
+        'ISO8859_7' => 'ISO-8859-7',
+        'ISO8859_8' => 'ISO-8859-8',
+        'ISO8859_9' => 'ISO-8859-9',
+        'ISO8859_13' => 'ISO-8859-13',
+        'WIN1250' => 'Windows-1250',
+        'WIN1251' => 'Windows-1251',
+        'WIN1252' => 'Windows-1252',
+        'WIN1253' => 'Windows-1253',
+        'WIN1254' => 'Windows-1254',
+        'WIN1255' => 'Windows-1255',
+        'WIN1256' => 'Windows-1256',
+        'WIN1257' => 'Windows-1257',
+        'WIN1258' => 'Windows-1258',
+        'DOS437' => 'CP437',
+        'DOS737' => 'CP737',
+        'DOS775' => 'CP775',
+        'DOS850' => 'CP850',
+        'DOS852' => 'CP852',
+        'DOS857' => 'CP857',
+        'DOS858' => 'CP858',
+        'DOS860' => 'CP860',
+        'DOS861' => 'CP861',
+        'DOS862' => 'CP862',
+        'DOS863' => 'CP863',
+        'DOS864' => 'CP864',
+        'DOS865' => 'CP865',
+        'DOS866' => 'CP866',
+        'DOS869' => 'CP869',
+        'KOI8R' => 'KOI8-R',
+        'KOI8U' => 'KOI8-U',
+        'BIG_5' => 'BIG-5',
+        'GB_2312' => 'EUC-CN',
+        'GBK' => 'GBK',
+        'GB18030' => 'GB18030',
+        'EUCJ_0208' => 'EUC-JP',
+        'SJIS_0208' => 'SJIS',
+        'CP943C' => 'CP932',
+        'KSC_5601' => 'EUC-KR',
+        'TIS620' => 'TIS-620',
+        'CYRL' => 'Windows-1251',
+    );
+
+    return array_key_exists($key, $map) ? $map[$key] : null;
 }
 
 $fk_actions = array(0 => 'NO ACTION',
@@ -113,6 +192,7 @@ $server_types = array('other',
                       'FB_3.0',
                       'FB_3.5',
                       'FB_4.0',
+                      'FB_5.0',
                       );
 
 //

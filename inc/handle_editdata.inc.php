@@ -74,7 +74,7 @@ foreach ($_POST as $name => $value) {
                         // blob from textarea
                         elseif (!empty($value)) {
                             $bhandle = fbird_blob_create($dbhandle) or die('cannot create blob: '.__FILE__.', '.__LINE__);
-                            fbird_blob_add($bhandle, $value);
+                            fbird_blob_add($bhandle, html_to_fb_charset($value));
                             $bstr = fbird_blob_close($bhandle);
                             $bindargs[] = $bstr;
                         } else {

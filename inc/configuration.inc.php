@@ -149,6 +149,9 @@ define('COLOR_SECONDROW',       '#E0E0E0');
 define('SESSION_NAME', 'firebirdwebadmin');         // session name to use
 
 # transaction parameters used for the calls of fbird_trans()
+if (!defined('IBASE_FETCH_BLOBS') && defined('IBASE_TEXT')) {
+    define('IBASE_FETCH_BLOBS', IBASE_TEXT);
+}
 define('TRANS_READ', IBASE_COMMITTED | IBASE_NOWAIT | IBASE_READ);
 define('TRANS_WRITE', IBASE_COMMITTED | IBASE_NOWAIT | IBASE_WRITE);
 
@@ -168,5 +171,5 @@ if ('' != SESSION_NAME && PHP_SAPI !== 'cli') {
 }
 
 if (DEBUG === true) {
-    error_reporting(E_ALL | E_NOTICE | E_STRICT);
+    error_reporting(E_ALL);
 }

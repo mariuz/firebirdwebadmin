@@ -96,27 +96,17 @@ if (isset($_POST['sql_run'])  ||
         exit();
     }
 
+    $isql_flag = false;
+
     // remove empty lines from userinput and put the statements into $lines[]
     if (isset($_POST['sql_run'])  ||
         isset($_POST['sql_execute'])) {
-        $lines = explode(';', $sql_script);
+        $lines = split_sql_statements($sql_script);
 
-        //remove whitespace and empty lines
-        foreach ($lines as $idx => $cmd) {
-            $cmd = trim($cmd);
-            if ($cmd == '') {
-                array_splice($lines, $idx, 1);
-                continue;
-            }
-            $lines[$idx] = $cmd;
-
-            // execute the whole script through isql, if it contains a CREATE DATABASE, PROCEDURE or TRIGGER
-            if (preg_match('/^CREATE(\s)+(DATABASE|SCHEMA|PROCEDURE|TRIGGER)/i', $cmd)) {
+        foreach ($lines as $cmd) {
+            // execute the whole script through isql, if it contains CREATE DATABASE or CREATE SCHEMA
+            if (preg_match('/^CREATE\s+(DATABASE|SCHEMA)\b/i', $cmd)) {
                 $isql_flag = true;
-
-                if ($cmd{(strlen($cmd) - 1)} != ';') {
-                    $lines[$idx] .= ';';
-                }
             }
 
             // empty the sql buffer if the script contains one or more select statements
@@ -147,7 +137,7 @@ if (isset($_POST['sql_run'])  ||
     }
 
     // execute command/script by isql
-    if (isset($isql_flag)  &&  empty($error)) {
+    if ($isql_flag === true  &&  empty($error)) {
         list($binary_output, $binary_error) = isql_execute($sql_script);
 
         $s_sql['buffer'] = '';
@@ -164,20 +154,33 @@ if (isset($_POST['sql_run'])  ||
         foreach ($lines as $lnr => $cmd) {
             $cnt = 0;
             $trans = fbird_trans(TRANS_WRITE, $dbhandle);
-            $res = @fbird_query($trans, $cmd)
-                or $fb_error = fbird_errmsg();
+            $res = @fbird_query($trans, html_to_fb_charset($cmd));
+            if ($res === false) {
+                $fb_error = fbird_errmsg();
+                fbird_rollback($trans);
+                continue;
+            }
 
-            // if sql_output-panel is open         
+            // if sql_output-panel is open
             $idx = get_panel_index($s_sql_panels, 'sql_output');
             if ($s_sql_panels[$idx][2] == 'open') {
 
-                // if the query have result rows
+                // if the query has result rows
                 if (is_resource($res) && @fbird_num_fields($res) > 0) {
-                    $fieldinfo[$lnr] = get_field_info($res);
+                    $fieldinfo[$lnr] = get_field_info($res, $trans);
 
                     // save the rows for the output in the sql_output panel
                     while ($row = fbird_fetch_object($res)) {
-                        $results[$lnr][] = get_object_vars($row);
+                        $row_vars = get_object_vars($row);
+                        $col_nr = 0;
+                        foreach ($row_vars as $col_key => $col_val) {
+                            if ($col_val !== null && isset($fieldinfo[$lnr][$col_nr]['type']) && $fieldinfo[$lnr][$col_nr]['type'] == 'BLOB') {
+                                $subtype = isset($fieldinfo[$lnr][$col_nr]['blob_subtype']) ? $fieldinfo[$lnr][$col_nr]['blob_subtype'] : null;
+                                $row_vars[$col_key] = resolve_sql_blob_value($trans, $col_val, $subtype);
+                            }
+                            ++$col_nr;
+                        }
+                        $results[$lnr][] = $row_vars;
                         ++$cnt;
                         if ($cnt >= SHOW_OUTPUT_ROWS
                         &&  !isset($_POST['sql_display_all'])) {
@@ -185,6 +188,7 @@ if (isset($_POST['sql_run'])  ||
                             break;
                         }
                     }
+                    fbird_free_result($res);
                 }
             }
             fbird_commit($trans);
@@ -231,22 +235,30 @@ require './inc/script_end.inc.php';
 //
 function get_result_table($result, $fieldinfo, $idx)
 {
+    $headers = array();
+    foreach (array_keys($result[0]) as $col_name) {
+        $headers[] = fb_escape_html($col_name);
+    }
+
     $table = '<table class="table table-bordered table-hover" id="resulttable_'.$idx."\">\n"
             ."   <thead><tr align=\"left\">\n"
-            .'      <th>'.implode('</th><th>', array_keys($result[0]))."</th>\n"
+            .'      <th>'.implode('</th><th>', $headers)."</th>\n"
             ."   </tr></thead>\n";
 
-    $cnt = count($result[0]);
     foreach ($result as $row) {
         $table .= "   <tr>\n";
         $nr = 0;
         foreach ($row as $val) {
             if ($val === null) {
                 $val = '<i>NULL</i>';
-            } elseif ($fieldinfo[$nr]['type'] == 'BLOB' && !empty($val)) {
+            } elseif (is_array($val) && !empty($val['__is_binary_blob'])) {
+                $val = '<i>BLOB</i>';
+            } elseif (is_array($val) && array_key_exists('__blob_text', $val)) {
+                $val = fb_escape_html(trim((string) $val['__blob_text']));
+            } elseif (isset($fieldinfo[$nr]['type']) && $fieldinfo[$nr]['type'] == 'BLOB' && !empty($val)) {
                 $val = '<i>BLOB</i>';
             } else {
-                $val = trim($val);
+                $val = fb_escape_html(trim((string) $val));
             }
             $table .= '      <td>&nbsp;'.$val."</td>\n";
             ++$nr;
@@ -272,15 +284,116 @@ function sql_export_button($idx)
 }
 
 //
-// get informations for the fields of a result set
+// get informations for the fields of a result set, including BLOB subtypes
 //
-function get_field_info($res)
+function get_field_info($res, $trans = null)
 {
+    global $dbhandle;
+
     $info = array();
     $num = fbird_num_fields($res);
+    $blob_lookups = array();
+
     for ($i = 0; $i < $num; ++$i) {
-        $info[] = fbird_field_info($res, $i);
+        $field = fbird_field_info($res, $i);
+        $field['blob_subtype'] = null;
+        if (isset($field['type']) && $field['type'] == 'BLOB' && !empty($field['relation']) && !empty($field['name'])) {
+            $blob_lookups[$i] = array(
+                'relation' => trim($field['relation']),
+                'name' => trim($field['name']),
+            );
+        }
+        $info[] = $field;
+    }
+
+    if (!empty($blob_lookups) && (is_resource($trans) || is_resource($dbhandle))) {
+        $conditions = array();
+        foreach ($blob_lookups as $lookup) {
+            $rel = fb_escape_string($lookup['relation']);
+            $col = fb_escape_string($lookup['name']);
+            $conditions[] = "(RF.RDB\$RELATION_NAME = '{$rel}' AND RF.RDB\$FIELD_NAME = '{$col}')";
+        }
+        $meta_sql = 'SELECT TRIM(RF.RDB$RELATION_NAME) AS REL_NAME, TRIM(RF.RDB$FIELD_NAME) AS FLD_NAME, F.RDB$FIELD_SUB_TYPE AS SUB_TYPE'
+                  . ' FROM RDB$RELATION_FIELDS RF'
+                  . ' INNER JOIN RDB$FIELDS F ON F.RDB$FIELD_NAME = RF.RDB$FIELD_SOURCE'
+                  . ' WHERE ' . implode(' OR ', $conditions);
+        $link = is_resource($trans) ? $trans : $dbhandle;
+        $meta_res = @fbird_query($link, $meta_sql);
+        if (is_resource($meta_res)) {
+            $subtypes = array();
+            while ($mrow = fbird_fetch_object($meta_res)) {
+                $key = trim($mrow->REL_NAME) . '.' . trim($mrow->FLD_NAME);
+                $subtypes[$key] = isset($mrow->SUB_TYPE) ? (int) $mrow->SUB_TYPE : 0;
+            }
+            fbird_free_result($meta_res);
+
+            foreach ($blob_lookups as $idx => $lookup) {
+                $key = $lookup['relation'] . '.' . $lookup['name'];
+                if (array_key_exists($key, $subtypes)) {
+                    $info[$idx]['blob_subtype'] = $subtypes[$key];
+                }
+            }
+        }
     }
 
     return $info;
+}
+
+//
+// Resolve a BLOB column value on the SQL page: convert text BLOBs (SUB_TYPE 1 or
+// printable text expressions) to text, while keeping binary BLOBs as a BLOB marker.
+//
+function resolve_sql_blob_value($trans, $blob_id, $subtype = null, $max_bytes = 65536)
+{
+    if ($blob_id === null || $blob_id === '') {
+        return $blob_id;
+    }
+
+    // Explicitly binary BLOB (SUB_TYPE 0 or non-text subtype)
+    if ($subtype !== null && $subtype !== 1) {
+        return array('__is_binary_blob' => true);
+    }
+
+    $blob_info = @fbird_blob_info($trans, $blob_id);
+    if ($blob_info === false) {
+        return array('__is_binary_blob' => true);
+    }
+
+    $blob_length = isset($blob_info[0]) ? (int) $blob_info[0] : 0;
+    if ($blob_length === 0) {
+        return array('__blob_text' => '');
+    }
+
+    // For unknown subtype (e.g. CAST expression), skip oversized blobs
+    if ($subtype === null && $blob_length > $max_bytes) {
+        return array('__is_binary_blob' => true);
+    }
+
+    $blob_handle = @fbird_blob_open($trans, $blob_id);
+    if ($blob_handle === false) {
+        return array('__is_binary_blob' => true);
+    }
+
+    $read_limit = min($blob_length, $max_bytes);
+    $content = '';
+    $remaining = $read_limit;
+    while ($remaining > 0) {
+        $chunk = @fbird_blob_get($blob_handle, min($remaining, 8192));
+        if ($chunk === false || $chunk === '') {
+            break;
+        }
+        $content .= $chunk;
+        $remaining -= strlen($chunk);
+    }
+    fbird_blob_close($blob_handle);
+
+    if ($subtype === null && !is_text_blob_content($content)) {
+        return array('__is_binary_blob' => true);
+    }
+
+    if ($blob_length > $max_bytes) {
+        $content .= '...';
+    }
+
+    return array('__blob_text' => $content);
 }

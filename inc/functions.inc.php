@@ -96,7 +96,7 @@ function get_datatype($type, $subtype)
     }
 
     if ($subtype == 0 or $subtype == null or $type == 261 or $type == 14) {
-        return $datatypes[$type];
+        return isset($datatypes[$type]) ? $datatypes[$type] : 'unknown';
     } elseif ($subtype == 1) {
         return 'NUMERIC';
     } elseif ($subtype == 2) {
@@ -661,11 +661,18 @@ function db_connect()
     global $s_login;
 
     $db_path = ($s_login['host'] == '') ? $s_login['database'] : $s_login['host'] . ':' . $s_login['database'];
-    $cfunc = 'fbird_connect';
 
+    $dbh = fbird_connect(
+        (string) $db_path,
+        (string) ($s_login['user'] ?? ''),
+        (string) ($s_login['password'] ?? ''),
+        (string) ($s_login['charset'] ?? ''),
+        (int) ($s_login['cache'] ?? 0),
+        (int) ($s_login['dialect'] ?? 0),
+        (string) ($s_login['role'] ?? '')
+    );
 
-    if ($dbh = $cfunc($db_path, $s_login['user'], $s_login['password'], $s_login['charset'], $s_login['cache'], $s_login['dialect'], $s_login['role'])) {
-
+    if ($dbh) {
         return $dbh;
     }
 
@@ -715,14 +722,15 @@ function get_blob_content($sql)
 
     $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
     $row = fbird_fetch_row($res);
-    if ($blob_handle = @fbird_blob_open($row[0])) {
-        $blob_info = fbird_blob_info($row[0]);
-        $blob_length = $blob_info[0];
-        $blob = fbird_blob_get($blob_handle, $blob_length);
+    if ($row && $row[0] !== null && ($blob_handle = @fbird_blob_open($dbhandle, $row[0]))) {
+        $blob_info = fbird_blob_info($dbhandle, $row[0]);
+        $blob_length = isset($blob_info[0]) ? (int) $blob_info[0] : 0;
+        $blob = ($blob_length > 0) ? (string) fbird_blob_get($blob_handle, $blob_length) : '';
         fbird_blob_close($blob_handle);
     } else {
         $blob = 'not a blob!';
     }
+    fbird_free_result($res);
 
     return $blob;
 }
@@ -853,12 +861,17 @@ function update_row($table, $cols, $values, $condition)
 
     $sql = 'UPDATE ' . $quote . $table . $quote
         . ' SET ' . $quote . implode($quote . '=?, ' . $quote, $cols) . $quote . '=?'
-        . ' WHERE ' . $condition;
+        . ' WHERE ' . html_to_fb_charset($condition);
     if (DEBUG) add_debug('$sql: ' . $sql, __FILE__, __LINE__);
+
+    $converted = array();
+    foreach (array_values($values) as $v) {
+        $converted[] = is_string($v) ? html_to_fb_charset($v) : $v;
+    }
 
     $query = fbird_prepare($GLOBALS['dbhandle'], $sql) or fb_error(__FILE__, __LINE__, $sql);
     $fb_error = '';
-    call_user_func_array('fbird_execute', array_merge(array($query), $values))
+    fbird_execute($query, ...$converted)
     or $fb_error = fbird_errmsg();
     fbird_free_query($query);
 
@@ -878,9 +891,14 @@ function insert_row($table, $cols, $values)
         . ' VALUES (' . substr(str_repeat('?, ', count($values)), 0, -2) . ')';
     if (DEBUG) add_debug('$sql: ' . $sql, __FILE__, __LINE__);
 
+    $converted = array();
+    foreach (array_values($values) as $v) {
+        $converted[] = is_string($v) ? html_to_fb_charset($v) : $v;
+    }
+
     $query = fbird_prepare($GLOBALS['dbhandle'], $sql) or fb_error(__FILE__, __LINE__, $sql);
     $fb_error = '';
-    call_user_func_array('fbird_execute', array_merge(array($query), $values))
+    fbird_execute($query, ...$converted)
     or $fb_error = fbird_errmsg();
     fbird_free_query($query);
 
@@ -1334,9 +1352,6 @@ function get_request_data($name, $source = 'POST')
         if ($source == 'GET') {
             $data = urldecode($data);
         }
-        if (ini_get('magic_quotes_sybase') == 1) {
-            $data = stripslashes($data);
-        }
 
         return $data;
     } else {
@@ -1371,6 +1386,278 @@ function fb_escape_string($str)
 {
 
     return str_replace("'", "''", $str);
+}
+
+//
+// Convert a string returned by Firebird into the HTML output charset (UTF-8)
+//
+function fb_to_html_charset($str, $fb_charset = null)
+{
+    if (!is_string($str) || $str === '') {
+        return $str;
+    }
+
+    $target = !empty($GLOBALS['charset']) ? $GLOBALS['charset'] : 'UTF-8';
+    if ($fb_charset === null) {
+        $fb_charset = isset($GLOBALS['s_login']['charset']) ? $GLOBALS['s_login']['charset'] : '';
+    }
+
+    $fb_key = strtoupper(trim((string) $fb_charset));
+    if ($fb_key === 'OCTETS') {
+        return $str;
+    }
+
+    $src_encoding = function_exists('firebird_charset_to_php_encoding')
+        ? firebird_charset_to_php_encoding($fb_key)
+        : null;
+
+    if ($src_encoding !== null) {
+        if (strcasecmp($src_encoding, $target) === 0 || strcasecmp($src_encoding, 'ASCII') === 0) {
+            return $str;
+        }
+        return convert_charset_string($str, $src_encoding, $target);
+    }
+
+    // For NONE or unset connection charset: preserve valid UTF-8, otherwise decode legacy Windows-1252
+    if (strcasecmp($target, 'UTF-8') === 0) {
+        $is_utf8 = function_exists('mb_check_encoding')
+            ? mb_check_encoding($str, 'UTF-8')
+            : (preg_match('//u', $str) === 1);
+        if (!$is_utf8) {
+            return convert_charset_string($str, 'Windows-1252', 'UTF-8');
+        }
+    }
+
+    return $str;
+}
+
+//
+// Convert a string submitted from the HTML UI (UTF-8) into the Firebird connection charset
+//
+function html_to_fb_charset($str, $fb_charset = null)
+{
+    if (!is_string($str) || $str === '') {
+        return $str;
+    }
+
+    $source = !empty($GLOBALS['charset']) ? $GLOBALS['charset'] : 'UTF-8';
+    if ($fb_charset === null) {
+        $fb_charset = isset($GLOBALS['s_login']['charset']) ? $GLOBALS['s_login']['charset'] : '';
+    }
+
+    $target_encoding = function_exists('firebird_charset_to_php_encoding')
+        ? firebird_charset_to_php_encoding($fb_charset)
+        : null;
+
+    if ($target_encoding === null || strcasecmp($target_encoding, $source) === 0 || strcasecmp($target_encoding, 'ASCII') === 0) {
+        return $str;
+    }
+
+    return convert_charset_string($str, $source, $target_encoding);
+}
+
+//
+// Low-level string encoding conversion using iconv or mbstring
+//
+function convert_charset_string($str, $from, $to)
+{
+    if (strcasecmp($from, $to) === 0) {
+        return $str;
+    }
+
+    if (function_exists('mb_convert_encoding')) {
+        $supported = array_map('strtoupper', mb_list_encodings());
+        if (in_array(strtoupper($from), $supported, true) && in_array(strtoupper($to), $supported, true)) {
+            $converted = @mb_convert_encoding($str, $to, $from);
+            if ($converted !== false) {
+                return $converted;
+            }
+        }
+    }
+
+    if (function_exists('iconv')) {
+        $converted = @iconv($from, $to . '//TRANSLIT//IGNORE', $str);
+        if ($converted === false) {
+            $converted = @iconv($from, $to . '//IGNORE', $str);
+        }
+        if ($converted !== false) {
+            return $converted;
+        }
+    }
+
+    return $str;
+}
+
+//
+// Convert from Firebird charset to HTML charset and escape HTML special characters
+//
+function fb_escape_html($str, $fb_charset = null)
+{
+    $converted = fb_to_html_charset((string) $str, $fb_charset);
+    $encoding = !empty($GLOBALS['charset']) ? $GLOBALS['charset'] : 'UTF-8';
+
+    return htmlspecialchars($converted, ENT_QUOTES | ENT_SUBSTITUTE, $encoding);
+}
+
+//
+// Determine whether raw BLOB content looks like human-readable text rather than binary data
+//
+function is_text_blob_content($content)
+{
+    if (!is_string($content)) {
+        return false;
+    }
+    if ($content === '') {
+        return true;
+    }
+    // NUL bytes indicate binary content
+    if (strpos($content, "\0") !== false) {
+        return false;
+    }
+    // Reject non-whitespace ASCII control characters (0x01-0x08, 0x0B, 0x0C, 0x0E-0x1F)
+    if (preg_match('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', $content) === 1) {
+        return false;
+    }
+
+    return true;
+}
+
+//
+// Split a Firebird SQL script into individual executable statements,
+// respecting SET TERM directives, quoted strings, and SQL comments.
+//
+function split_sql_statements($sql_script)
+{
+    $statements = array();
+    $term = ';';
+    $buffer = '';
+    $len = strlen($sql_script);
+    $i = 0;
+
+    while ($i < $len) {
+        // When at the start of a statement (or only comments so far), skip leading whitespace
+        if ($buffer === '' || is_sql_comments_only($buffer)) {
+            while ($i < $len && ctype_space($sql_script[$i])) {
+                ++$i;
+            }
+            if ($i >= $len) {
+                break;
+            }
+
+            // Check for SET TERM <new_term> <old_term> directive at statement start
+            $remaining = substr($sql_script, $i);
+            $term_quoted = preg_quote($term, '/');
+            if (preg_match('/^SET\s+TERM\s+(\S+)\s+' . $term_quoted . '/i', $remaining, $matches)
+                || preg_match('/^SET\s+TERM\s+(\S+?)' . $term_quoted . '/i', $remaining, $matches)) {
+                $term = $matches[1];
+                $buffer = '';
+                $i += strlen($matches[0]);
+                continue;
+            }
+        }
+
+        $ch = $sql_script[$i];
+        $next = ($i + 1 < $len) ? $sql_script[$i + 1] : '';
+
+        // Single-line comment: -- ... \n
+        if ($ch === '-' && $next === '-') {
+            $newline = strpos($sql_script, "\n", $i);
+            if ($newline === false) {
+                $buffer .= substr($sql_script, $i);
+                $i = $len;
+            } else {
+                $buffer .= substr($sql_script, $i, $newline - $i + 1);
+                $i = $newline + 1;
+            }
+            continue;
+        }
+
+        // Block comment: /* ... */
+        if ($ch === '/' && $next === '*') {
+            $end_comment = strpos($sql_script, '*/', $i + 2);
+            if ($end_comment === false) {
+                $buffer .= substr($sql_script, $i);
+                $i = $len;
+            } else {
+                $buffer .= substr($sql_script, $i, $end_comment - $i + 2);
+                $i = $end_comment + 2;
+            }
+            continue;
+        }
+
+        // Single-quoted string literal ('...') with '' escaping
+        if ($ch === "'") {
+            $buffer .= $ch;
+            ++$i;
+            while ($i < $len) {
+                $c = $sql_script[$i];
+                $buffer .= $c;
+                ++$i;
+                if ($c === "'") {
+                    if ($i < $len && $sql_script[$i] === "'") {
+                        $buffer .= "'";
+                        ++$i;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+
+        // Double-quoted identifier ("...") with "" escaping
+        if ($ch === '"') {
+            $buffer .= $ch;
+            ++$i;
+            while ($i < $len) {
+                $c = $sql_script[$i];
+                $buffer .= $c;
+                ++$i;
+                if ($c === '"') {
+                    if ($i < $len && $sql_script[$i] === '"') {
+                        $buffer .= '"';
+                        ++$i;
+                    } else {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+
+        // Check for current statement terminator
+        $term_len = strlen($term);
+        if ($term_len > 0 && substr($sql_script, $i, $term_len) === $term) {
+            $stmt = trim($buffer);
+            if ($stmt !== '' && !is_sql_comments_only($stmt)) {
+                $statements[] = $stmt;
+            }
+            $buffer = '';
+            $i += $term_len;
+            continue;
+        }
+
+        $buffer .= $ch;
+        ++$i;
+    }
+
+    $stmt = trim($buffer);
+    if ($stmt !== '' && !is_sql_comments_only($stmt)) {
+        $statements[] = $stmt;
+    }
+
+    return $statements;
+}
+
+//
+// Return true if a SQL fragment contains only whitespace and comments
+//
+function is_sql_comments_only($sql)
+{
+    $stripped = preg_replace('/\/\*.*?\*\//s', '', $sql);
+    $stripped = preg_replace('/--[^\r\n]*/', '', $stripped);
+
+    return trim($stripped) === '';
 }
 
 

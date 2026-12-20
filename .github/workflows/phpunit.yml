@@ -9,18 +9,27 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.3', '8.4', '8.5', '8.6']
+    name: PHP ${{ matrix.php-version }}
     steps:
     - uses: actions/checkout@v4
 
     - name: Setup PHP
       uses: shivammathur/setup-php@v2
       with:
-        php-version: '8.3'
-        extensions: pdo_firebird, dom, xml, mbstring
+        php-version: ${{ matrix.php-version }}
+        extensions: pdo_firebird, dom, xml, mbstring, iconv
         coverage: none
 
+    - name: Lint PHP files
+      run: |
+        find . -maxdepth 3 -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
+
     - name: Install dependencies
-      run: composer install --prefer-dist --no-progress
+      run: composer update --prefer-dist --no-progress --no-interaction
 
     - name: Run tests
       run: vendor/bin/phpunit

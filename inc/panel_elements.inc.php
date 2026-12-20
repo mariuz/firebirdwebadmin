@@ -638,7 +638,7 @@ function get_opened_table($name, $title, $url, $curl = '', $cdiv = '')
     global $s_fields, $tb_strings, $ptitle_strings;
 
     $html = <<<EOT
-          <a href="$url" class="dtitlex" title="${ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="${ptitle_strings['Close']}" title="${ptitle_strings['Close']}" ></span> $title</a>
+          <a href="$url" class="dtitlex" title="{$ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}" ></span> $title</a>
           <a href="$curl" class="act" title="Edit table comment">[C]</a>
           <div id="$cdiv" class="margin-left-20px">
           </div>
@@ -674,8 +674,8 @@ EOT;
         $fk_str = table_detail_constraint_string(ifsetor($field['foreign']), $GLOBALS['s_tables_cnames']);
 
         $html .= " <tr>
-        <td>".get_checkbox('tb_selected_fields[]', "${field['name']}", '')."</td>
-        <td>${field['name']}</td>
+        <td>".get_checkbox('tb_selected_fields[]', "{$field['name']}", '')."</td>
+        <td>{$field['name']}</td>
 	          <td>$type_str</td>
     	          <td>$char_str</td>
                   <td align=\"right\" >$coll_str</td>

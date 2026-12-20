@@ -74,7 +74,7 @@ function get_systable($s_systable)
             } elseif ($table[$fname]['type'] == 'BLOB') {
                 $table[$fname]['col'][] = '<i>BLOB</i>';
             } else {
-                $table[$fname]['col'][] = trim($row->$fname);
+                $table[$fname]['col'][] = fb_escape_html(trim((string) $row->$fname));
             }
         }
     }

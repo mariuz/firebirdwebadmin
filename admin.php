@@ -71,7 +71,7 @@ if (have_panel_permissions($s_login['user'], 'adm_gfix')) {
     // execute database sweep
     if (isset($_POST['adm_gfix_sweep'])) {
         $action = IBASE_RPR_SWEEP_DB;
-        $argument = $s_gfix['sweep_ignore'] ? IBASE_RPR_IGNORE_CHECKSUM : '';
+        $argument = $s_gfix['sweep_ignore'] ? IBASE_RPR_IGNORE_CHECKSUM : 0;
     }
 
     // perform data repair
@@ -90,7 +90,7 @@ if (have_panel_permissions($s_login['user'], 'adm_gfix')) {
             $action = IBASE_RPR_CHECK_DB;
             break;
         }
-        $argument = $s_gfix['repair_ignore'] ? IBASE_RPR_IGNORE_CHECKSUM : '';
+        $argument = $s_gfix['repair_ignore'] ? IBASE_RPR_IGNORE_CHECKSUM : 0;
     }
 
     // execute shutdown
@@ -117,10 +117,10 @@ if (have_panel_permissions($s_login['user'], 'adm_gfix')) {
 
     if (!empty($action)) {
         if (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-            if (empty($argument)) {
-                $result = fbird_maintain_db($service, $s_login['database'], $action);
+            if ($argument === '' || $argument === null) {
+                $result = fbird_maintain_db($service, $s_login['database'], (int) $action);
             } else {
-                $result = fbird_maintain_db($service, $s_login['database'], $action, $argument);
+                $result = fbird_maintain_db($service, $s_login['database'], (int) $action, (int) $argument);
             }
             fbird_service_detach($service);
             if (!$result) {
@@ -149,7 +149,9 @@ if (have_panel_permissions($s_login['user'], 'adm_dbstat', true)) {
     if (!empty($s_dbstat_option)) {
 
         // remove pending dbstat-jobs from session
-        $s_iframejobs = array_filter($s_iframejobs, function($a) {return '$a["job"]!="dbstat";';});
+        $s_iframejobs = array_filter($s_iframejobs, function ($a) {
+            return $a['job'] != 'dbstat';
+        });
 
         $iframekey_dbstat = md5(uniqid('dbstat'));
         $s_iframejobs[$iframekey_dbstat] = array('job' => 'dbstat',
@@ -193,6 +195,9 @@ if (have_panel_permissions($s_login['user'], 'adm_server')) {
         $server_info = fbird_server_info($service, IBASE_SVC_SERVER_VERSION)
                       .' / '
                       .fbird_server_info($service, IBASE_SVC_IMPLEMENTATION);
+        if (function_exists('fbird_get_client_major_version') && function_exists('fbird_get_client_minor_version')) {
+            $server_info .= ' (Client ' . fbird_get_client_major_version() . '.' . fbird_get_client_minor_version() . ')';
+        }
         fbird_service_detach($service);
     } else {
         $fb_error = fbird_errmsg();
@@ -239,17 +244,19 @@ if (have_panel_permissions($s_login['user'], 'adm_backup')) {
 
         if ($s_backup['verbose']) {
             // remove pending backup-jobs from session
-            $s_iframejobs = array_filter($s_iframejobs, function($a) {return '$a["job"]!="backup";';});
+            $s_iframejobs = array_filter($s_iframejobs, function ($a) {
+                return $a['job'] != 'backup';
+            });
 
             $iframekey_backup = md5(uniqid('backup'));
             $s_iframejobs[$iframekey_backup] = array('job' => 'backup',
                                                      'source' => $source_db,
                                                      'target' => $target_file,
-                                                     'options' => $options,
+                                                     'options' => (int) $options,
                                                      'timestamp' => time(), );
         } elseif (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-            $result = fbird_backup($service, $source_db, $target_file, $options, $s_backup['verbose']);
-            $message = nl2br(str_replace(array(chr(0x01).chr(0x0a), 'gbak: '), '', $result));
+            $result = fbird_backup($service, $source_db, $target_file, (int) $options, (bool) $s_backup['verbose']);
+            $message = nl2br(str_replace(array(chr(0x01).chr(0x0a), 'gbak: '), '', (string) $result));
             fbird_service_detach($service);
         } else {
             $fb_error = fbird_errmsg();
@@ -289,7 +296,7 @@ if (have_panel_permissions($s_login['user'], 'adm_restore')) {
         $restore_options = array('inactive' => IBASE_RES_DEACTIVATE_IDX,
                                  'oneattime' => IBASE_RES_ONE_AT_A_TIME,
                                  'useall' => IBASE_RES_USE_ALL_SPACE,
-                                 'novalidity' => IBASE_RES_NO_VALIDATE,
+                                 'novalidity' => IBASE_RES_NO_VALIDITY,
                                  'kill' => IBASE_RES_NO_SHADOW,
                                  );
         $options = 0;
@@ -309,17 +316,19 @@ if (have_panel_permissions($s_login['user'], 'adm_restore')) {
 
             if ($s_restore['verbose']) {
                 // remove pending backup-jobs from session
-                $s_iframejobs = array_filter($s_iframejobs, function($a) {return '$a["job"]!="restore";';});
+                $s_iframejobs = array_filter($s_iframejobs, function ($a) {
+                    return $a['job'] != 'restore';
+                });
 
                 $iframekey_restore = md5(uniqid('restore'));
                 $s_iframejobs[$iframekey_restore] = array('job' => 'restore',
                                                       'source' => $source_file,
                                                       'target' => $s_restore['target'],
-                                                      'options' => $options,
+                                                      'options' => (int) $options,
                                                       'connect' => $s_restore['connect'],
                                                       'timestamp' => time(), );
             } elseif (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-                fbird_restore($service, $source_file, $s_restore['target'], $options, $s_restore['verbose']);
+                fbird_restore($service, $source_file, $s_restore['target'], (int) $options, (bool) $s_restore['verbose']);
                 $message = 'restore started';
                 fbird_service_detach($service);
             } else {

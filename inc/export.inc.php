@@ -13,19 +13,30 @@ function get_export_defaults()
 {
     $date_default = ini_get('ibase.dateformat');
     $time_default = ini_get('ibase.timeformat');
+    if (empty($date_default)) {
+        $date_default = 'Y-m-d';
+    }
+    if (empty($time_default)) {
+        $time_default = 'H:i:s';
+    }
+
+    $dbtables = (isset($GLOBALS['s_tables']) && is_array($GLOBALS['s_tables']))
+        ? array_keys($GLOBALS['s_tables'])
+        : array();
 
     $export = array('format' => 'csv',
         'source' => array('option' => 'table',
             'table' => '',
-            'dbtables' => array_keys($GLOBALS['s_tables']),
+            'dbtables' => $dbtables,
             'query' => '',
         ),
         'target' => array('option' => 'screen',
             'filename' => '__TABLE__-%Y%m%d.csv',
         ),
         'general' => array('replnull' => 'NULL',                       // replace NULL values by
-            'date' => ini_get('ibase.dateformat'),  // date format
-            'time' => ini_get('ibase.timeformat')   // time format
+            'date' => $date_default,  // date format
+            'time' => $time_default,  // time format
+            'ignore_blobs' => false   // ignore BLOB fields on export
         ),
         'csv' => array('fterm' => ';',        // fields terminated by
             'fencl' => '"',        // fields enclosed by
@@ -63,7 +74,8 @@ function get_export_form_data($old)
         ),
         'general' => array('replnull' => get_request_data('dt_export_replnull'),    // replace NULL values by
             'date' => get_request_data('dt_export_date'),        // date format
-            'time' => get_request_data('dt_export_time')// time format
+            'time' => get_request_data('dt_export_time'),        // time format
+            'ignore_blobs' => (bool) get_request_data('dt_export_ignore_blobs') // ignore BLOB fields
         ),
         'csv' => array('fterm' => get_request_data('dt_export_csv_fterm'),    // fields terminated by
             'fencl' => get_request_data('dt_export_csv_fencl'),    // fields enclosed by
@@ -197,7 +209,7 @@ function get_export_mimetype($format)
 //
 function export_data($export)
 {
-    global $s_fields, $warning;
+    global $s_fields, $warning, $dbhandle, $fb_error;
 
     ini_set('ibase.dateformat', $export['general']['date']);
     ini_set('ibase.timeformat', $export['general']['time']);
@@ -207,32 +219,52 @@ function export_data($export)
         echo sql_export_info($export, replace_escape_sequences($export['sql']['lineend']));
     }
 
+    $ignore_blobs = !empty($export['general']['ignore_blobs']);
+
     foreach (export_queries($export) as $query) {
+        if (empty($query)) {
+            continue;
+        }
         if (DEBUG) {
             add_debug($query, __FILE__, __LINE__);
         }
         $trans = fbird_trans(TRANS_READ, $dbhandle);
-        $res = @fbird_query($trans, $query);
+        $res = @fbird_query($trans, html_to_fb_charset($query));
         if ($res === false) {
             $fb_error = fbird_errmsg();
             $warning = '';
+            fbird_rollback($trans);
 
             return false;
         }
 
-        $columns = $col_types = $num_fields = array();
+        $columns = $col_types = $num_fields = $col_indices = array();
+        $tablename = '';
         $num = fbird_num_fields($res);
         for ($idx = 0; $idx < $num; ++$idx) {
             $info = fbird_field_info($res, $idx);
+            if ($tablename === '' && !empty($info['relation'])) {
+                $tablename = $info['relation'];
+            }
+            if ($ignore_blobs && isset($info['type']) && $info['type'] == 'BLOB') {
+                continue;
+            }
+            $col_indices[] = $idx;
             $columns[] = $info['name'];
             $col_types[] = $info['type'];
             $num_fields[] = is_number_type(substr($info['type'], 0, strcspn($info['type'], '(')));
         }
-        $tablename = $info['relation'];
+
+        if (empty($columns)) {
+            fbird_free_result($res);
+            fbird_commit($trans);
+            continue;
+        }
 
         $export['query'] = array('source' => $query,
             'columns' => $columns,
             'col_types' => $col_types,
+            'col_indices' => $col_indices,
             'num_fields' => $num_fields,
             'result' => $res, );
 
@@ -260,13 +292,22 @@ function export_data($export)
 //
 function export_queries($export)
 {
+    $queries = array();
     switch ($export['source']['option']) {
         case 'table':
-            $queries = array(export_table_query($export['source']['table']));
+            $query = export_table_query($export['source']['table'], $export);
+            if ($query !== '') {
+                $queries = array($query);
+            }
             break;
         case 'db':
-            foreach ($export['source']['dbtables'] as $table) {
-                $queries[] = export_table_query($table, $export);
+            if (is_array($export['source']['dbtables'])) {
+                foreach ($export['source']['dbtables'] as $table) {
+                    $query = export_table_query($table, $export);
+                    if ($query !== '') {
+                        $queries[] = $query;
+                    }
+                }
             }
             break;
         case 'query':
@@ -284,26 +325,38 @@ function export_queries($export)
 //
 function export_table_query($table, $export)
 {
-    global $warning;
+    global $warning, $WARNINGS;
 
+    $ignore_blobs = !empty($export['general']['ignore_blobs']);
     $columns = array();
     foreach ($GLOBALS['s_fields'][$table] as $field) {
-        // only text-blobs are handled
-        if ($field['type'] == 'BLOB' && $field['stype'] != 1) {
-            $warning .= $WARNINGS['CAN_NOT_EXPORT_BLOBS'];
-            continue;
+        if ($field['type'] == 'BLOB') {
+            if ($ignore_blobs) {
+                continue;
+            }
+            // only text-blobs are handled when BLOB export is enabled
+            if (!isset($field['stype']) || $field['stype'] != 1) {
+                if (isset($WARNINGS['CAN_NOT_EXPORT_BLOBS'])) {
+                    $warning .= $WARNINGS['CAN_NOT_EXPORT_BLOBS'];
+                }
+                continue;
+            }
         }
 
         // for sql-export include computed fields only when requested
-        if ($export['format'] == 'sql' && $field['comp'] && !$export['sql']['cfields']) {
+        if ($export['format'] == 'sql' && !empty($field['comp']) && empty($export['sql']['cfields'])) {
             continue;
         }
 
         $columns[] = $field['name'];
     }
 
+    if (empty($columns)) {
+        return '';
+    }
+
     $quote = identifier_quote($GLOBALS['s_login']['dialect']);
-    $query = 'SELECT '.$quote.implode($quote.','.$quote, $columns).$quote.' FROM '.$table;
+    $query = 'SELECT '.$quote.implode($quote.','.$quote, $columns).$quote.' FROM '.$quote.$table.$quote;
 
     return $query;
 }
@@ -330,14 +383,17 @@ function export_csv_data($export)
         echo csv_line($headline, $fields_terminator, $line_terminator);
     }
 
-    $num = fbird_num_fields($export['query']['result']);
+    $col_indices = isset($export['query']['col_indices'])
+        ? $export['query']['col_indices']
+        : range(0, count($export['query']['columns']) - 1);
+    $fetch_flags = !empty($export['general']['ignore_blobs']) ? 0 : IBASE_FETCH_BLOBS;
 
     // build one line for the csv file from every result object
-    while ($row = @fbird_fetch_row($export['query']['result'], IBASE_TEXT)) {
+    while ($row = @fbird_fetch_row($export['query']['result'], $fetch_flags)) {
         $line = '';
-        for ($idx = 0; $idx < $num; ++$idx) {
-            $value = prepare_export_value($row[$idx], $export['query']['col_types'][$idx]);
-            $line .= csv_value($value, $export['query']['num_fields'][$idx], $enclose_type, $fields_enclosed, $escape_character, $replace_null, $fields_terminator);
+        foreach ($col_indices as $pos => $col_idx) {
+            $value = prepare_export_value($row[$col_idx], $export['query']['col_types'][$pos]);
+            $line .= csv_value($value, $export['query']['num_fields'][$pos], $enclose_type, $fields_enclosed, $escape_character, $replace_null, $fields_terminator);
         }
 
         // send line to client
@@ -396,20 +452,23 @@ function export_sql_data($export, $table)
         $columns_list = '('.$quote.implode($quote.', '.$quote, $export['query']['columns']).$quote.')';
     }
 
-    $num = fbird_num_fields($export['query']['result']);
+    $col_indices = isset($export['query']['col_indices'])
+        ? $export['query']['col_indices']
+        : range(0, count($export['query']['columns']) - 1);
+    $fetch_flags = !empty($export['general']['ignore_blobs']) ? 0 : IBASE_FETCH_BLOBS;
 
-    // build one line for the csv file from every result object
-    while ($row = @fbird_fetch_row($export['query']['result'], IBASE_TEXT)) {
+    // build one line for the sql file from every result row
+    while ($row = @fbird_fetch_row($export['query']['result'], $fetch_flags)) {
         $values_list = '';
-        for ($idx = 0; $idx < $num; ++$idx) {
-            if ($row[$idx] === null) {
+        foreach ($col_indices as $pos => $col_idx) {
+            if ($row[$col_idx] === null) {
                 $value = $replace_null;
             } else {
-                $value = prepare_export_value($row[$idx], $export['query']['col_types'][$idx]);
+                $value = prepare_export_value($row[$col_idx], $export['query']['col_types'][$pos]);
             }
-            $values_list .= $export['query']['num_fields'][$idx] || $row[$idx] === null
+            $values_list .= $export['query']['num_fields'][$pos] || $row[$col_idx] === null
                 ? $value.', '
-                : "'".$value."', ";
+                : "'".fb_escape_string((string) $value)."', ";
         }
         $values_list = '('.substr($values_list, 0, -2).')';
 
@@ -428,7 +487,7 @@ function sql_export_info($export, $lf)
     $db_str = ($s_login['host'] == '') ? $s_login['database'] : $s_login['host'].':'.$s_login['database'];
 
     $info = '-- FirebirdWebAdmin '.VERSION.' - SQL-Dump'.$lf
-        .'-- Dump generated: '.strftime('%Y-%m-%d %H:%M:%S').$lf
+        .'-- Dump generated: '.date('Y-m-d H:i:s').$lf
         .'--'.$lf
         .'-- Database: '.$db_str.$lf;
 
@@ -476,14 +535,28 @@ function export_filename($export)
 }
 
 //
-//  replace the __DB__, __TABLE__ and strftime constants with valid values
+//  replace the __DB__, __TABLE__ and date format placeholders with valid values
 //
-function export_replace_placeholders($value, $db, $table)
+function export_replace_placeholders($value, $db, $table, $timestamp = null)
 {
     $value = str_replace(array('__DB__', '__TABLE__'), array($db, $table), $value);
-    $value = strftime($value);
+    $ts = ($timestamp !== null) ? $timestamp : time();
 
-    return $value;
+    $replacements = array(
+        '%%' => '%',
+        '%Y' => date('Y', $ts),
+        '%y' => date('y', $ts),
+        '%m' => date('m', $ts),
+        '%d' => date('d', $ts),
+        '%H' => date('H', $ts),
+        '%M' => date('i', $ts),
+        '%S' => date('s', $ts),
+        '%j' => sprintf('%03d', (int) date('z', $ts) + 1),
+        '%w' => date('w', $ts),
+        '%W' => date('W', $ts),
+    );
+
+    return strtr($value, $replacements);
 }
 
 //
@@ -491,6 +564,9 @@ function export_replace_placeholders($value, $db, $table)
 //
 function prepare_export_value($value, $col_type)
 {
+    if ($value === null) {
+        return null;
+    }
     switch ($col_type) {
         case 'CHAR':
             $value = rtrim($value);

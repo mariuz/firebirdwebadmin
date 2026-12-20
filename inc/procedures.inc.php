@@ -100,10 +100,10 @@ function get_procedure_source($name)
     $obj = fbird_fetch_object($res);
 
     if (is_object($obj)) {
-        $bid = fbird_blob_open($obj->PSOURCE);
-        $arr = fbird_blob_info($obj->PSOURCE);
-        // $arr[2] holds the blob length
-        $psource = trim(fbird_blob_get($bid, $arr[0]));
+        $bid = fbird_blob_open($dbhandle, $obj->PSOURCE);
+        $arr = fbird_blob_info($dbhandle, $obj->PSOURCE);
+        // $arr[0] holds the blob length
+        $psource = (!empty($arr[0]) && $arr[0] > 0) ? trim((string) fbird_blob_get($bid, (int) $arr[0])) : '';
         fbird_blob_close($bid);
     }
     fbird_free_result($res);
@@ -239,7 +239,7 @@ function get_procedure_definition($title, $source)
   </tr>
   <tr>
     <td>
-        <b>${acc_strings['Source']}</b><br>
+        <b>{$acc_strings['Source']}</b><br>
       <textarea class="form-control" name="def_proc_source" rows="$rows" cols="$cols" wrap="virtual">$source</textarea>
     </td>
 </table>
@@ -272,7 +272,7 @@ function get_opened_procedure($name, $procedure, $url)
 
     $html = <<<EOT
         <nobr>
-          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="${ptitle_strings['Close']}" title="${ptitle_strings['Close']}"></span> $name</a>
+          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $name</a>
         </nobr>
         <table>
           <tr>
@@ -286,7 +286,7 @@ EOT;
           <td>
             <table class="table table-bordered">
               <tr>
-                <th align="left">${acc_strings['Param']}</th>
+                <th align="left">{$acc_strings['Param']}</th>
               </tr>
               <tr>
 	        <td valign="top">$in</td>
@@ -304,7 +304,7 @@ EOT;
           <td>
             <table class="table table-bordered">
               <tr>
-                <th align="left">${acc_strings['Return']}</th>
+                <th align="left">{$acc_strings['Return']}</th>
               </tr>
               <tr>
 	        <td valign="top">$out</td>
@@ -321,10 +321,10 @@ EOT;
           <td>
             <table>
               <tr>
-                <th align="left">${acc_strings['Source']}</th>
+                <th align="left">{$acc_strings['Source']}</th>
               </tr>
               <tr>
-	        <td valign="top"><pre>${procedure['source']}</pre></td>
+	        <td valign="top"><pre>{$procedure['source']}</pre></td>
               </tr>
             </table>
           </td>

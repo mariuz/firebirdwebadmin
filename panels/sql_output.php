@@ -18,7 +18,7 @@
 <?php
 
 // display the output from isql
-if (isset($isql_flag)  ||  isset($plan_flag)) {
+if (!empty($isql_flag)  ||  !empty($plan_flag)) {
     array_shift($binary_output);      // discard the first line
     foreach ($binary_output as $line) {
         $line = str_replace(' ', '&nbsp;', $line);

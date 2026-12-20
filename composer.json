@@ -2,9 +2,17 @@
     "name": "mariuz/firebirdwebadmin",
     "description": "FirebirdWebAdmin is a web frontend for the Firebird database server",
     "type": "project",
-    "license": "GPL-2.0",
+    "license": "GPL-2.0-only",
+    "require": {
+        "php": ">=8.3"
+    },
+    "suggest": {
+        "ext-interbase": "Required Firebird PHP driver (FirebirdSQL/php-firebird >= 6.1)",
+        "ext-mbstring": "Recommended for character set conversion",
+        "ext-iconv": "Fallback for character set conversion"
+    },
     "require-dev": {
-        "phpunit/phpunit": "^10.5"
+        "phpunit/phpunit": "^11.5 || ^12.0 || ^13.0"
     },
     "autoload": {
     }

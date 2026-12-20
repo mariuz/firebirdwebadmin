@@ -482,28 +482,32 @@ function print_rows_nosp($wt)
 
 function print_value($wt, $val, $type, $colname = null, $obj = null)
 {
+    global $dbhandle;
+
     if ($val === null) {
         $data = '<i>NULL</i>';
         $align = 'center';
-    } elseif (strlen(trim($val)) == 0) {
+    } elseif (strlen(trim((string) $val)) == 0) {
         $data = '&nbsp;';
         $align = '';
     } elseif (in_array($type, array('CHARACTER', 'VARCHAR'))) {
-        $data = htmlspecialchars(trim($val));
+        $data = fb_escape_html(trim((string) $val));
         $align = 'left';
     } elseif ($type != 'BLOB') {
-        $data = trim($val);
+        $data = fb_escape_html(trim((string) $val));
         $align = 'right';
     } else {
         $inline_flag = false;
         $data = '';
-        if ($wt['tblob_inline'] == true && $wt['blob_as'][$colname] == 'text') {
-            $blob_handle = fbird_blob_open($val);
-            $blob_info = fbird_blob_info($val);
-            $blob_length = $blob_info[0];
-            $data = htmlspecialchars(fbird_blob_get($blob_handle, $wt['tblob_chars']));
+        if ($wt['tblob_inline'] == true && isset($wt['blob_as'][$colname]) && $wt['blob_as'][$colname] == 'text') {
+            $blob_handle = fbird_blob_open($dbhandle, $val);
+            $blob_info = fbird_blob_info($dbhandle, $val);
+            $blob_length = isset($blob_info[0]) ? (int) $blob_info[0] : 0;
+            $tblob_chars = (int) $wt['tblob_chars'];
+            $raw = ($blob_length > 0 && $tblob_chars > 0) ? (string) fbird_blob_get($blob_handle, $tblob_chars) : '';
+            $data = fb_escape_html($raw);
             fbird_blob_close($blob_handle);
-            if ($blob_length > $wt['tblob_chars']) {
+            if ($blob_length > $tblob_chars) {
                 $data .= ' ...&nbsp;';
             } else {
                 $inline_flag = true;

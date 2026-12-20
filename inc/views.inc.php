@@ -67,13 +67,13 @@ function view_definition($title, $viewdefs)
   </tr>
   <tr>
     <td>
-      <b>${acc_strings['Source']}</b><br>
-      <textarea name="def_view_source" rows="%1\$d" cols="%2\$d" wrap="virtual">${viewdefs['source']}</textarea>
+      <b>{$acc_strings['Source']}</b><br>
+      <textarea name="def_view_source" rows="%1\$d" cols="%2\$d" wrap="virtual">{$viewdefs['source']}</textarea>
     </td>
   </tr>
   <tr>
     <td>
-      <input type="checkbox" name="def_view_check" value="yes"%3\$s>${acc_strings['CheckOpt']}
+      <input type="checkbox" name="def_view_check" value="yes"%3\$s>{$acc_strings['CheckOpt']}
     </td>
   </tr>
 </table>
@@ -108,7 +108,7 @@ function get_opened_view($name, $title, $url)
 
     $html = <<<EOT
         <nobr>
-          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="${ptitle_strings['Close']}" title="${ptitle_strings['Close']}"></span> $title</a>
+          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $title</a>
         </nobr>
         <nobr>
         <table class="table">
@@ -134,8 +134,8 @@ EOT;
         $coll_str = (isset($field['collate'])) ? $field['collate'] : '&nbsp;';
 
         $html .= "              <tr>
-                <td class=\"detail\">${field['name']}</td>
-	        <td class=\"detail\">${field['type']}</td>
+                <td class=\"detail\">{$field['name']}</td>
+	        <td class=\"detail\">{$field['type']}</td>
 	        <td align=\"right\" class=\"detail\">$size_str</td>
 	        <td align=\"right\" class=\"detail\">$prec_str</td>
 	        <td align=\"right\" class=\"detail\">$scale_str</td>
@@ -178,10 +178,10 @@ function get_view_source($name)
     $obj = fbird_fetch_object($res);
 
     if (is_object($obj)) {
-        $bid = fbird_blob_open($obj->VSOURCE);
-        $arr = fbird_blob_info($obj->VSOURCE);
+        $bid = fbird_blob_open($dbhandle, $obj->VSOURCE);
+        $arr = fbird_blob_info($dbhandle, $obj->VSOURCE);
         // $arr[0] holds the blob length
-        $vsource = trim(fbird_blob_get($bid, $arr[0]));
+        $vsource = (!empty($arr[0]) && $arr[0] > 0) ? trim((string) fbird_blob_get($bid, (int) $arr[0])) : '';
         fbird_blob_close($bid);
     }
     fbird_free_result($res);

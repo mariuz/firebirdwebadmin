@@ -15,7 +15,7 @@ if ($s_connected == true && is_array($s_tables)):
 
 ?>
    
-   <a href="<?=$url?>" class="dtitlex" title="${ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="${ptitle_strings['Close']}" title="${ptitle_strings['Close']}" ></span> <?=$title?></a>
+   <a href="<?php echo $url; ?>" class="dtitlex" title="<?php echo $ptitle_strings['Close']; ?>"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="<?php echo $ptitle_strings['Close']; ?>" title="<?php echo $ptitle_strings['Close']; ?>" ></span> <?php echo $title; ?></a>
 
    <div class="container">
 
@@ -65,7 +65,7 @@ if ($s_connected == true && is_array($s_tables)):
 
         ?>        
         <tr>
-        <td><?php echo get_checkbox('tb_selected_tables[]', "${tablename}", ''); ?></td>
+        <td><?php echo get_checkbox('tb_selected_tables[]', $tablename, ''); ?></td>
         <td><?=$tablename?></td>
         <td></td>
         </tr>

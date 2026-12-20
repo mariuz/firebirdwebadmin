@@ -22,8 +22,8 @@ if ($job = get_iframejob($s_iframejobs, $key)) {
 
     case 'dbstat':
         if (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-            $content = fbird_db_info($service, $s_login['database'], $job['option']);
-            $content = trim(str_replace(array(chr(0x01), "\n\n"), array('', "\n"), $content));
+            $content = fbird_db_info($service, $s_login['database'], (int) $job['option']);
+            $content = trim(str_replace(array(chr(0x01), "\n\n"), array('', "\n"), (string) $content));
             fbird_service_detach($service);
         } else {
             $error = fbird_errmsg();
@@ -32,8 +32,8 @@ if ($job = get_iframejob($s_iframejobs, $key)) {
 
     case 'backup':
         if (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-            $content = fbird_backup($service, $job['source'], $job['target'], $job['options'], true);
-            $content = str_replace(array(chr(0x01).chr(0x0a), 'gbak: '), '', $content);
+            $content = fbird_backup($service, $job['source'], $job['target'], (int) $job['options'], true);
+            $content = str_replace(array(chr(0x01).chr(0x0a), 'gbak: '), '', (string) $content);
             fbird_service_detach($service);
         } else {
             $error = fbird_errmsg();
@@ -42,8 +42,8 @@ if ($job = get_iframejob($s_iframejobs, $key)) {
 
     case 'restore':
         if (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-            $content = fbird_restore($service, $job['source'], $job['target'], $job['options'], true);
-            $content = str_replace(array(chr(0x01).chr(0x0a), 'gbak: '), '', $content);
+            $content = fbird_restore($service, $job['source'], $job['target'], (int) $job['options'], true);
+            $content = str_replace(array(chr(0x01).chr(0x0a), 'gbak: '), '', (string) $content);
             fbird_service_detach($service);
 
             // try to connect the restored database
@@ -103,7 +103,7 @@ function iframe_content($content, $error)
          ."<body class=\"if\">\n"
          .($error ? '<p><span class="err">'.$GLOBALS['info_strings']['Error'].':</span> '.$error."</p>\n" : '')
          ."<pre>\n"
-         .htmlspecialchars($content)."\n"
+         .fb_escape_html($content)."\n"
          ."</pre>\n"
          ."</body>\n"
          ."</html>\n";

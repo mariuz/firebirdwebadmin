@@ -137,7 +137,7 @@ class DataForm
         global $sql_strings, $dt_strings;
 
         if (is_string($value)) {
-            $value = htmlentities($value);
+            $value = htmlspecialchars(fb_to_html_charset($value), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         }
 
         $element_name = $this->_name('field').'_'.$idx;

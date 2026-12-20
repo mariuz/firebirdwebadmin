@@ -70,13 +70,13 @@ switch ($blobas) {
         echo '<img src="'.$imageurl."\">\n";
         break;
     case 'text':
-        echo '<pre align="left">'.htmlspecialchars($blob)."</pre>\n";
+        echo '<pre align="left">'.fb_escape_html($blob)."</pre>\n";
         break;
     case 'html':
         // Note: Displaying HTML blob content with escaping to prevent XSS attacks.
         // The HTML will be shown as plain text. To render actual HTML, this feature
         // should only be used with trusted blob data in a controlled environment.
-        echo htmlspecialchars($blob, ENT_QUOTES, 'UTF-8');
+        echo fb_escape_html($blob);
         break;
     case 'hex':
         echo hex_view($blob);
