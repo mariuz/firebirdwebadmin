@@ -84,9 +84,10 @@ The project uses Playwright for E2E testing.
 
 ---
 
-## 📄 ChangeLog
+## 📄 ChangeLog & Roadmap
 
-See [CHANGELOG.md](CHANGELOG.md) for the full history of changes.
+* See [CHANGELOG.md](CHANGELOG.md) for the full history of changes.
+* See [ROADMAP.md](ROADMAP.md) for the prioritized security and hardening roadmap.
 
 ---
 

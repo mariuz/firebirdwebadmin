@@ -12,8 +12,9 @@ if (isset($s_confirmations['generator'])) {
     include_once './panels/confirm.php';
 } elseif ($s_connected) {
     ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="acc_gen_form">
+<?php echo csrf_field(); ?>
 <?php
 
 if (!empty($generators)) {
@@ -35,9 +36,9 @@ if (!empty($generators)) {
     foreach ($generators as $idx => $gen) {
         ?>
 <tr>
-   <td><b><?php echo $gen['name'];
+   <td><b><?php echo htmlspecialchars((string) $gen['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         ?></b></td>
-   <td align="right"><?php echo $gen['value'];
+   <td align="right"><?php echo (int) $gen['value'];
         ?></td>
    <td>
    <div class="form-inline">

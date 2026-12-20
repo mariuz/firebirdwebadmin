@@ -10,18 +10,19 @@
 require './configuration.inc.php';
 require './session.inc.php';
 require './functions.inc.php';
+require './firebird.inc.php';
 include './panel_elements.inc.php';
 
 if (DEBUG === true) {
     include './debug_funcs.inc.php';
 }
 
-session_start();
+fbwa_start_session();
 localize_session_vars();
 
-require get_language_file('../lang');
+require get_language_file('../lang', isset($s_cust['language']) ? $s_cust['language'] : LANGUAGE);
 
-$dbhandle = db_connect();
+$dbhandle = !empty($s_connected) ? db_connect() : false;
 
 // guess the server
 list($family, $version) = server_info($s_login['server']);
@@ -46,16 +47,19 @@ $server_functions = array('column_config_form',
                           );
 
 $func = get_request_data('f', 'GET');
-if (in_array($func, $server_functions)) {
-    $func_args = array();
+if (in_array($func, $server_functions, true)) {
+    $indexed_args = array();
     foreach ($_GET as $name => $value) {
-        if (preg_match('/^p[0-9]+$/', $name)) {
-            $func_args[] = get_request_data($name, 'GET');
+        if (preg_match('/^p([0-9]+)$/', $name, $m)) {
+            $indexed_args[(int) $m[1]] = get_request_data($name, 'GET');
         }
     }
+    ksort($indexed_args, SORT_NUMERIC);
+    $func_args = array_values($indexed_args);
 
     call_user_func_array($func, $func_args);
 } else {
+    http_response_code(400);
     echo 'bad request!';
 }
 
@@ -69,6 +73,13 @@ function column_config_form($fk_table, $table, $column)
 {
     global $button_strings, $dt_strings;
 
+    if (empty($GLOBALS['s_connected']) || !fb_validate_table_name($fk_table) || !fb_validate_table_name($table) || !fb_validate_column_name($table, $column)) {
+        http_response_code(400);
+        header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+        echo 'Invalid request';
+        return;
+    }
+
     $fk_columns = array();
     foreach ($GLOBALS['s_fields'][$fk_table] as $field) {
         if ($field['type'] == 'BLOB') {
@@ -79,10 +90,11 @@ function column_config_form($fk_table, $table, $column)
 
     $pre = ifsetor($GLOBALS['s_cust']['fk_lookups'][$table][$column]);
 
+    $safe_col = htmlspecialchars((string) $column, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $html = "<table border=\"1\" cellpadding=\"3\" cellspacing=\"0\">\n"
           ."  <tr>\n"
           ."    <th>\n"
-          .'      '.sprintf($dt_strings['ColConf'], $column)."\n"
+          .'      '.sprintf($dt_strings['ColConf'], $safe_col)."\n"
           ."    </th>\n"
           ."  </tr>\n"
           ."  <tr>\n"
@@ -109,11 +121,18 @@ function closed_panel($idx)
 {
 
     //calculate the panel name
-    $pvar = 's_'.strtolower($GLOBALS['s_page']).'_panels';
+    $pvar = 's_'.strtolower((string) ($GLOBALS['s_page'] ?? '')).'_panels';
+    if (!in_array($pvar, panel_array_names(), true) || !ctype_digit((string) $idx) || !isset($GLOBALS[$pvar][(int) $idx])) {
+        http_response_code(400);
+        header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+        echo 'Invalid panel index';
+        return;
+    }
 
-    $GLOBALS[$pvar][$idx][2] = 'close';
+    $idx_int = (int) $idx;
+    $GLOBALS[$pvar][$idx_int][2] = 'close';
 
-    $html = get_closed_panel($GLOBALS[$pvar][$idx][1], $idx);
+    $html = get_closed_panel($GLOBALS[$pvar][$idx_int][1], $idx_int);
 
     set_customize_cookie($GLOBALS['s_cust']);
     header('Content-Type: text/html;charset='.$GLOBALS['charset']);
@@ -126,6 +145,41 @@ function closed_panel($idx)
 //
 function detail_view($type, $name, $title)
 {
+    if (empty($GLOBALS['s_connected'])) {
+        http_response_code(403);
+        echo 'Not connected';
+        return;
+    }
+
+    switch ($type) {
+        case 'table':
+        case 'view':
+            if (!fb_validate_table_name($name)) {
+                http_response_code(400);
+                echo 'Invalid table or view';
+                return;
+            }
+            break;
+        case 'trigger':
+            if (!isset($GLOBALS['s_triggers'][$name])) {
+                http_response_code(400);
+                echo 'Invalid trigger';
+                return;
+            }
+            break;
+        case 'procedure':
+            if (!isset($GLOBALS['s_procedures'][$name])) {
+                http_response_code(400);
+                echo 'Invalid procedure';
+                return;
+            }
+            break;
+        default:
+            http_response_code(400);
+            echo 'Invalid type';
+            return;
+    }
+
     $url = fold_detail_url($type, 'open', $name, $title);
     $comment_url = "javascript:requestCommentArea('".$type."', '".$name."');";
     $comment_div = detail_div_prefix($type).'c_'.$name;
@@ -191,21 +245,40 @@ function detail_view($type, $name, $title)
 //
 function detail_close($type, $name, $title)
 {
+    if (empty($GLOBALS['s_connected']) || !in_array($type, array('table', 'view', 'trigger', 'procedure'), true)) {
+        http_response_code(400);
+        header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+        echo 'Invalid request';
+        return;
+    }
+
     switch ($type) {
         case 'table':
         case 'view':
+            if (!fb_validate_table_name($name)) {
+                http_response_code(400);
+                return;
+            }
             $GLOBALS['s_tables'][$name]['status'] = 'close';
             break;
         case 'trigger':
+            if (!isset($GLOBALS['s_triggers'][$name])) {
+                http_response_code(400);
+                return;
+            }
             $GLOBALS['s_triggers'][$name]['display'] = 'close';
             break;
         case 'procedure':
+            if (!isset($GLOBALS['s_procedures'][$name])) {
+                http_response_code(400);
+                return;
+            }
             $GLOBALS['s_procedures'][$name]['status'] = 'close';
             break;
     }
 
     $url = fold_detail_url($type, 'close', $name, $title);
-    $comment_url = "javascript:requestCommentArea('".$type."', '".$name."');";
+    $comment_url = "javascript:requestCommentArea(".json_encode($type).', '.json_encode($name).");";
     $comment_div = detail_div_prefix($type).'c_'.$name;
 
     $html = get_closed_detail($title, $url,  $comment_url, $comment_div);
@@ -220,22 +293,36 @@ function detail_close($type, $name, $title)
 //
 function fk_values($table, $column, $value)
 {
-    $sql = sprintf("SELECT * FROM %s WHERE %s='%s'", $table, $column, $value);
-    $res = fbird_query($GLOBALS['dbhandle'], $sql)
+    if (empty($GLOBALS['s_connected']) || !fb_validate_table_name($table) || !fb_validate_column_name($table, $column)) {
+        http_response_code(400);
+        header('Content-Type: text/html;charset='.$GLOBALS['charset']);
+        echo "Invalid request!\n";
+        return;
+    }
+
+    $quoted_table = fb_quote_identifier($table);
+    $quoted_column = fb_quote_identifier($column);
+    $sql = sprintf('SELECT * FROM %s WHERE %s = ?', $quoted_table, $quoted_column);
+    $query = fbird_prepare($GLOBALS['dbhandle'], $sql)
+        or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($query, html_to_fb_charset((string) $value))
         or fb_error(__FILE__, __LINE__, $sql);
 
     if ($row = fbird_fetch_object($res)) {
         $close = "<a href='javascript:hide(\"fk\");'>[C]</a>";
-        $html = "<table class=\"table table-bordered tsep\">\n<tr align=\"left\">\n<th colspan=\"2\"><nobr>".$close.'&nbsp;&nbsp;'.$sql."</nobr></th></tr>\n";
+        $display_sql = fb_escape_html(sprintf('%s.%s = %s', $table, $column, (string) $value));
+        $html = "<table class=\"table table-bordered tsep\">\n<tr align=\"left\">\n<th colspan=\"2\"><nobr>".$close.'&nbsp;&nbsp;'.$display_sql."</nobr></th></tr>\n";
         foreach ($GLOBALS['s_fields'][$table] as $field) {
-            $value = ($field['type'] == 'BLOB') ? '<i>BLOB</i>' : trim($row->$field['name']);
-            $html .= sprintf("<tr>\n<td class=\"wttr wttr1\">%s:</td><td class=\"wttr2\"><nobr>%s</nobr></td>\n</tr>\n", $field['name'], $value);
+            $col_name = $field['name'];
+            $cell_val = ($field['type'] == 'BLOB') ? '<i>BLOB</i>' : fb_escape_html(trim((string) $row->$col_name));
+            $html .= sprintf("<tr>\n<td class=\"wttr wttr1\">%s:</td><td class=\"wttr2\"><nobr>%s</nobr></td>\n</tr>\n", fb_escape_html($col_name), $cell_val);
         }
         $html .= "</table>\n";
     } else {
         $html = "Error!\n";
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     header('Content-Type: text/html;charset='.$GLOBALS['charset']);
 
@@ -247,6 +334,13 @@ function fk_values($table, $column, $value)
 //
 function systable_filter_fields($table)
 {
+    if (empty($GLOBALS['s_connected']) || !in_array($table, get_system_tables(SERVER_FAMILY, SERVER_VERSION), true)) {
+        http_response_code(400);
+        header('Content-Type: text/html;charset='.$GLOBALS['charset']);
+        echo 'Invalid system table';
+        return;
+    }
+
     require '../inc/system_table.inc.php';
 
     $html = systable_field_select($table);
@@ -264,6 +358,16 @@ function systable_filter_fields($table)
 //
 function systable_filter_values($table, $field)
 {
+    if (empty($GLOBALS['s_connected'])
+        || !in_array($table, get_system_tables(SERVER_FAMILY, SERVER_VERSION), true)
+        || !in_array($field, get_table_fields($table), true)
+    ) {
+        http_response_code(400);
+        header('Content-Type: text/html;charset='.$GLOBALS['charset']);
+        echo 'Invalid system table or field';
+        return;
+    }
+
     require '../inc/system_table.inc.php';
 
     $html = systable_value_select($table, $field);
@@ -280,9 +384,16 @@ function systable_filter_values($table, $field)
 //
 function table_columns_selectlist($table, $ename, $restriction)
 {
+    if (empty($GLOBALS['s_connected']) || !preg_match('/^[a-zA-Z0-9_\[\]-]+$/', (string) $ename)) {
+        http_response_code(400);
+        header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+        echo 'Invalid request';
+        return;
+    }
+
     $columns = array();
 
-    if (is_array($GLOBALS['s_fields'][$table])) {
+    if (fb_validate_table_name($table) && is_array($GLOBALS['s_fields'][$table])) {
         foreach ($GLOBALS['s_fields'][$table] as $field) {
             if ($restriction == 'fk'  &&
                 !isset($field['primary'])  &&
@@ -310,10 +421,16 @@ function table_columns_selectlist($table, $ename, $restriction)
 //
 function sql_buffer($idx)
 {
-    $GLOBALS['s_sql_pointer'] = $idx;
-    $val = isset($GLOBALS['s_sql_buffer'][$GLOBALS['s_sql_pointer']]) ? $GLOBALS['s_sql_buffer'][$GLOBALS['s_sql_pointer']] : '';
+    if (empty($GLOBALS['s_connected'])) {
+        http_response_code(403);
+        return;
+    }
+    $idx_int = (int) $idx;
+    $GLOBALS['s_sql_pointer'] = $idx_int;
+    $val = isset($GLOBALS['s_sql_buffer'][$idx_int]) ? $GLOBALS['s_sql_buffer'][$idx_int] : '';
 
-    header('Content-Type: text/html;charset='.$GLOBALS['charset']);
+    header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+    header('X-Content-Type-Options: nosniff');
 
     echo $val;
 }

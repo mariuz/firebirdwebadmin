@@ -8,7 +8,8 @@
 if ($s_connected):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="dt_import_form" enctype="multipart/form-data">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="dt_import_form" enctype="multipart/form-data">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <th><?php echo $dt_strings['SelTable']; ?></th>

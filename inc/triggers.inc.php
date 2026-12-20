@@ -115,7 +115,13 @@ function drop_trigger($name)
     global $s_triggers, $dbhandle, $fb_error;
     global $lsql;
 
-    $lsql = 'DROP TRIGGER '.$name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid trigger name';
+        return;
+    }
+
+    $lsql = 'DROP TRIGGER '.$quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -135,9 +141,14 @@ function get_opened_trigger($name, $trigger, $url)
 
     $type_str = implode('<br>', $trigger['type']);
 
+    $safe_name = htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_url = htmlspecialchars((string) $url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_table = htmlspecialchars((string) $trigger['table'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_source = fb_escape_html($trigger['source']);
+
     $html = <<<EOT
         <nobr>
-          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $name</a>
+          <a href="$safe_url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $safe_name</a>
         </nobr>
         <nobr>
         <table>
@@ -155,12 +166,12 @@ function get_opened_trigger($name, $trigger, $url)
                   <th>{$acc_strings['Source']}</th>
                 </tr>
                 <tr>
-	          <td valign="top">{$trigger['table']}</td>
+	          <td valign="top">{$safe_table}</td>
 	          <td valign="top">{$trigger['phase']}</td>
 	          <td valign="top">$type_str</td>
 	          <td valign="top">{$trigger['pos']}</td>
 	          <td valign="top">{$trigger['status']}</td>
-	          <td valign="top"><pre>{$trigger['source']}</pre></td>
+	          <td valign="top"><pre>{$safe_source}</pre></td>
                 </tr>
               </table>
             </td>
@@ -183,8 +194,9 @@ function get_trigger_source($name)
     $tsource = '';
     $lsql = 'SELECT RDB$TRIGGER_SOURCE AS TSOURCE'
             .' FROM RDB$TRIGGERS'
-           ." WHERE RDB\$TRIGGER_NAME='".$name."'";
-    $res = fbird_query($dbhandle, $lsql) or fb_error(__FILE__, __LINE__, $lsql);
+           .' WHERE RDB$TRIGGER_NAME=?';
+    $query = fbird_prepare($dbhandle, $lsql) or fb_error(__FILE__, __LINE__, $lsql);
+    $res = fbird_execute($query, (string) $name) or fb_error(__FILE__, __LINE__, $lsql);
     $obj = fbird_fetch_object($res);
 
     if (is_object($obj)) {
@@ -199,6 +211,7 @@ function get_trigger_source($name)
         $tsource = substr($tsource, 3);
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     return $tsource;
 }
@@ -273,7 +286,7 @@ function get_trigger_definition($title)
           ."  </tr>\n"
           ."  <tr>\n"
           .'    <td valign="top"><b>'.$acc_strings['Name']."</b><br>\n"
-          .'      <input class="form-control" type="text" size="20" maxlength="31" name="def_trigger_name" value="'.ifsetor($s_triggerdefs['name'])."\">\n"
+          .'      <input class="form-control" type="text" size="20" maxlength="31" name="def_trigger_name" value="'.htmlspecialchars((string) ifsetor($s_triggerdefs['name']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">\n"
           ."    </td>\n"
           ."    <td valign=\"top\">\n"
           .'      <b>'.$acc_strings['Table']."</b><br>\n"
@@ -289,7 +302,7 @@ function get_trigger_definition($title)
           ."    </td>\n"
           ."    <td valign=\"top\">\n"
           .'      <b>'.$acc_strings['Position']."</b><br>\n"
-          .'      <input class="form-control" type="text" size="2" maxlength="2" name="def_trigger_pos" value="'.ifsetor($s_triggerdefs['pos'])."\">\n"
+          .'      <input class="form-control" type="text" size="2" maxlength="2" name="def_trigger_pos" value="'.htmlspecialchars((string) ifsetor($s_triggerdefs['pos']), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">\n"
           ."    </td>\n"
           ."    <td valign=\"top\">\n"
           .'      <b>'.$acc_strings['Status']."</b><br>\n"

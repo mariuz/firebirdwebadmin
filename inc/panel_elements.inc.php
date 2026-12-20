@@ -443,7 +443,7 @@ function build_column_options($table)
 
     echo "<option>\n";
     foreach ($s_fields[$table] as $field) {
-        echo '<option> '.$field['name']."\n";
+        echo '<option> '.htmlspecialchars((string) $field['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\n";
     }
 }
 
@@ -459,7 +459,7 @@ function build_index_options()
     if (is_array($indices)) {
         $inames = array_keys($indices);
         foreach ($inames as $name) {
-            echo '<option> '.$name."\n";
+            echo '<option> '.htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\n";
         }
     }
 }
@@ -480,7 +480,7 @@ function build_user_options($with_sysdba = true)
             unset($unames[array_search('SYSDBA', $unames)]);
         }
         foreach ($unames as $uname) {
-            echo '<option> '.$uname."\n";
+            echo '<option> '.htmlspecialchars((string) $uname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\n";
         }
     }
 }
@@ -594,12 +594,16 @@ function get_closed_detail($title, $url, $curl = '', $cdiv = '')
 {
     global $ptitle_strings;
 
-    $html = '<a href="'.$url.'" title="'.$ptitle_strings['Open'].'">'
-         .'  <span class="glyphicon glyphicon-chevron-down" aria-hidden="true" alt="'.$ptitle_strings['Open'].'" title="'.$ptitle_strings['Open'].'" ></span> '.$title.'</a> ';
+    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_url = htmlspecialchars((string) $url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $html = '<a href="'.$safe_url.'" title="'.$ptitle_strings['Open'].'">'
+         .'  <span class="glyphicon glyphicon-chevron-down" aria-hidden="true" alt="'.$ptitle_strings['Open'].'" title="'.$ptitle_strings['Open'].'" ></span> '.$safe_title.'</a> ';
 
     if (!empty($curl)) {
-        $html .= '<a href="'.$curl.'" class="act" title="Edit comment">[C]</a>'."\n"
-               .'<div id="'.$cdiv."\" class=\"margin-left-20px\">\n"
+        $safe_curl = htmlspecialchars((string) $curl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safe_cdiv = htmlspecialchars((string) $cdiv, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $html .= '<a href="'.$safe_curl.'" class="act" title="Edit comment">[C]</a>'."\n"
+               .'<div id="'.$safe_cdiv."\" class=\"margin-left-20px\">\n"
                ."</div>\n";
     }
 
@@ -611,10 +615,14 @@ function get_closed_detail($title, $url, $curl = '', $cdiv = '')
 //
 function fold_detail_url($type, $status, $name, $title)
 {
+    $j_type = json_encode((string) $type, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $j_name = json_encode((string) $name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $j_title = json_encode((string) $title, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
     if ($status == 'close') {
-        $url = sprintf("javascript:requestDetail('%s', '%s', '%s')", $type, $name, $title);
+        $url = sprintf('javascript:requestDetail(%s, %s, %s)', $j_type, $j_name, $j_title);
     } else {
-        $url = sprintf("javascript:closeDetail('%s', '%s_%s', '%s', '%s')", $type, detail_div_prefix($type), $name, $name, $title);
+        $j_id = json_encode(detail_div_prefix($type).'_'.$name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+        $url = sprintf('javascript:closeDetail(%s, %s, %s, %s)', $j_type, $j_id, $j_name, $j_title);
     }
 
     return $url;
@@ -627,7 +635,7 @@ function detail_div_prefix($type)
                               'trigger' => 'r',
                               'procedure' => 'p', );
 
-    return $div_prefixes[$type];
+    return isset($div_prefixes[$type]) ? $div_prefixes[$type] : '';
 }
 
 //
@@ -637,13 +645,21 @@ function get_opened_table($name, $title, $url, $curl = '', $cdiv = '')
 {
     global $s_fields, $tb_strings, $ptitle_strings;
 
+    $csrf_hidden = csrf_field();
+    $safe_name = htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_url = htmlspecialchars((string) $url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_curl = htmlspecialchars((string) $curl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_cdiv = htmlspecialchars((string) $cdiv, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
     $html = <<<EOT
-          <a href="$url" class="dtitlex" title="{$ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}" ></span> $title</a>
-          <a href="$curl" class="act" title="Edit table comment">[C]</a>
-          <div id="$cdiv" class="margin-left-20px">
+          <a href="$safe_url" class="dtitlex" title="{$ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}" ></span> $safe_title</a>
+          <a href="$safe_curl" class="act" title="Edit table comment">[C]</a>
+          <div id="$safe_cdiv" class="margin-left-20px">
           </div>
         <form method="post" action="" name="tb_dropcols_form">
-        <input type="hidden" id="drop_cols" name="drop_cols" value="$name">
+        {$csrf_hidden}
+        <input type="hidden" id="drop_cols" name="drop_cols" value="$safe_name">
         <table class="table">
           <tr>
             <td width="26">
@@ -663,8 +679,9 @@ EOT;
     foreach ($s_fields[$name] as $field) {
         $type_str = isset($field['domain']) ? $field['type'] : get_type_string($field);
         $type_str .= isset($field['lower_bound']) ? '['.$field['lower_bound'].':'.$field['upper_bound'].']' : '';
-        $char_str = isset($field['charset']) ? $field['charset']  : '&nbsp;';
-        $coll_str = isset($field['collate']) ? $field['collate']  : '&nbsp;';
+        $type_str = htmlspecialchars((string) $type_str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $char_str = isset($field['charset']) ? htmlspecialchars((string) $field['charset'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')  : '&nbsp;';
+        $coll_str = isset($field['collate']) ? htmlspecialchars((string) $field['collate'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')  : '&nbsp;';
         $comp_str = table_column_detail_string(ifsetor($field['comp']), ifsetor($field['csource']), $GLOBALS['s_tables_comp']);
         $def_str = table_column_detail_string(ifsetor($field['default']), ifsetor($field['dsource']), $GLOBALS['s_tables_def']);
         $nn_str = isset($field['notnull']) ? $tb_strings['Yes'] : '&nbsp;';
@@ -672,10 +689,11 @@ EOT;
         $uniq_str = table_detail_constraint_string(ifsetor($field['unique']), $GLOBALS['s_tables_cnames']);
         $prim_str = table_detail_constraint_string(ifsetor($field['primary']), $GLOBALS['s_tables_cnames']);
         $fk_str = table_detail_constraint_string(ifsetor($field['foreign']), $GLOBALS['s_tables_cnames']);
+        $safe_fname = htmlspecialchars((string) $field['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         $html .= " <tr>
         <td>".get_checkbox('tb_selected_fields[]', "{$field['name']}", '')."</td>
-        <td>{$field['name']}</td>
+        <td>{$safe_fname}</td>
 	          <td>$type_str</td>
     	          <td>$char_str</td>
                   <td align=\"right\" >$coll_str</td>

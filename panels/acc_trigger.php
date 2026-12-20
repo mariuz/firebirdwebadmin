@@ -13,7 +13,8 @@ if (isset($s_confirmations['trigger'])):
 elseif (isset($trigger_add_flag)):
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="create_trigger_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="create_trigger_form">
+<?php echo csrf_field(); ?>
 <?php
       echo get_trigger_definition($acc_strings['CreateTrig']);
  ?>
@@ -26,7 +27,8 @@ elseif (isset($trigger_add_flag)):
 elseif (isset($trigger_mod_flag)):
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="modify_trigger_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="modify_trigger_form">
+<?php echo csrf_field(); ?>
 <?php
       echo get_trigger_definition(sprintf($acc_strings['ModTrig'], $s_triggerdefs['name']));
 ?>
@@ -55,7 +57,8 @@ elseif ($s_connected):
         }
     }
 
-    echo '<form method="post" action="'.url_session($_SERVER['PHP_SELF'])."\" name=\"acc_trigger_form\">\n";
+    echo '<form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."\" name=\"acc_trigger_form\">\n";
+    echo csrf_field();
 
     if (count($s_triggers) > 0) {
         echo '<input type="submit" class="btn btn-default btn-xs" name="acc_trigger_reload" value="'.$button_strings['Reload']."\">&nbsp;&nbsp;&nbsp;\n";

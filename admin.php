@@ -10,7 +10,7 @@ require './inc/script_start.inc.php';
 //
 // interface for the gfix command
 //
-if (have_panel_permissions($s_login['user'], 'adm_gfix')) {
+if (have_panel_permissions($s_login['user'], 'adm_gfix', true)) {
     $action = $argument = '';
     $logout = $redirect = false;
 
@@ -163,14 +163,14 @@ if (have_panel_permissions($s_login['user'], 'adm_dbstat', true)) {
 //
 // get server statistics via fb_lock_print
 //
-if (have_panel_permissions($s_login['user'], 'adm_server')) {
+if (have_panel_permissions($s_login['user'], 'adm_server', true)) {
     $exe = 'fb_lock_print';
     
     // Construct database path with host if needed (required for Firebird 3+)
     $db_path = !empty($s_login['host']) ? $s_login['host'].':'.$s_login['database'] : $s_login['database'];
 
     // get the LOCK_HEADER BLOCK 
-    list($iblockpr_output, $binary_error) = exec_command($exe, ' -d ' . ibwa_escapeshellarg($db_path) . ' -o');
+    list($iblockpr_output, $binary_error) = exec_command($exe, array('-d', $db_path, '-o'));
 
     $lock_header = '';
     unset($iblockpr_output[0]);
@@ -182,7 +182,7 @@ if (have_panel_permissions($s_login['user'], 'adm_server')) {
     }
 
     // get the server statistics
-    list($iblockpr_output, $binary_error) = exec_command($exe, ' -d ' . ibwa_escapeshellarg($db_path) . ' -i');
+    list($iblockpr_output, $binary_error) = exec_command($exe, array('-d', $db_path, '-i'));
 
     if (count($iblockpr_output) > 3) {
         $iblock['names'] = preg_split('/[\s,]+/', $iblockpr_output[0]);
@@ -207,7 +207,7 @@ if (have_panel_permissions($s_login['user'], 'adm_server')) {
 //
 // backup the current database
 //
-if (have_panel_permissions($s_login['user'], 'adm_backup')) {
+if (have_panel_permissions($s_login['user'], 'adm_backup', true)) {
     if (isset($_POST['adm_backup_doit'])) {
         $s_backup = array('target' => get_request_data('adm_bu_target'),
                           'mdonly' => (boolean) get_request_data('adm_bu_mdonly'),
@@ -267,7 +267,7 @@ if (have_panel_permissions($s_login['user'], 'adm_backup')) {
 //
 // restore database
 //
-if (have_panel_permissions($s_login['user'], 'adm_restore')) {
+if (have_panel_permissions($s_login['user'], 'adm_restore', true)) {
     if (isset($_POST['adm_restore_doit'])) {
         $s_restore = array('source' => get_request_data('adm_re_source'),
                            'target' => get_request_data('adm_re_target'),
@@ -312,7 +312,7 @@ if (have_panel_permissions($s_login['user'], 'adm_restore')) {
         }
 
         if (empty($error)) {
-            $source_file = defined('BACKUP_DIR')  &&  BACKUP_DIR !== '' ? BACKUP_DIR.$s_restore['source'] : $s_restore['source'];
+            $source_file = get_backup_filename($s_restore['source']);
 
             if ($s_restore['verbose']) {
                 // remove pending backup-jobs from session
@@ -347,9 +347,11 @@ require './inc/script_end.inc.php';
 
 function get_backup_filename($pname)
 {
-    return (defined('BACKUP_DIR')  &&  BACKUP_DIR !== '')
-        ?  BACKUP_DIR.basename($pname)
-        : $pname;
+    if (defined('BACKUP_DIR') && BACKUP_DIR !== '') {
+        return rtrim(BACKUP_DIR, '/\\') . DIRECTORY_SEPARATOR . basename((string) $pname);
+    }
+
+    return (string) $pname;
 }
 
 //

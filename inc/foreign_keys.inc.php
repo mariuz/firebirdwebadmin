@@ -20,11 +20,12 @@ function get_foreignkeys($tablename, $privilege = null)
      .' INNER JOIN RDB$INDICES I2 ON I1.RDB$FOREIGN_KEY=I2.RDB$INDEX_NAME'
      .' INNER JOIN RDB$INDEX_SEGMENTS IS1 ON I2.RDB$INDEX_NAME=IS1.RDB$INDEX_NAME'
      .' INNER JOIN RDB$INDEX_SEGMENTS IS2 ON I1.RDB$INDEX_NAME=IS2.RDB$INDEX_NAME'
-          ." WHERE RC.RDB\$RELATION_NAME='".$tablename."'"
+          .' WHERE RC.RDB$RELATION_NAME=?'
             ." AND RC.RDB\$CONSTRAINT_TYPE='FOREIGN KEY'"
             .' AND I1.RDB$SEGMENT_COUNT=1';
 
-    $res = @fbird_query($GLOBALS['dbhandle'], $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $query = @fbird_prepare($GLOBALS['dbhandle'], $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = @fbird_execute($query, (string) $tablename) or fb_error(__FILE__, __LINE__, $sql);
 
     $fk = array();
     while ($row = fbird_fetch_object($res)) {
@@ -36,6 +37,7 @@ function get_foreignkeys($tablename, $privilege = null)
         }
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     return $fk;
 }
@@ -65,12 +67,24 @@ function get_fk_lookups_data($tablename, $fk_lookups)
             continue;
         }
 
-        $value_field = ifsetor($fk_lookups[$colname], $defs['column']);
-        if ($value_field != $defs['column']) {
-            $value_field = 'COALESCE('.$value_field.", '')"." || ' - '".' || '.$defs['column'];
+        $fk_table_cols = isset($GLOBALS['s_fields'][$defs['table']]) ? table_columns($defs['table']) : array();
+        $requested_field = ifsetor($fk_lookups[$colname], $defs['column']);
+        if (!in_array($requested_field, $fk_table_cols, true)) {
+            $requested_field = $defs['column'];
         }
 
-        $sql = 'SELECT '.$defs['column'].', '.$value_field.' FROM '.$defs['table'].' ORDER BY '.$value_field.' ASC';
+        $quoted_fk_table = fb_quote_identifier($defs['table']);
+        $quoted_fk_col = fb_quote_identifier($defs['column']);
+        $quoted_val_col = fb_quote_identifier($requested_field);
+        if ($quoted_fk_table === false || $quoted_fk_col === false || $quoted_val_col === false) {
+            continue;
+        }
+
+        $value_expr = ($requested_field != $defs['column'])
+            ? 'COALESCE('.$quoted_val_col.", '')"." || ' - '".' || '.$quoted_fk_col
+            : $quoted_fk_col;
+
+        $sql = 'SELECT '.$quoted_fk_col.', '.$value_expr.' FROM '.$quoted_fk_table.' ORDER BY '.$value_expr.' ASC';
         $res = fbird_query($GLOBALS['dbhandle'], $sql) or fb_error(__FILE__, __LINE__, $sql);
 
         $data = array();

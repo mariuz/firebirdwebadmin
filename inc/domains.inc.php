@@ -81,16 +81,12 @@ function get_domain_definitions($olddomains)
 
 function get_domain_default($dname)
 {
-    return substr(get_blob_content('SELECT RDB$DEFAULT_SOURCE'
-                                   .' FROM RDB$FIELDS'
-                                   ." WHERE RDB\$FIELD_NAME='".$dname."'"), 8);
+    return substr(get_blob_content('SELECT RDB$DEFAULT_SOURCE FROM RDB$FIELDS WHERE RDB$FIELD_NAME=?', array((string) $dname)), 8);
 }
 
 function get_domain_check($dname)
 {
-    return substr(get_blob_content('SELECT RDB$VALIDATION_SOURCE'
-                                   .' FROM RDB$FIELDS'
-                                   ." WHERE RDB\$FIELD_NAME='".$dname."'"), 6);
+    return substr(get_blob_content('SELECT RDB$VALIDATION_SOURCE FROM RDB$FIELDS WHERE RDB$FIELD_NAME=?', array((string) $dname)), 6);
 }
 
 //
@@ -131,7 +127,13 @@ function drop_domain($name)
 {
     global $s_domains, $dbhandle, $fb_error;
 
-    $lsql = 'DROP DOMAIN '.$name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid domain name';
+        return;
+    }
+
+    $lsql = 'DROP DOMAIN '.$quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -212,17 +214,17 @@ function get_domain_table($domains)
            ."  </tr>\n";
 
     foreach ($domains as $dname => $domain) {
-        $type_str = get_type_string($domain);
-        $char_str = isset($domain['charset'])  &&  !empty($domain['charset'])  ? $domain['charset']  : '&nbsp;';
-        $coll_str = isset($domain['collate'])  &&  !empty($domain['collate'])  ? $domain['collate']  : '&nbsp;';
-        $stype_str = isset($domain['stype'])  &&  !empty($domain['stype'])    ? $domain['stype']    : '&nbsp;';
-        $segs_str = isset($domain['segsize'])  &&  !empty($domain['segsize'])  ? $domain['segsize']  : '&nbsp;';
+        $type_str = htmlspecialchars((string) get_type_string($domain), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $char_str = isset($domain['charset'])  &&  !empty($domain['charset'])  ? htmlspecialchars((string) $domain['charset'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')  : '&nbsp;';
+        $coll_str = isset($domain['collate'])  &&  !empty($domain['collate'])  ? htmlspecialchars((string) $domain['collate'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')  : '&nbsp;';
+        $stype_str = isset($domain['stype'])  &&  !empty($domain['stype'])    ? htmlspecialchars((string) $domain['stype'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')    : '&nbsp;';
+        $segs_str = isset($domain['segsize'])  &&  !empty($domain['segsize'])  ? htmlspecialchars((string) $domain['segsize'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')  : '&nbsp;';
         $null_str = $domain['notnull'] === true ? $acc_strings['Yes'] : '&nbsp;';
-        $def_str = $domain['default'] !== '' ? $domain['default']  : '&nbsp;';
-        $chk_str = !empty($domain['check'])   ? $domain['check']    : '&nbsp;';
+        $def_str = $domain['default'] !== '' ? fb_escape_html($domain['default'])  : '&nbsp;';
+        $chk_str = !empty($domain['check'])   ? fb_escape_html($domain['check'])    : '&nbsp;';
 
         $html .= "  <tr>\n"
-                .'    <td class="detail">'.$dname."</td>\n"
+                .'    <td class="detail">'.htmlspecialchars((string) $dname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</td>\n"
                 .'    <td class="detail">'.$type_str."</td>\n"
                 .'    <td class="detail">'.$char_str."</td>\n"
                 .'    <td class="detail">'.$coll_str."</td>\n"
@@ -254,11 +256,11 @@ function get_domain_constraint($domdefs, $notnull = true)
     return "  <tr>\n"
           ."    <td colspan=\"3\">\n"
           .'      <b>'.$tb_strings['Default']."</b><br>\n"
-          .'      <input type="text" class="form-control" size="45" maxlength="256" name="cd_def_default" value ="'.$domdefs['default']."\">\n"
+          .'      <input type="text" class="form-control" size="45" maxlength="256" name="cd_def_default" value ="'.htmlspecialchars((string) $domdefs['default'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">\n"
           ."    </td>\n"
           ."    <td colspan=\"5\">\n"
           .'      <b>'.$tb_strings['Check']."</b><br>\n"
-          .'      <input type="text" class="form-control" size="55" maxlength="256" name="cd_def_check" value ="'.$domdefs['check']."\">\n"
+          .'      <input type="text" class="form-control" size="55" maxlength="256" name="cd_def_check" value ="'.htmlspecialchars((string) $domdefs['check'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">\n"
           ."    </td>\n"
           ."    <td align=\"center\">\n"
           .$nn_checkbox

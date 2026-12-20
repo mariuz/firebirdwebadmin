@@ -8,30 +8,15 @@
 
 
 //
-// fallback to get-/post-session-mode if the client accept no cookies
-// set $s_cookies = TRUE if the client accept cookies
+// enforce HTTPS redirect if configured and record cookie status
+// (never leak session_id() in URL query strings)
 //
 function fallback_session()
 {
-
-    // check if we got a valid session-id, redirect if not
-    // and force ssl usage if configured
-    if ((!isset($_COOKIE[SESSION_NAME])  &&
-         !isset($_POST[SESSION_NAME])  &&
-         !isset($_GET[SESSION_NAME])
-         )  ||
-        (PROTOCOL == 'https'  &&  !isset($_SERVER['HTTPS'])  &&
-         isset($_SERVER['PORT'])  &&  $_SERVER['PORT'] != 443)
-        ) {
-
-        // this is thought to work around a xitami webserver bug
-        $script = !empty($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : $_SERVER['SCRIPT_NAME'];
-
-        // take care for non-standard http ports
-        $port_str = isset($_SERVER['SERVER_PORT']) ? ':'.$_SERVER['SERVER_PORT'] : '';
-
-        // no valid id, fallback
-        redirect(PROTOCOL.'://'.$_SERVER['SERVER_NAME'].$port_str.$script.'?'.SESSION_NAME.'='.session_id());
+    if (PROTOCOL == 'https' && !fbwa_is_https()) {
+        $script = !empty($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/database.php';
+        $host = isset($_SERVER['SERVER_NAME']) ? $_SERVER['SERVER_NAME'] : 'localhost';
+        redirect('https://' . $host . $script);
         exit;
     }
 
@@ -40,26 +25,16 @@ function fallback_session()
 }
 
 //
-// add the session_id to url if necessary
+// prepare a URL for HTML output (without appending session_id to URLs)
 //
-function url_session($url)
+function url_session($url, $html_escape = true)
 {
-    global $s_cookies;
-
-    // peephole optimation, saves up to three function calls per url_session() call
-    // and up to 1% script execution time :-)
-    static $add_id = false;
-
-    if ($add_id ||
-        (!$s_cookies  &&
-         !ini_get('session.use_trans_sid') &&
-         strstr($url, SESSION_NAME.'='.session_id()) === false)) {
-        $url .= (strchr($url, '?') === false) ? '?' : '&';
-        $url .= SESSION_NAME.'='.session_id();
-        $add_id = true;
+    $url = (string) $url;
+    if ($html_escape) {
+        return htmlspecialchars($url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     }
 
-    return str_replace('&', '&amp;', $url);
+    return $url;
 }
 
 //

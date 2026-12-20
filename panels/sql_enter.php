@@ -7,8 +7,9 @@
 $js_stack .= js_giveFocus('sql_enter_form', 'sql_script');
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="sql_enter_form"
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="sql_enter_form"
       enctype="multipart/form-data">
+<?php echo csrf_field(); ?>
     <textarea class="form-control" name="sql_script" id="sql_script" wrap="virtual"
               rows="10"><?php echo htmlspecialchars($sql_script); ?></textarea>
     <table class="table">
@@ -63,24 +64,19 @@ $js_stack .= js_giveFocus('sql_enter_form', 'sql_script');
             autofocus: true,
             extraKeys: {"Ctrl-Space": "autocomplete"},
             hintOptions: {
-                tables: {
-                    <?php
-                     $tables = get_tables_names();
-
-                     foreach ($tables as $idx => $table) {
-
-                     $columns = get_table_fields($table);
-
-                echo $table.": {";
-
-                foreach ($columns as $cidx => $col) {
-                echo $col.": null,";
-                }
-                echo "},";
-
-            }
-                     ?>
-                }
+                tables: <?php
+                    $hint_tables = array();
+                    if (!empty($s_connected)) {
+                        foreach (get_tables_names() as $table) {
+                            $col_map = array();
+                            foreach (get_table_fields($table) as $col) {
+                                $col_map[$col] = null;
+                            }
+                            $hint_tables[$table] = $col_map;
+                        }
+                    }
+                    echo json_encode($hint_tables, JSON_FORCE_OBJECT | JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+                ?>
             }
         });
     };

@@ -14,10 +14,13 @@ function get_exceptions($order = 1, $dir = 'ASC')
 {
     global $dbhandle;
 
+    $order_int = in_array((int) $order, array(1, 2), true) ? (int) $order : 1;
+    $safe_dir = fb_sanitize_order_dir($dir);
+
     $sql = 'SELECT E.RDB$EXCEPTION_NAME AS ENAME,'
         . ' E.RDB$MESSAGE AS MSG'
         . ' FROM RDB$EXCEPTIONS E'
-        . ' ORDER BY ' . $order . ' ' . $dir;
+        . ' ORDER BY ' . $order_int . ' ' . $safe_dir;
     $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
 
     $exceptions = array();
@@ -41,7 +44,7 @@ function get_exceptions_table($exceptions, $order, $dir)
         . "  <thead><tr align=\"left\">\n";
 
     foreach ($heads as $idx => $head) {
-        $url = url_session($_SERVER['PHP_SELF'] . '?excorder=1&order=' . ($idx + 1));
+        $url = url_session($_SERVER['SCRIPT_NAME'] . '?excorder=1&order=' . ($idx + 1));
         $title = $acc_strings[$head];
         if ($order == $idx + 1) {
             $title = $dir == 'ASC' ? '*&nbsp;' . $title : $title . '&nbsp;*';
@@ -54,8 +57,8 @@ function get_exceptions_table($exceptions, $order, $dir)
 
     foreach ($exceptions as $ename => $msg) {
         $html .= "  <tr>\n"
-            . '    <td class="detail">' . $ename . "</td>\n"
-            . '    <td class="detail">' . $msg . "</td>\n"
+            . '    <td class="detail">' . fb_escape_html($ename) . "</td>\n"
+            . '    <td class="detail">' . fb_escape_html($msg) . "</td>\n"
             . "  </tr>\n";
     }
 
@@ -84,7 +87,13 @@ function create_exception($exception_defs)
 {
     global $dbhandle, $fb_error, $lsql;
 
-    $lsql = 'CREATE EXCEPTION ' . $exception_defs['name'] . " '" . str_replace("'", "''", $exception_defs['msg']) . "'";
+    $quoted = fb_quote_identifier($exception_defs['name']);
+    if ($quoted === false) {
+        $fb_error = 'Invalid exception name';
+        return false;
+    }
+
+    $lsql = 'CREATE EXCEPTION ' . $quoted . " '" . fb_escape_string($exception_defs['msg']) . "'";
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -103,7 +112,13 @@ function modify_exception($exception_defs)
 {
     global $dbhandle, $fb_error, $lsql;
 
-    $lsql = 'ALTER EXCEPTION ' . $exception_defs['name'] . " '" . str_replace("'", "''", $exception_defs['msg']) . "'";
+    $quoted = fb_quote_identifier($exception_defs['name']);
+    if ($quoted === false) {
+        $fb_error = 'Invalid exception name';
+        return false;
+    }
+
+    $lsql = 'ALTER EXCEPTION ' . $quoted . " '" . fb_escape_string($exception_defs['msg']) . "'";
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -123,7 +138,13 @@ function drop_exception($name)
     global $s_exceptions, $dbhandle;
     global $fb_error, $lsql;
 
-    $lsql = 'DROP EXCEPTION ' . $name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid exception name';
+        return false;
+    }
+
+    $lsql = 'DROP EXCEPTION ' . $quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }

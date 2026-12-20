@@ -82,9 +82,9 @@ if (isset($s_edit_where)  && count($s_edit_where) > 0) {
 // select on the dt_enter-panel was pushed
 //
 if (isset($_POST['dt_enter_select'])) {
-    $s_enter_name = get_request_data('dt_enter_name');
-
-    if (is_array($s_fields[$s_enter_name])) {
+    $req_enter_name = get_request_data('dt_enter_name');
+    if (fb_validate_table_name($req_enter_name) && isset($s_fields[$req_enter_name]) && is_array($s_fields[$req_enter_name])) {
+        $s_enter_name = $req_enter_name;
         $s_fields = get_table_defaults_sources($s_enter_name, $s_fields);
         $s_fields = get_table_computed_sources($s_enter_name, $s_fields);
 
@@ -221,6 +221,19 @@ if (have_panel_permissions($s_login['user'], 'dt_export', true)) {
         $s_export = get_export_form_data($s_export);
         list($error, $warning) = check_export_form_data($s_export);
 
+        if (empty($error) && $s_export['source']['option'] == 'query'
+            && is_array($SQL_DISABLE) && count($SQL_DISABLE) > 0
+            && ($s_login['user'] != 'SYSDBA' || SYSDBA_GET_ALL === false)
+        ) {
+            foreach (split_sql_statements((string) $s_export['source']['query']) as $q_line) {
+                $matched = is_sql_command_disabled($q_line, $SQL_DISABLE);
+                if ($matched !== false) {
+                    $error = sprintf($ERRORS['DISABLED_CMD'], htmlspecialchars($matched, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+                    break;
+                }
+            }
+        }
+
         if (empty($error)  &&  empty($warning)) {
 
             // display result in an iframe by iframe_content.php
@@ -264,29 +277,33 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
     // import empty values as NULL option
     $s_csv['import_null'] = isset($_POST['dt_import_null']) ? true : false;
 
-    if ($_POST['dt_import_table'] == '') {
+    if ($_POST['dt_import_table'] == '' || !fb_validate_table_name($_POST['dt_import_table'])) {
         $warning .= $WARNINGS['SELECT_TABLE_FIRST'];
     } elseif (isset($_FILES['dt_import_file']['name'])
         &&  $_FILES['dt_import_file']['name'] == '') {
         $warning .= $WARNINGS['SELECT_FILE_FIRST'];
+    } elseif (!isset($_FILES['dt_import_file']['tmp_name']) || !is_uploaded_file($_FILES['dt_import_file']['tmp_name'])) {
+        $warning .= $WARNINGS['SELECT_FILE_FIRST'];
     } else {
         $ifile = $_FILES['dt_import_file']['tmp_name'];
         $itable = $_POST['dt_import_table'];
-        $ihandle = fopen($ifile, 'r') or die('Error opening '.$ifile);
+        $ihandle = fopen($ifile, 'r') or die('Error opening uploaded import file');
 
         // fill $columns[] with the $s_fields[] elements for $itable
         // but ignore blob fields and computed fields
+        $col_names = array();
+        $columns = array();
         foreach ($s_fields[$itable] as $field) {
             if (($field['type'] == 'BLOB'  &&  $field['stype'] != 1)  ||        // only text-blobs are handled
                 (isset($field['comp'])  &&  $field['comp'] == 'Yes')) {         // no computed columns please
 
                 continue;
             }
-            $col_names[] = $field['name'];
+            $col_names[] = fb_quote_identifier($field['name']);
             $columns[] = $field;
         }
 
-        $sql = 'INSERT INTO '.$itable.'('.implode(', ', $col_names).')'
+        $sql = 'INSERT INTO '.fb_quote_identifier($itable).'('.implode(', ', $col_names).')'
                               .' VALUES ('.implode(', ', array_fill(0, count($col_names), '?')).')';
         $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
 

@@ -25,6 +25,20 @@ RUN { \
     echo 'error_reporting = E_ALL'; \
     echo 'display_errors = Off'; \
     echo 'display_startup_errors = Off'; \
+    echo 'expose_php = Off'; \
     echo 'log_errors = On'; \
     echo 'error_log = /dev/stderr'; \
+    echo 'session.use_only_cookies = 1'; \
+    echo 'session.use_strict_mode = 1'; \
+    echo 'session.cookie_httponly = 1'; \
+    echo 'session.cookie_samesite = Lax'; \
     } > /usr/local/etc/php/conf.d/docker-php-logging.ini
+
+RUN { \
+    echo 'ServerTokens Prod'; \
+    echo 'ServerSignature Off'; \
+    echo '<Directory /var/www/html>'; \
+    echo '    AllowOverride All'; \
+    echo '</Directory>'; \
+    } > /etc/apache2/conf-available/security-hardening.conf \
+    && a2enconf security-hardening

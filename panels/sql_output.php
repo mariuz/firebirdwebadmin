@@ -11,7 +11,8 @@
 //                $binary_output : output lines from isql
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="sql_output_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="sql_output_form">
+<?php echo csrf_field(); ?>
 <table cellpadding="3" cellspacing="0">
   <tr>
     <td>
@@ -21,7 +22,7 @@
 if (!empty($isql_flag)  ||  !empty($plan_flag)) {
     array_shift($binary_output);      // discard the first line
     foreach ($binary_output as $line) {
-        $line = str_replace(' ', '&nbsp;', $line);
+        $line = str_replace(' ', '&nbsp;', fb_escape_html($line));
         $line = nl2br($line);
         echo $line."<br>\n";
     }

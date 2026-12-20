@@ -7,20 +7,35 @@
 //                see file LICENCE for details
 
 require './configuration.inc.php';
+
+if (!defined('DEBUG') || DEBUG !== true) {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 require './debug_funcs.inc.php';
 
 session_start();
 
-switch ($_GET['var']) {
+$var = isset($_GET['var']) ? $_GET['var'] : '';
+switch ($var) {
     case 'SESSION':
         $display = $_SESSION;
         break;
     case 'POST':
-     case 'GET':
-        $display = $_SESSION['s_'.$_GET['var']];
+    case 'GET':
+        $display = isset($_SESSION['s_'.$var]) ? $_SESSION['s_'.$var] : null;
         break;
     default:
         $display = null;
+}
+
+if (is_array($display)) {
+    array_walk_recursive($display, function (&$value, $key) {
+        if (is_string($key) && preg_match('/(password|_pw$|sysdba_pw)/i', $key)) {
+            $value = '[REDACTED]';
+        }
+    });
 }
 
 debug_var($display);

@@ -14,7 +14,8 @@ if (isset($s_confirmations['database'])):
 else:
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="db_delete_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="db_delete_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <td><label for="db_delete_database"><?php echo $db_strings['DelDB']; ?></label><br>
@@ -22,7 +23,7 @@ else:
 
                     if (count($dbfiles) == 0):
                         ?>
-                        <input type="text" class="form-control" size="35" maxlength="255" id="db_delete_database" name="db_delete_database" value="<?php echo $s_delete_db['database']; ?>">
+                        <input type="text" class="form-control" size="35" maxlength="255" id="db_delete_database" name="db_delete_database" value="<?php echo htmlspecialchars((string) $s_delete_db['database'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                     <?php
 
                     else:
@@ -32,14 +33,14 @@ else:
                 </td>
                 <td>
                     <label for="db_delete_host"><?php echo $db_strings['Host']; ?></label><br>
-                    <input type="text" class="form-control" size="35" maxlength="255" id="db_delete_host" name="db_delete_host" value="<?php echo $s_delete_db['host']; ?>">
+                    <input type="text" class="form-control" size="35" maxlength="255" id="db_delete_host" name="db_delete_host" value="<?php echo htmlspecialchars((string) $s_delete_db['host'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                 </td>
 
             </tr>
             <tr>
                 <td>
                     <label for="db_delete_user"><?php echo $db_strings['Username']; ?></label><br>
-                    <input type="text" class="form-control" size="35" maxlength="32" id="db_delete_user" name="db_delete_user" value="<?php echo $s_delete_db['user']; ?>">
+                    <input type="text" class="form-control" size="35" maxlength="32" id="db_delete_user" name="db_delete_user" value="<?php echo htmlspecialchars((string) $s_delete_db['user'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                 </td>
                 <td>
                     <label for="db_delete_password"><?php echo $db_strings['Password']; ?></label><br>

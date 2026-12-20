@@ -6,7 +6,8 @@
 //                see file LICENCE for details
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="db_login_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="db_login_form">
+<?php echo csrf_field(); ?>
     <table class="table table-bordered">
         <tr>
             <td colspan="2"><label for="db_login_database"><?php echo $db_strings['Database']; ?></label><br>
@@ -28,7 +29,7 @@
                 <?php echo get_textfield('db_login_user', 35, 31, $s_login['user']); ?>
             </td>
             <td colspan="3"><label for="db_login_password"><?php echo $db_strings['Password']; ?></label><br>
-                <?php echo get_textfield('db_login_password', 35, 32, $s_login['password'], 'password'); ?>
+                <?php echo get_textfield('db_login_password', 35, 32, '', 'password'); ?>
             </td>
         </tr>
         <tr>

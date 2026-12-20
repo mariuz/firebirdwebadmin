@@ -9,7 +9,8 @@
 if ($s_connected):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']).'#dt_export'; ?>" name="dt_csv_form" enctype="multipart/form-data">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']).'#dt_export'; ?>" name="dt_csv_form" enctype="multipart/form-data">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <td valign="top">

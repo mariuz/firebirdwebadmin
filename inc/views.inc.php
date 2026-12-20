@@ -38,7 +38,13 @@ function drop_view($name)
     global $dbhandle, $s_tables;
     global $fb_error, $lsql;
 
-    $lsql = 'DROP VIEW '.$name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid view name';
+        return false;
+    }
+
+    $lsql = 'DROP VIEW '.$quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -60,15 +66,18 @@ function view_definition($title, $viewdefs)
 {
     global $acc_strings, $s_cust;
 
+    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_source = fb_escape_html($viewdefs['source']);
+
     $html = <<<EOT
 <table class="table table-hover">
   <tr>
-    <th align="left">$title</th>
+    <th align="left">$safe_title</th>
   </tr>
   <tr>
     <td>
       <b>{$acc_strings['Source']}</b><br>
-      <textarea name="def_view_source" rows="%1\$d" cols="%2\$d" wrap="virtual">{$viewdefs['source']}</textarea>
+      <textarea name="def_view_source" rows="%1\$d" cols="%2\$d" wrap="virtual">{$safe_source}</textarea>
     </td>
   </tr>
   <tr>
@@ -152,7 +161,7 @@ EOT;
         .'                <th class="detail">'.$acc_strings['Source']."</th>\n"
         ."              </tr>\n"
         ."              <tr>\n"
-        .'                <td class="detail"><pre>'.$source."</pre></td>\n"
+        .'                <td class="detail"><pre>'.fb_escape_html($source)."</pre></td>\n"
         ."              </tr>\n"
         ."            </table>\n"
         ."          </tr>\n"
@@ -173,8 +182,9 @@ function get_view_source($name)
     $vsource = '';
     $sql = 'SELECT R.RDB$VIEW_SOURCE VSOURCE'
         .' FROM RDB$RELATIONS R'
-        ." WHERE R.RDB\$RELATION_NAME='".$name."'";
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+        .' WHERE R.RDB$RELATION_NAME=?';
+    $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($query, (string) $name) or fb_error(__FILE__, __LINE__, $sql);
     $obj = fbird_fetch_object($res);
 
     if (is_object($obj)) {
@@ -185,6 +195,7 @@ function get_view_source($name)
         fbird_blob_close($bid);
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     return $vsource;
 }

@@ -201,14 +201,36 @@ function build_sql_file($sql)
 
     $sql = str_replace("\r\n", "\n", $sql);
     $sql .= "\n";
-    $tmp_name = TMPPATH . uniqid('') . '.sql';
+    $tmp_dir = rtrim(TMPPATH, '/\\');
+    $tmp_name = @tempnam($tmp_dir, 'fbwa_');
+    if ($tmp_name === false) {
+        $tmp_name = TMPPATH . bin2hex(random_bytes(16)) . '.sql';
+    }
 
-    if ($fp = fopen($tmp_name, 'a')) {
+    if ($fp = fopen($tmp_name, 'wb')) {
+        @chmod($tmp_name, 0600);
         fwrite($fp, $sql);
         fclose($fp);
     }
 
     return $tmp_name;
+}
+
+
+//
+// build argument array and process environment for isql-fb without exposing credentials on CLI
+//
+function build_isql_exec_spec($args, $user = null, $pw = null)
+{
+    $env = array();
+    if ($user !== null && $user !== '' && !getenv('ISC_USER')) {
+        $env['ISC_USER'] = (string) $user;
+    }
+    if ($pw !== null && $pw !== '' && !getenv('ISC_PASSWORD')) {
+        $env['ISC_PASSWORD'] = (string) $pw;
+    }
+
+    return array($args, $env);
 }
 
 
@@ -219,19 +241,25 @@ function isql_execute($sql, $user = null, $pw = null, $db = null, $host = null)
 {
 
     $sql_file = build_sql_file($sql);
-    $u_str = ($user <> null) ? '-u ' . ibwa_escapeshellarg($user) : '';
-    $p_str = ($pw <> null) ? '-p ' . ibwa_escapeshellarg($pw) : '';
-    $d_str = ($db <> null) ? $db : '';
-    $d_str = ($host <> null) ? ibwa_escapeshellarg($host . ':' . $d_str) : ibwa_escapeshellarg($d_str);
+    $args = array('-m', '-i', $sql_file);
 
-    $parameters = sprintf(' -m %s %s -i %s %s', $u_str, $p_str, ibwa_escapeshellarg($sql_file), $d_str);
-
-    $result = exec_command('isql-fb', $parameters);
-
-    if (DEBUG_FILES !== true) {
-        unlink($sql_file);
+    $d_str = ($db !== null) ? (string) $db : '';
+    if ($host !== null && $host !== '') {
+        $d_str = $host . ':' . $d_str;
+    }
+    if ($d_str !== '') {
+        $args[] = $d_str;
     }
 
+    list($args, $env) = build_isql_exec_spec($args, $user, $pw);
+
+    try {
+        $result = exec_command('isql-fb', $args, false, $env);
+    } finally {
+        if (DEBUG_FILES !== true && is_file($sql_file)) {
+            @unlink($sql_file);
+        }
+    }
 
     return $result;
 }
@@ -243,47 +271,85 @@ function isql_execute($sql, $user = null, $pw = null, $db = null, $host = null)
 function isql_get_metadata($user, $pw, $db, $host)
 {
 
-    $db_str = (!empty($host)) ? $host . ':' . $db : $db;
-    $user_str = (getenv('ISC_USER')) ? '' : ' -u ' . ibwa_escapeshellarg($user);
-    $pw_str = (getenv('ISC_PASSWORD')) ? '' : ' -p ' . ibwa_escapeshellarg($pw);
+    $db_str = (!empty($host)) ? $host . ':' . $db : (string) $db;
+    $args = array('-m', '-x');
+    if ($db_str !== '') {
+        $args[] = $db_str;
+    }
 
-    $parameters = ' -m -x' . $user_str . $pw_str . ' ' . ibwa_escapeshellarg($db_str);
+    list($args, $env) = build_isql_exec_spec($args, $user, $pw);
 
-    return exec_command('isql-fb', $parameters);
+    return exec_command('isql-fb', $args, false, $env);
 }
 
 
 
-function exec_command($cmd, $parameters, $stderr = false)
+function exec_command($cmd, $parameters = array(), $stderr = false, $env = array())
 {
-    $is_windows = (stristr(php_uname(), 'wind') == true) ? true : false;
-
-    if (($is_windows && !is_file(BINPATH . $cmd . '.exe')) && !is_file(BINPATH . $cmd)) {
-
-        return array(array(), sprintf($GLOBALS['ERRORS']['BAD_BINPATH'], BINPATH . $cmd));
+    if (!is_string($cmd) || !preg_match('/^[a-zA-Z0-9._-]+$/', $cmd)) {
+        return array(array(), sprintf($GLOBALS['ERRORS']['BAD_BINPATH'], BINPATH . (string) $cmd));
     }
 
-    $fcmd = $cmd . $parameters . (($stderr && !$is_windows) ? ' 2>&1' : '');
+    $is_windows = (stripos(PHP_OS_FAMILY, 'Win') === 0);
+    $exe_path = BINPATH . $cmd . ($is_windows ? '.exe' : '');
+    if (!is_file($exe_path)) {
+        if ($is_windows || !is_file(BINPATH . $cmd)) {
+            return array(array(), sprintf($GLOBALS['ERRORS']['BAD_BINPATH'], BINPATH . $cmd));
+        }
+        $exe_path = BINPATH . $cmd;
+    }
 
+    if (!is_array($parameters)) {
+        return array(array(), 'Invalid command arguments');
+    }
+
+    $cmd_array = array($exe_path);
+    foreach ($parameters as $arg) {
+        $cmd_array[] = (string) $arg;
+    }
 
     if (DEBUG_COMMANDS === true) {
-        $GLOBALS['externcmd'] .= ($GLOBALS['externcmd'] != '') ? '<br>' . BINPATH . $fcmd : BINPATH . $fcmd;
+        $display_cmd = htmlspecialchars(implode(' ', $cmd_array), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $GLOBALS['externcmd'] .= ($GLOBALS['externcmd'] != '') ? '<br>' . $display_cmd : $display_cmd;
     }
 
+    if (!is_dir(BINPATH)) {
+        return array(array(), $GLOBALS['WARNINGS']['CAN_NOT_ACCESS_DIR']);
+    }
+
+    $proc_env = null;
+    if (is_array($env) && count($env) > 0) {
+        $base_env = getenv();
+        $proc_env = is_array($base_env) ? array_merge($base_env, $env) : $env;
+    }
+
+    $descriptors = array(
+        0 => array('pipe', 'r'),
+        1 => array('pipe', 'w'),
+        2 => array('pipe', 'w'),
+    );
+
+    $process = @proc_open($cmd_array, $descriptors, $pipes, BINPATH, $proc_env);
+    if (!is_resource($process)) {
+        return array(array(), BINPATH . $cmd . ' could not be executed');
+    }
+
+    fclose($pipes[0]);
+    $stdout = stream_get_contents($pipes[1]);
+    fclose($pipes[1]);
+    $stderr_out = stream_get_contents($pipes[2]);
+    fclose($pipes[2]);
+
+    $retval = proc_close($process);
+
+    $combined = ($stderr && $stderr_out !== '') ? ($stdout . $stderr_out) : $stdout;
+    $out = ($combined === '' || $combined === false)
+        ? array()
+        : preg_split('/\r\n|\r|\n/', rtrim($combined, "\r\n"));
+
     $err = '';
-    $out = array();
-    $olddir = getcwd();
-    if (!chdir(BINPATH)) {
-        $err = $GLOBALS['WARNINGS']['CAN_NOT_ACCESS_DIR'];
-    } else {
-        $path_prefix = ($is_windows) ? '' : './';
-
-        exec($path_prefix . $fcmd, $out, $retval);
-
-        if ($retval != 0 && $retval != 1) {
-            $err = BINPATH . $cmd . ' returned error code ' . $retval;
-        }
-        chdir($olddir);
+    if ($retval != 0 && $retval != 1) {
+        $err = BINPATH . $cmd . ' returned error code ' . $retval;
     }
 
     return array($out, $err);
@@ -601,6 +667,7 @@ function get_dependencies($type, $name, $fname = null)
 {
     global $dbhandle;
 
+    $type = (int) $type;
     switch ($type) {
         case OT_RELATION:
             $ignore = array(OT_COMPUTED_FIELD);
@@ -610,29 +677,36 @@ function get_dependencies($type, $name, $fname = null)
     }
     $ignore_str = !empty($ignore) ? ' AND D.RDB$DEPENDENT_TYPE NOT IN (' . implode(',', $ignore) . ')' : '';
 
-    $field_str = ($fname != null) ? " AND D.RDB\$FIELD_NAME='" . $fname . "'" : '';
+    $params = array((string) $name);
+    $field_str = '';
+    if ($fname !== null) {
+        $field_str = ' AND D.RDB$FIELD_NAME=?';
+        $params[] = (string) $fname;
+    }
+    $params[] = $type;
 
     $sql = 'SELECT DISTINCT D.RDB$DEPENDENT_NAME DNAME,'
         . ' T.RDB$TYPE_NAME DTYPE'
         . ' FROM RDB$DEPENDENCIES D'
         . ' INNER JOIN RDB$TYPES T'
         . ' ON D.RDB$DEPENDENT_TYPE=T.RDB$TYPE'
-        . " WHERE D.RDB\$DEPENDED_ON_NAME='" . $name . "'"
+        . ' WHERE D.RDB$DEPENDED_ON_NAME=?'
         . $field_str
         . $ignore_str
-        . ' AND D.RDB$DEPENDED_ON_TYPE=' . $type
+        . ' AND D.RDB$DEPENDED_ON_TYPE=?'
         . " AND T.RDB\$FIELD_NAME='RDB\$OBJECT_TYPE'"
         . ' AND NOT EXISTS (SELECT RDB$TRIGGER_NAME '
         . ' FROM RDB$CHECK_CONSTRAINTS C'
         . ' WHERE C.RDB$TRIGGER_NAME=D.RDB$DEPENDENT_NAME)';
-    $res = fbird_query($dbhandle, $sql)
-    or fb_error(__FILE__, __LINE__, $sql);
+    $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($query, ...$params) or fb_error(__FILE__, __LINE__, $sql);
     $dependencies = array();
     while ($row = fbird_fetch_object($res)) {
         $dependencies[] = array('type' => $row->DTYPE,
             'name' => $row->DNAME);
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     return $dependencies;
 }
@@ -646,7 +720,7 @@ function dependencies_string($dependencies)
 
     $str = '<br>';
     foreach ($dependencies as $dep) {
-        $str .= $dep['type'] . ' : ' . $dep['name'] . "<br>\n";
+        $str .= fb_escape_html($dep['type']) . ' : ' . fb_escape_html($dep['name']) . "<br>\n";
     }
 
     return $str;
@@ -680,29 +754,75 @@ function db_connect()
 }
 
 //
+// check if $host is allowed by $ALLOWED_HOSTS
+//
+function is_allowed_host($host)
+{
+    global $ALLOWED_HOSTS;
+
+    if (!isset($ALLOWED_HOSTS) || !is_array($ALLOWED_HOSTS) || count($ALLOWED_HOSTS) === 0) {
+        return true;
+    }
+
+    $normalized = strtolower(trim((string) $host));
+    foreach ($ALLOWED_HOSTS as $allowed) {
+        if ($normalized === strtolower(trim((string) $allowed))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+//
 // check if $filename is allowed by $ALLOWED_FILES OR $ALLOWED_DIRS
 //
 function is_allowed_db($filename)
 {
     global $ALLOWED_FILES, $ALLOWED_DIRS;
 
-    $cmp_func = (stristr(php_uname(), 'wind') !== false) ? 'strcasecmp' : 'strcmp';
+    if (!is_string($filename) || $filename === '' || strpos($filename, "\0") !== false) {
+        return false;
+    }
+
+    $is_win = (stripos(PHP_OS_FAMILY, 'Win') === 0);
+    $cmp_func = $is_win ? 'strcasecmp' : 'strcmp';
+
+    // Resolve realpath for existing files, or parent directory realpath + basename for new files
+    $resolved = @realpath($filename);
+    if ($resolved === false) {
+        $parent = @realpath(dirname($filename));
+        $base = basename($filename);
+        if ($parent !== false && $base !== '' && $base !== '.' && $base !== '..' && !preg_match('#(^|[/\\\\])\.\.([/\\\\]|$)#', $filename)) {
+            $resolved = rtrim($parent, '/\\') . DIRECTORY_SEPARATOR . $base;
+        }
+    }
 
     if (isset($ALLOWED_FILES) && is_array($ALLOWED_FILES) && count($ALLOWED_FILES) > 0) {
         foreach ($ALLOWED_FILES as $file) {
-            if ($cmp_func($filename, $file) == 0) {
-
+            if ($cmp_func($filename, $file) === 0) {
+                return true;
+            }
+            $allowed_real = @realpath($file);
+            if ($resolved !== false && $allowed_real !== false && $cmp_func($resolved, $allowed_real) === 0) {
                 return true;
             }
         }
         return false;
     }
 
-    $dirname = dirname($filename);
     if (isset($ALLOWED_DIRS) && is_array($ALLOWED_DIRS) && count($ALLOWED_DIRS) > 0) {
+        if (preg_match('#(^|[/\\\\])\.\.([/\\\\]|$)#', $filename)) {
+            return false;
+        }
+        $target_dir = ($resolved !== false) ? dirname($resolved) : rtrim(dirname($filename), '/\\');
         foreach ($ALLOWED_DIRS as $dir) {
-            if ($cmp_func($dirname, substr($dir, 0, -1)) == 0) {
-
+            $allowed_dir = @realpath($dir);
+            if ($allowed_dir === false) {
+                $allowed_dir = rtrim($dir, '/\\');
+            }
+            $allowed_dir = rtrim($allowed_dir, '/\\');
+            if ($cmp_func($target_dir, $allowed_dir) === 0) {
                 return true;
             }
         }
@@ -716,11 +836,17 @@ function is_allowed_db($filename)
 //
 // pull the content of a blob out of the database
 //
-function get_blob_content($sql)
+function get_blob_content($sql, $params = array())
 {
     global $dbhandle;
 
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    if (!empty($params)) {
+        $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+        $res = fbird_execute($query, ...$params) or fb_error(__FILE__, __LINE__, $sql);
+    } else {
+        $query = null;
+        $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    }
     $row = fbird_fetch_row($res);
     if ($row && $row[0] !== null && ($blob_handle = @fbird_blob_open($dbhandle, $row[0]))) {
         $blob_info = fbird_blob_info($dbhandle, $row[0]);
@@ -731,6 +857,9 @@ function get_blob_content($sql)
         $blob = 'not a blob!';
     }
     fbird_free_result($res);
+    if ($query !== null) {
+        fbird_free_query($query);
+    }
 
     return $blob;
 }
@@ -742,10 +871,10 @@ function get_blob_content($sql)
 function get_field_default($tablename, $fieldname)
 {
 
-    $dsource = get_blob_content('SELECT RDB$DEFAULT_SOURCE'
-        . ' FROM RDB$RELATION_FIELDS'
-        . " WHERE RDB\$FIELD_NAME='" . $fieldname . "'"
-        . " AND RDB\$RELATION_NAME='" . $tablename . "'");
+    $dsource = get_blob_content(
+        'SELECT RDB$DEFAULT_SOURCE FROM RDB$RELATION_FIELDS WHERE RDB$FIELD_NAME=? AND RDB$RELATION_NAME=?',
+        array((string) $fieldname, (string) $tablename)
+    );
 
     preg_match("/DEFAULT\s+'?(([^']*)|(\d*))'?/", $dsource, $matches);
     $default = ifsetor($matches[1]);
@@ -760,12 +889,14 @@ function get_field_default($tablename, $fieldname)
 function get_field_computed_source($tablename, $fieldname)
 {
 
-    $csource = get_blob_content('SELECT F.RDB$COMPUTED_SOURCE'
+    $csource = get_blob_content(
+        'SELECT F.RDB$COMPUTED_SOURCE'
         . ' FROM RDB$RELATION_FIELDS R'
         . ' INNER JOIN RDB$FIELDS F'
         . ' ON F.RDB$FIELD_NAME=R.RDB$FIELD_SOURCE'
-        . " WHERE R.RDB\$FIELD_NAME='" . $fieldname . "'"
-        . " AND R.RDB\$RELATION_NAME='" . $tablename . "'");
+        . ' WHERE R.RDB$FIELD_NAME=? AND R.RDB$RELATION_NAME=?',
+        array((string) $fieldname, (string) $tablename)
+    );
     return $csource;
 }
 
@@ -814,16 +945,18 @@ function get_table_fields($name)
     // get the field names and types
     $sql = 'SELECT RDB$FIELD_NAME AS FNAME'
         . ' FROM RDB$RELATION_FIELDS'
-        . ' WHERE RDB$RELATION_NAME=\'' . $name . '\''
+        . ' WHERE RDB$RELATION_NAME=?'
         . ' ORDER BY RDB$FIELD_NAME';
 
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($query, (string) $name) or fb_error(__FILE__, __LINE__, $sql);
 
     $columns = array();
     while ($row = fbird_fetch_object($res)) {
         $columns[] = trim($row->FNAME);
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     return $columns;
 }
@@ -835,9 +968,12 @@ function get_table_fields($name)
 function get_table_count($tablename)
 {
 
-    $quote = identifier_quote($GLOBALS['s_login']['dialect']);
+    $quoted_table = fb_quote_identifier($tablename);
+    if ($quoted_table === false) {
+        return false;
+    }
 
-    $sql = 'SELECT COUNT(*) AS CNT FROM ' . $quote . $tablename . $quote;
+    $sql = 'SELECT COUNT(*) AS CNT FROM ' . $quoted_table;
     $res = fbird_query($GLOBALS['dbhandle'], $sql)
     or $fb_error .= fbird_errmsg() . "<br>\n";
     $count = false;
@@ -857,16 +993,37 @@ function get_table_count($tablename)
 function update_row($table, $cols, $values, $condition)
 {
 
-    $quote = identifier_quote($GLOBALS['s_login']['dialect']);
+    $quoted_table = fb_quote_identifier($table);
+    if ($quoted_table === false) {
+        return 'Invalid table name';
+    }
 
-    $sql = 'UPDATE ' . $quote . $table . $quote
-        . ' SET ' . $quote . implode($quote . '=?, ' . $quote, $cols) . $quote . '=?'
-        . ' WHERE ' . html_to_fb_charset($condition);
+    $allowed_cols = isset($GLOBALS['s_fields'][$table]) ? table_columns($table) : array();
+    $parsed_where = fb_parse_simple_where($condition, $allowed_cols);
+    if ($parsed_where === false) {
+        return 'Invalid WHERE condition';
+    }
+
+    $set_parts = array();
+    foreach ($cols as $col) {
+        $quoted_col = fb_quote_identifier($col);
+        if ($quoted_col === false || (!empty($allowed_cols) && !in_array($col, $allowed_cols, true))) {
+            return 'Invalid column name';
+        }
+        $set_parts[] = $quoted_col . '=?';
+    }
+
+    $sql = 'UPDATE ' . $quoted_table
+        . ' SET ' . implode(', ', $set_parts)
+        . ' WHERE ' . $parsed_where['sql'];
     if (DEBUG) add_debug('$sql: ' . $sql, __FILE__, __LINE__);
 
     $converted = array();
     foreach (array_values($values) as $v) {
         $converted[] = is_string($v) ? html_to_fb_charset($v) : $v;
+    }
+    foreach ($parsed_where['params'] as $p) {
+        $converted[] = is_string($p) ? html_to_fb_charset($p) : $p;
     }
 
     $query = fbird_prepare($GLOBALS['dbhandle'], $sql) or fb_error(__FILE__, __LINE__, $sql);
@@ -885,9 +1042,22 @@ function update_row($table, $cols, $values, $condition)
 function insert_row($table, $cols, $values)
 {
 
-    $quote = identifier_quote($GLOBALS['s_login']['dialect']);
+    $quoted_table = fb_quote_identifier($table);
+    if ($quoted_table === false) {
+        return 'Invalid table name';
+    }
 
-    $sql = 'INSERT INTO ' . $quote . $table . $quote . ' (' . $quote . implode($quote . ', ' . $quote, $cols) . $quote . ')'
+    $allowed_cols = isset($GLOBALS['s_fields'][$table]) ? table_columns($table) : array();
+    $quoted_cols = array();
+    foreach ($cols as $col) {
+        $quoted_col = fb_quote_identifier($col);
+        if ($quoted_col === false || (!empty($allowed_cols) && !in_array($col, $allowed_cols, true))) {
+            return 'Invalid column name';
+        }
+        $quoted_cols[] = $quoted_col;
+    }
+
+    $sql = 'INSERT INTO ' . $quoted_table . ' (' . implode(', ', $quoted_cols) . ')'
         . ' VALUES (' . substr(str_repeat('?, ', count($values)), 0, -2) . ')';
     if (DEBUG) add_debug('$sql: ' . $sql, __FILE__, __LINE__);
 
@@ -921,21 +1091,35 @@ function server_info($server_string)
 
 
 //
+// sanitize an export download filename to prevent header injection and path traversal
+//
+function sanitize_export_filename($filename)
+{
+    $name = basename(str_replace(array("\r", "\n", "\0", '\\'), '', (string) $filename));
+    $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $name);
+    $name = ltrim($name, '.');
+
+    return ($name !== '') ? $name : 'export.dat';
+}
+
+//
 // send the http headers for a file download
 //
 function send_export_headers($mimetype, $filename)
 {
+    $safe_mime = str_replace(array("\r", "\n"), '', (string) $mimetype);
+    $safe_name = sanitize_export_filename($filename);
 
-    header('Content-Type: ' . $mimetype);
-    header('Content-Disposition: inline; filename="' . $filename . '"');
+    header('X-Content-Type-Options: nosniff');
+    header('Content-Type: ' . $safe_mime);
+    header('Content-Disposition: attachment; filename="' . $safe_name . '"');
     header('Pragma: no-cache');
     header('Expires: 0');
 }
 
 
 //
-// send http-headers to prevent browser-caching
-// and set the charset for the content
+// send http-headers to prevent browser-caching, set charset, and apply security headers
 //
 function send_http_headers()
 {
@@ -947,6 +1131,14 @@ function send_http_headers()
     header('Cache-Control: pre-check=0, post-check=0, max-age=0');
     header('Pragma: no-cache');
 
+    header('X-Content-Type-Options: nosniff');
+    header('X-Frame-Options: SAMEORIGIN');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://code.jquery.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com https://oss.maxcdn.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; frame-ancestors 'self';");
+    if (fbwa_is_https()) {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+
     header('Content-Type: text/html; charset=' . $GLOBALS['charset']);
 }
 
@@ -954,18 +1146,20 @@ function send_http_headers()
 // starting sequence for all html pages
 function html_head($title)
 {
+    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_charset = htmlspecialchars((string) ($GLOBALS['charset'] ?? 'UTF-8'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     return <<<EOT
 	<!DOCTYPE html>
         <html>
         <head>
-          <title>$title</title>
-	  <meta http-equiv="Content-type" content="text/html;charset={$GLOBALS['charset']}">
+          <title>$safe_title</title>
+	  <meta http-equiv="Content-type" content="text/html;charset=$safe_charset">
 	  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-	  <link href="//netdna.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.css" rel="stylesheet">
-	  <link rel="stylesheet" href="//netdna.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap-theme.css">
-	  <script src="https://code.jquery.com/jquery.js"></script>
-	  <script src="//netdna.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.js"></script>
+	  <link href="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/css/bootstrap.min.css" rel="stylesheet">
+	  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/css/bootstrap-theme.min.css">
+	  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+	  <script src="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/js/bootstrap.min.js"></script>
           <script src="./js/miscellaneous.js" type="text/javascript"></script>
 	</head>
 EOT;
@@ -1043,13 +1237,15 @@ function get_tabmenu_top_fixed($page)
 //
 function redirect($url)
 {
+    $clean_url = str_replace(array("\r", "\n"), '', (string) $url);
 
     if (META_REDIRECT === true) {
+        $safe_url = htmlspecialchars($clean_url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         echo "<head>\n"
-            . '  <meta http-equiv="refresh" content="0; URL=' . $url . "\">\n"
+            . '  <meta http-equiv="refresh" content="0; URL=' . $safe_url . "\">\n"
             . "</head>\n";
     } else {
-        header('Location: ' . $url);
+        header('Location: ' . $clean_url);
     }
 
     exit;
@@ -1061,11 +1257,15 @@ function redirect($url)
 //
 function fb_error($file = '', $line = '', $sql = '')
 {
+    $safe_file = htmlspecialchars((string) $file, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_line = htmlspecialchars((string) $line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_sql = htmlspecialchars((string) $sql, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_msg = htmlspecialchars((string) (function_exists('fbird_errmsg') ? fbird_errmsg() : ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     echo '<pre><b>Firebird Error</b><br>'
-        . 'file: ' . $file . ', line: ' . $line . '<br>'
-        . 'statement: ' . $sql . '<br>'
-        . 'fbird_errmsg: ' . fbird_errmsg() . '</pre>';
+        . 'file: ' . $safe_file . ', line: ' . $safe_line . '<br>'
+        . 'statement: ' . $safe_sql . '<br>'
+        . 'fbird_errmsg: ' . $safe_msg . '</pre>';
     exit;
 }
 
@@ -1147,22 +1347,26 @@ function set_customize_cookie($customize)
         return;
     }
 
+    $clean_cookie_token = function ($val) {
+        return str_replace(array("\r", "\n", '|', '#'), '', (string) $val);
+    };
+
     $settings = get_customize_cookie_version() . "\n"
-        . $customize['language'] . "\n"
-        . $customize['askdel'] . "\n"
-        . implode('|', $customize['enter']) . "\n";
+        . sanitize_language_name($customize['language']) . "\n"
+        . (int) ((bool) $customize['askdel']) . "\n"
+        . implode('|', array_map('intval', $customize['enter'])) . "\n";
 
     $fk_lookup = '';
     foreach ($customize['fk_lookups'] as $tablename => $table_lookups) {
         if (empty($tablename) || empty($table_lookups)) {
             continue;
         }
-        $fk_lookup .= $tablename . '|';
+        $fk_lookup .= $clean_cookie_token($tablename) . '|';
         foreach ($table_lookups as $fk_column => $lookup_column) {
             if (empty($fk_column) || empty($lookup_column)) {
                 continue;
             }
-            $fk_lookup .= $fk_column . '|' . $lookup_column . '|';
+            $fk_lookup .= $clean_cookie_token($fk_column) . '|' . $clean_cookie_token($lookup_column) . '|';
         }
         $fk_lookup[(strlen($fk_lookup) - 1)] = '#';
     }
@@ -1174,7 +1378,8 @@ function set_customize_cookie($customize)
         if (empty($database)) {
             continue;
         }
-        $wts .= $database . '|' . implode('|', $wt) . '#';
+        $safe_wt = array_map($clean_cookie_token, $wt);
+        $wts .= $clean_cookie_token($database) . '|' . implode('|', $safe_wt) . '#';
     }
     $wts = substr($wts, 0, -1);
     $settings .= $wts . "\n";
@@ -1189,7 +1394,129 @@ function set_customize_cookie($customize)
     }
     $settings .= $pstate;
 
-    setcookie(get_customize_cookie_name(), $settings, time() + 60 * 60 * 24 * 180, '/');
+    $cookie_opts = array(
+        'expires' => time() + 60 * 60 * 24 * 180,
+        'path' => '/',
+        'secure' => fbwa_is_https(),
+        'httponly' => true,
+        'samesite' => 'Lax',
+    );
+    setcookie(get_customize_cookie_name(), $settings, $cookie_opts);
+}
+
+//
+// detect whether the current request is over HTTPS
+//
+function fbwa_is_https()
+{
+    if (defined('PROTOCOL') && strtolower(PROTOCOL) === 'https') {
+        return true;
+    }
+    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
+        return true;
+    }
+    if (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443) {
+        return true;
+    }
+
+    return false;
+}
+
+//
+// start PHP session with hardened cookie and strict-mode settings
+//
+function fbwa_start_session()
+{
+    if (session_status() === PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    if (PHP_SAPI !== 'cli') {
+        @ini_set('session.use_only_cookies', '1');
+        @ini_set('session.use_strict_mode', '1');
+        @ini_set('session.use_trans_sid', '0');
+
+        session_set_cookie_params(array(
+            'lifetime' => 0,
+            'path' => '/',
+            'secure' => fbwa_is_https(),
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ));
+    }
+
+    session_start();
+}
+
+//
+// return or generate the per-session CSRF token
+//
+function csrf_token()
+{
+    if (empty($_SESSION['s_csrf_token']) || !is_string($_SESSION['s_csrf_token'])) {
+        $_SESSION['s_csrf_token'] = bin2hex(random_bytes(32));
+    }
+
+    return $_SESSION['s_csrf_token'];
+}
+
+//
+// return a hidden form input containing the current CSRF token
+//
+function csrf_field()
+{
+    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\">\n";
+}
+
+//
+// validate a submitted CSRF token against the session token
+//
+function verify_csrf_token($token = null)
+{
+    if ($token === null) {
+        if (isset($_POST['csrf_token']) && is_string($_POST['csrf_token'])) {
+            $token = $_POST['csrf_token'];
+        } elseif (isset($_SERVER['HTTP_X_CSRF_TOKEN']) && is_string($_SERVER['HTTP_X_CSRF_TOKEN'])) {
+            $token = $_SERVER['HTTP_X_CSRF_TOKEN'];
+        } else {
+            return false;
+        }
+    }
+
+    if (!is_string($token) || $token === '' || empty($_SESSION['s_csrf_token']) || !is_string($_SESSION['s_csrf_token'])) {
+        return false;
+    }
+
+    return hash_equals($_SESSION['s_csrf_token'], $token);
+}
+
+//
+// check whether a SQL statement matches any entry in $SQL_DISABLE,
+// stripping leading/inline SQL comments and normalizing whitespace first
+//
+function is_sql_command_disabled($sql_cmd, $disabled_list)
+{
+    if (!is_array($disabled_list) || empty($disabled_list) || !is_string($sql_cmd)) {
+        return false;
+    }
+
+    // Strip block comments and line comments, then normalize whitespace
+    $clean = preg_replace('/\/\*.*?\*\//s', ' ', $sql_cmd);
+    $clean = preg_replace('/--[^\r\n]*/', ' ', $clean);
+    $clean = trim(preg_replace('/\s+/', ' ', $clean));
+
+    foreach ($disabled_list as $disable) {
+        $norm_disable = trim(preg_replace('/\s+/', ' ', (string) $disable));
+        if ($norm_disable === '') {
+            continue;
+        }
+        $pattern = '/^' . preg_quote($norm_disable, '/') . '(?:\b|\s|$)/i';
+        if (preg_match($pattern, $clean) === 1) {
+            return $disable;
+        }
+    }
+
+    return false;
 }
 
 
@@ -1199,29 +1526,32 @@ function set_customize_cookie($customize)
 function set_customize_settings($cookie_string)
 {
 
-    $settings = explode("\n", $cookie_string);
+    $settings = explode("\n", (string) $cookie_string);
 
-    if ($settings[0] != get_customize_cookie_version()) {
+    if (!isset($settings[0]) || $settings[0] != get_customize_cookie_version() || count($settings) < 10) {
 
         return get_customize_defaults();
     }
 
-    $colors = explode('|', $settings[1]);
+    $customize = get_customize_defaults();
 
-    $customize['language'] = $settings[2];
+    $customize['language'] = sanitize_language_name($settings[2]);
 
-    list ($cols, $rows) = explode('|', $settings[4]);
+    $customize['askdel'] = (int) ((bool) $settings[6]);
 
-    $customize['askdel'] = $settings[6];
-
-    list($another_row, $fk_lookup, $as_new) = explode('|', $settings[7]);
-    $customize['enter']['another_row'] = (bool)$another_row;
-    $customize['enter']['fk_lookup'] = (bool)$fk_lookup;
-    $customize['enter']['as_new'] = (bool)$as_new;
+    $enter_parts = explode('|', $settings[7]);
+    if (count($enter_parts) >= 3) {
+        $customize['enter']['another_row'] = (bool) $enter_parts[0];
+        $customize['enter']['fk_lookup'] = (bool) $enter_parts[1];
+        $customize['enter']['as_new'] = (bool) $enter_parts[2];
+    }
 
     $customize['fk_lookups'] = array();
     $tables = explode('#', $settings[8]);
     foreach ($tables as $tvalues) {
+        if ($tvalues === '') {
+            continue;
+        }
         $values = explode('|', $tvalues);
         if ((count($values) - 1) % 2 != 0) {
             continue;
@@ -1233,13 +1563,21 @@ function set_customize_settings($cookie_string)
         }
     }
 
+    $customize['wt'] = array();
     $wts = explode('#', $settings[9]);
     foreach ($wts as $wt) {
-        list($database, $table, $start, $order, $direction) = explode('|', $wt);
+        if ($wt === '') {
+            continue;
+        }
+        $wt_parts = explode('|', $wt);
+        if (count($wt_parts) < 5) {
+            continue;
+        }
+        list($database, $table, $start, $order, $direction) = $wt_parts;
         $customize['wt'][$database] = array('table' => $table,
-            'start' => $start,
+            'start' => max(1, (int) $start),
             'order' => $order,
-            'dir' => $direction);
+            'dir' => (strtoupper($direction) === 'DESC') ? 'DESC' : 'ASC');
     }
 
     return $customize;
@@ -1270,7 +1608,7 @@ function get_customize_cookie_name()
 //
 // return the default values for all customize properties as defined in inc/configuration.inc.php
 //
-function get_customize_defaults($useragent)
+function get_customize_defaults($useragent = null)
 {
     $ie = (isset($useragent) && is_array($useragent) && isset($useragent['ie'])) ? $useragent['ie'] : false;
 
@@ -1312,29 +1650,76 @@ function get_customize_languages()
                     'Russian', 'Spanish');
 }
 
-// to prevent file not found or case sensitive SO errors
-function get_language_file($path) {
-    if ($path == null) {
-        $path = '.' . DIRECTORY_SEPARATOR . 'lang';
-    }	
-    $fileLang = $path. DIRECTORY_SEPARATOR . (isset($_SESSION['s_cust']['language']) && !empty($_SESSION['s_cust']['language']) && ($_SESSION['s_cust']['language'] != 1) ? $_SESSION['s_cust']['language'] : LANGUAGE).'.inc.php';
-    if (file_exists($fileLang)){
-        return $fileLang;
-    } else {
-        if (file_exists(strtolower($fileLang))) {
-            return strtolower($fileLang);
-        } else {
-            return $path . DIRECTORY_SEPARATOR . LANGUAGE.'.inc.php';
-        }
+//
+// explicit allowlist mapping normalized language names to language filenames in lang/
+//
+function get_allowed_language_files()
+{
+    return array(
+        'czech' => 'Czech.inc.php',
+        'dutch' => 'dutch.inc.php',
+        'english' => 'english.inc.php',
+        'german' => 'german.inc.php',
+        'hungarian' => 'hungarian.inc.php',
+        'japanese' => 'japanese.inc.php',
+        'polish' => 'polish.inc.php',
+        'portuguese, brazilian' => 'Portuguese, Brazilian.inc.php',
+        'romanian' => 'Romanian.inc.php',
+        'russian' => 'Russian.inc.php',
+        'spanish' => 'spanish.inc.php',
+    );
+}
+
+//
+// validate a requested language name against the allowlist; fall back to LANGUAGE
+//
+function sanitize_language_name($lang)
+{
+    if (!is_string($lang) || $lang === '') {
+        return LANGUAGE;
     }
+
+    $allowed = get_allowed_language_files();
+    $key = strtolower(trim($lang));
+    if (isset($allowed[$key])) {
+        return substr($allowed[$key], 0, -8);
+    }
+
+    return LANGUAGE;
+}
+
+// to prevent file not found, case-sensitivity errors, or path traversal
+function get_language_file($path = null, $lang = null)
+{
+    if ($path === null || $path === '') {
+        $path = '.' . DIRECTORY_SEPARATOR . 'lang';
+    }
+    $path = rtrim($path, '/\\');
+
+    if ($lang !== null && is_string($lang) && $lang !== '' && $lang !== '1') {
+        $requested = $lang;
+    } elseif (isset($_SESSION['s_cust']['language']) && is_string($_SESSION['s_cust']['language']) && $_SESSION['s_cust']['language'] !== '' && $_SESSION['s_cust']['language'] !== '1') {
+        $requested = $_SESSION['s_cust']['language'];
+    } else {
+        $requested = LANGUAGE;
+    }
+
+    $allowed = get_allowed_language_files();
+    $key = strtolower(trim($requested));
+    $filename = isset($allowed[$key]) ? $allowed[$key] : (isset($allowed[strtolower(LANGUAGE)]) ? $allowed[strtolower(LANGUAGE)] : 'english.inc.php');
+
+    return $path . DIRECTORY_SEPARATOR . $filename;
 }
 
 
-// this replacement for php's escapeshellarg() is also working on windows
+// safe wrapper around PHP's native escapeshellarg()
 function ibwa_escapeshellarg($str)
 {
+    if ($str === null || $str === '') {
+        return '';
+    }
 
-    return !empty($str) ? '"' . str_replace('"', '\"', $str) . '"' : '';
+    return escapeshellarg((string) $str);
 }
 
 
@@ -1379,6 +1764,222 @@ function identifier_quote($dialect)
 {
 
     return $dialect == 3 ? '"' : '';
+}
+
+//
+// check whether $name is a valid unquoted Firebird SQL identifier
+//
+function fb_is_valid_identifier($name)
+{
+    if (!is_string($name) || $name === '' || strlen($name) > 63) {
+        return false;
+    }
+
+    return preg_match('/^[A-Za-z_][A-Za-z0-9_$]*$/', $name) === 1;
+}
+
+//
+// safely quote a Firebird identifier for the active dialect; returns false if invalid
+//
+function fb_quote_identifier($name, $dialect = null)
+{
+    if (!is_string($name) || $name === '' || strlen($name) > 63) {
+        return false;
+    }
+    if (preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
+        return false;
+    }
+
+    if ($dialect === null) {
+        $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    }
+
+    if ((int) $dialect === 3) {
+        return '"' . str_replace('"', '""', $name) . '"';
+    }
+
+    return fb_is_valid_identifier($name) ? $name : false;
+}
+
+//
+// validate a table/view name against the loaded database schema ($s_tables)
+//
+function fb_validate_table_name($table)
+{
+    return is_string($table) && $table !== '' && isset($GLOBALS['s_tables']) && is_array($GLOBALS['s_tables']) && array_key_exists($table, $GLOBALS['s_tables']);
+}
+
+//
+// validate a column name against the loaded fields of $table ($s_fields)
+//
+function fb_validate_column_name($table, $column)
+{
+    if (!is_string($column) || $column === '' || !isset($GLOBALS['s_fields'][$table]) || !is_array($GLOBALS['s_fields'][$table])) {
+        return false;
+    }
+
+    foreach ($GLOBALS['s_fields'][$table] as $field) {
+        if (isset($field['name']) && $field['name'] === $column) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+//
+// allowlist SQL sort direction
+//
+function fb_sanitize_order_dir($dir)
+{
+    return (is_string($dir) && strtoupper(trim($dir)) === 'DESC') ? 'DESC' : 'ASC';
+}
+
+//
+// strictly parse a simple primary-key equality WHERE clause:
+//   [WHERE] <col> = <literal> [AND <col> = <literal> ...]
+// into a parameterized SQL predicate and bind values array.
+// Returns array('sql' => ..., 'params' => ...) or false if invalid/unsafe.
+//
+function fb_parse_simple_where($where, $allowed_columns = array(), $dialect = null)
+{
+    if (!is_string($where)) {
+        return false;
+    }
+
+    $expr = trim($where);
+    if ($expr === '') {
+        return false;
+    }
+
+    if (preg_match('/^WHERE\s+/i', $expr, $m)) {
+        $expr = substr($expr, strlen($m[0]));
+    }
+
+    $len = strlen($expr);
+    $pos = 0;
+    $clauses = array();
+    $params = array();
+
+    while ($pos < $len) {
+        while ($pos < $len && ctype_space($expr[$pos])) {
+            ++$pos;
+        }
+        if ($pos >= $len) {
+            return false;
+        }
+
+        // Parse column identifier (double-quoted or bare)
+        $col = '';
+        if ($expr[$pos] === '"') {
+            ++$pos;
+            $closed = false;
+            while ($pos < $len) {
+                $ch = $expr[$pos];
+                ++$pos;
+                if ($ch === '"') {
+                    if ($pos < $len && $expr[$pos] === '"') {
+                        $col .= '"';
+                        ++$pos;
+                    } else {
+                        $closed = true;
+                        break;
+                    }
+                } else {
+                    $col .= $ch;
+                }
+            }
+            if (!$closed || $col === '') {
+                return false;
+            }
+        } elseif (preg_match('/\G([A-Za-z_][A-Za-z0-9_$]*)/A', $expr, $m, 0, $pos)) {
+            $col = $m[1];
+            $pos += strlen($col);
+        } else {
+            return false;
+        }
+
+        if (!empty($allowed_columns)) {
+            if (!in_array($col, $allowed_columns, true)) {
+                return false;
+            }
+        } elseif (!fb_is_valid_identifier($col)) {
+            return false;
+        }
+
+        $quoted_col = fb_quote_identifier($col, $dialect);
+        if ($quoted_col === false) {
+            return false;
+        }
+
+        // Expect '='
+        while ($pos < $len && ctype_space($expr[$pos])) {
+            ++$pos;
+        }
+        if ($pos >= $len || $expr[$pos] !== '=') {
+            return false;
+        }
+        ++$pos;
+        while ($pos < $len && ctype_space($expr[$pos])) {
+            ++$pos;
+        }
+        if ($pos >= $len) {
+            return false;
+        }
+
+        // Parse literal value (single-quoted string or numeric literal)
+        if ($expr[$pos] === "'") {
+            ++$pos;
+            $val = '';
+            $closed = false;
+            while ($pos < $len) {
+                $ch = $expr[$pos];
+                ++$pos;
+                if ($ch === "'") {
+                    if ($pos < $len && $expr[$pos] === "'") {
+                        $val .= "'";
+                        ++$pos;
+                    } else {
+                        $closed = true;
+                        break;
+                    }
+                } else {
+                    $val .= $ch;
+                }
+            }
+            if (!$closed) {
+                return false;
+            }
+        } elseif (preg_match('/\G(-?\d+(?:\.\d+)?)/A', $expr, $m, 0, $pos)) {
+            $val = $m[1];
+            $pos += strlen($val);
+        } else {
+            return false;
+        }
+
+        $clauses[] = $quoted_col . ' = ?';
+        $params[] = $val;
+
+        while ($pos < $len && ctype_space($expr[$pos])) {
+            ++$pos;
+        }
+        if ($pos >= $len) {
+            break;
+        }
+
+        // Only allow AND between equality predicates
+        if (preg_match('/\GAND\s+/Ai', $expr, $m, 0, $pos)) {
+            $pos += strlen($m[0]);
+        } else {
+            return false;
+        }
+    }
+
+    if (empty($clauses)) {
+        return false;
+    }
+
+    return array('sql' => implode(' AND ', $clauses), 'params' => $params);
 }
 
 

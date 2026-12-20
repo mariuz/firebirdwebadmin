@@ -20,8 +20,9 @@ if (isset($s_confirmations['role'])) {
             </button>
 
             <div class="modal fade" id="createRoleModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
-                <form class="form-horizontal" method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>"
+                <form class="form-horizontal" method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
                       name="usr_role_create">
+<?php echo csrf_field(); ?>
 
                     <div class="modal-dialog" role="document">
                         <div class="modal-content">
@@ -69,16 +70,18 @@ if (isset($s_confirmations['role'])) {
                 <?php
 
                 foreach ($roles as $name => $role) {
-                    $members_str = (count($role['members']) > 0) ? implode(', ', $role['members']) : '<i>none</i>';
+                    $members_str = (count($role['members']) > 0) ? implode(', ', array_map('fb_escape_html', $role['members'])) : '<i>none</i>';
+                    $safe_role_name = fb_escape_html($name);
                     ?>
                     <tr>
-                        <td><strong><?php echo $name; ?></strong></td>
-                        <td><?php echo $role['owner']; ?></td>
+                        <td><strong><?php echo $safe_role_name; ?></strong></td>
+                        <td><?php echo fb_escape_html($role['owner']); ?></td>
                         <td><?php echo $members_str; ?></td>
                         <td>
-                            <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>">
+                            <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>">
+<?php echo csrf_field(); ?>
                                 <input type="hidden" id="usr_role_dname" name="usr_role_dname"
-                                       value="<?php echo $name; ?>">
+                                       value="<?php echo $safe_role_name; ?>">
                                 <input type="submit" class="btn btn-danger" name="usr_role_del"
                                        value="<?php echo $button_strings['Delete']; ?>">
                             </form>
@@ -91,8 +94,9 @@ if (isset($s_confirmations['role'])) {
     } ?>
 
     <div class="row">
-        <form class="form-horizontal" method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>"
+        <form class="form-horizontal" method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
               name="usr_role_form">
+<?php echo csrf_field(); ?>
 
             <table class="table table-bordered">
                 <tr>

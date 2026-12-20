@@ -9,7 +9,8 @@
 if ($s_connected && (!isset($s_create_num) || empty($s_create_num))):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_create_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_create_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <td><b><?php echo $tb_strings['TbName']; ?></b><br>
@@ -35,11 +36,12 @@ elseif ($s_connected && $s_create_num > 0):     // $s_create_num > 0
     js_checkColConstraint();
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_create_col_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_create_col_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <td colspan="9"><b><?php echo $tb_strings['TbName']; ?></b><br>
-                    <input type="text" class="form-control" size="30" maxlength="31" name="tb_create_table" value="<?php echo $s_create_table; ?>">
+                    <input type="text" class="form-control" size="30" maxlength="31" name="tb_create_table" value="<?php echo htmlspecialchars((string) $s_create_table, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
                 </td>
             </tr>
             <?php

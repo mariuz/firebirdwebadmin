@@ -6,6 +6,11 @@
 //                published under the terms of the GNU General Public Licence v.2,
 //                see file LICENCE for details
 
+if (PHP_SAPI !== 'cli') {
+    http_response_code(403);
+    exit('Forbidden');
+}
+
 include '../inc/functions.inc.php';
 include '../inc/debug_funcs.inc.php';
 

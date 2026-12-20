@@ -14,6 +14,9 @@ function get_udfs($order = 1, $dir = 'ASC')
 {
     global $dbhandle;
 
+    $order_int = in_array((int) $order, array(1, 2, 3), true) ? (int) $order : 1;
+    $safe_dir = fb_sanitize_order_dir($dir);
+
     $sql = 'SELECT F.RDB$FUNCTION_NAME AS FNAME,'
                 .' F.RDB$MODULE_NAME AS MODULE,'
                 .' F.RDB$ENTRYPOINT AS EPOINT,'
@@ -27,7 +30,7 @@ function get_udfs($order = 1, $dir = 'ASC')
            .' FROM RDB$FUNCTIONS F'
      .' INNER JOIN RDB$FUNCTION_ARGUMENTS A'
              .' ON F.RDB$FUNCTION_NAME=A.RDB$FUNCTION_NAME'
-          .' ORDER BY '.$order.' '.$dir;
+          .' ORDER BY '.$order_int.' '.$safe_dir;
     $res = fbird_query($dbhandle, $sql) or fb_error($sql);
 
     $udfs = array();
@@ -81,7 +84,7 @@ function get_udf_table($udfs, $order, $dir)
             $html .= '    <th class="detail">'.$acc_strings[$head]."</th>\n";
             continue;
         }
-        $url = url_session($_SERVER['PHP_SELF'].'?udforder=1&order='.($idx + 1));
+        $url = url_session($_SERVER['SCRIPT_NAME'].'?udforder=1&order='.($idx + 1));
         $title = $acc_strings[$head];
         if ($order == $idx + 1) {
             $title = $dir == 'ASC' ? '*&nbsp;'.$title : $title.'&nbsp;*';
@@ -93,13 +96,13 @@ function get_udf_table($udfs, $order, $dir)
     $html .= "  </tr>\n";
 
     foreach ($udfs as $uname => $udf) {
-        $parameters = isset($udf['params']) ? implode(', ', $udf['params']) : '';
+        $parameters = isset($udf['params']) ? implode(', ', array_map('fb_escape_html', $udf['params'])) : '';
         $html .= "  <tr>\n"
-                .'    <td class="detail">'.$uname."</td>\n"
-                .'    <td class="detail">'.$udf['module']."</td>\n"
-                .'    <td class="detail">'.$udf['entrypoint']."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($uname)."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($udf['module'])."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($udf['entrypoint'])."</td>\n"
                 .'    <td class="detail">'.(!empty($parameters) ? $parameters : '&nbsp;')."</td>\n"
-                .'    <td class="detail">'.$udf['returns']."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($udf['returns'])."</td>\n"
                 ."  </tr>\n";
     }
 
@@ -130,7 +133,13 @@ function drop_udf($name)
     global $s_udfs, $dbhandle;
     global $fb_error, $lsql;
 
-    $lsql = 'DROP EXTERNAL FUNCTION '.$name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid UDF name';
+        return false;
+    }
+
+    $lsql = 'DROP EXTERNAL FUNCTION '.$quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }

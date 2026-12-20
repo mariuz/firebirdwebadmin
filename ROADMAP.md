@@ -1,0 +1,75 @@
+# FirebirdWebAdmin Security & Hardening Roadmap
+
+This roadmap tracks prioritized security, privacy, and infrastructure hardening work identified during the repository security audit.
+
+---
+
+## Phase 1 — Critical Security Fixes (P0)
+
+Address pre-authentication RCE, LFI, credential exposure, and SQL injection in structured endpoints.
+
+- [x] **Eliminate OS Command Injection (`CWE-78`)**
+  - Replace `ibwa_escapeshellarg()` and shell-interpolated `exec()` calls in `inc/functions.inc.php` (`exec_command`, `isql_execute`, `isql_get_metadata`) with `proc_open()` using an argument array (no shell invocation).
+  - Stop persisting unauthenticated `db_login_host` / `db_login_database` values in `$_SESSION['s_login']` before `db_connect()` succeeds (`database.php`).
+  - Require `$connected = true` before running `fb_lock_print` in `admin.php` (`adm_server`) and `isql_execute()` in `sql.php` (`sql_plan`).
+  - Validate/restrict `db_create` inputs in `database.php` before invoking `isql-fb`.
+- [x] **Fix Unauthenticated Local File Inclusion (`CWE-98` / `CWE-22`)**
+  - Enforce a strict allowlist (`get_customize_languages()` mapped to fixed filenames) for `usr_cust_language` in `settings.php`, `set_customize_settings()` in `inc/functions.inc.php`, and `get_language_file()`.
+  - Route `toggle_fold_panel.php` and `showimage.php` through the validated `get_language_file()` helper instead of concatenating `$s_cust['language']` into `include`/`require`.
+- [x] **Eliminate Plaintext Credential Exposure (`CWE-200` / `CWE-215` / `CWE-312` / `CWE-377`)**
+  - Gate `inc/display_variable.php` strictly behind `DEBUG === true`, redact password keys, and HTML-escape `debug_var()` output.
+  - Stop rendering plaintext `$s_login['password']` in the `value` attribute of `panels/db_login.php`.
+  - Change `DEBUG_FILES` default from `true` to `false` in `inc/configuration.inc.php`; create temporary SQL files via `tempnam()` with `0600` permissions and delete them in a `finally` block.
+  - Pass `isql-fb` credentials via `proc_open()` environment variables (`ISC_USER`, `ISC_PASSWORD`) instead of `-p` CLI arguments.
+- [x] **Eliminate SQL Injection in Structured Endpoints (`CWE-89`)**
+  - Parameterize `WHERE` lookups and value filters with `fbird_prepare()` / `fbird_execute()` across `inc/xml_http_request_server.php` (`fk_values`, `systable_filter_fields`, `systable_filter_values`, `detail_view`), `showblob.php`, `showimage.php`, `watchtable.php`, `inc/handle_watchtable.inc.php`, `inc/system_table.inc.php`, and `inc/functions.inc.php` (`get_dependencies`, `get_table_fields`, `update_row`).
+  - Allowlist all table, column, role, and system-table identifiers against verified schema metadata (`$s_tables`, `$s_fields`, `get_system_tables()`) across `tables.php`, `data.php`, `user.php`, `accessories.php`, `database.php`, `inc/foreign_keys.inc.php` (`get_fk_lookups_data`), `inc/roles.inc.php`, `inc/indices.inc.php`, `inc/domains.inc.php`, `inc/udfs.inc.php`, and `inc/exceptions.inc.php`.
+  - Cast numeric `ORDER BY` / `ROWS` parameters to `(int)` and allowlist sort directions (`ASC` / `DESC`).
+
+---
+
+## Phase 2 — High-Priority Web Security & Access Control (P1)
+
+Eliminate XSS, CSRF, path traversal, authorization bypasses, and session weaknesses.
+
+- [x] **Fix Widespread Reflected & Stored XSS (`CWE-79`)**
+  - Replace `$_SERVER['PHP_SELF']` with `$_SERVER['SCRIPT_NAME']` and HTML-escape all form `action` URLs (`url_session()` and `panels/*.php`, `inc/DataForm.php`, `showblob.php`).
+  - Serialize inline JavaScript values with `json_encode(..., JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)` in `inc/javascript.inc.php` (`js_global_variables()`, `xml_http_request_server_url()`) and `panels/sql_enter.php` (CodeMirror `hintOptions.tables`).
+  - Escape all HTML output with `fb_escape_html()` / `htmlspecialchars(..., ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')` across `inc/xml_http_request_server.php`, `views/header.php`, `views/menu.php`, `panels/info.php`, `panels/sql_output.php`, `panels/confirm.php`, `panels/tb_watch.php`, `panels/usr_user.php`, `panels/usr_role.php`, `panels/adm_server.php`, `panels/db_create.php`, `panels/db_delete.php`, `showblob.php`, `iframe_content.php`, `inc/functions.inc.php` (`fb_error`), and metadata renderers in `inc/*.inc.php`.
+  - Replace unsafe `javascript:` hrefs (`inc/handle_watchtable.inc.php`) with `data-*` attributes + JSON-encoded JS arguments in `inc/panel_elements.inc.php`.
+  - Reject unknown/non-image MIME types in `showimage.php` (never fall back to `text/html`), use `image/jpeg`, and send `X-Content-Type-Options: nosniff`.
+- [x] **Add Application-Wide CSRF Protection (`CWE-352`)**
+  - Implement per-session CSRF tokens (`bin2hex(random_bytes(32))`) verified with `hash_equals()` in `inc/script_start.inc.php` and inject `csrf_field()` into all POST forms.
+  - Protect state-changing GET endpoints (`watchtable.php?edit/del`, `logout.php`, `inc/kill_session.php`) with CSRF token validation and harden `toggle_fold_panel.php` / `inc/xml_http_request_server.php`.
+- [x] **Fix Restore Path Traversal & Database Path/Host Restrictions (`CWE-22` / `CWE-918`)**
+  - Apply `basename()` and canonical trailing separator via `get_backup_filename()` to `$s_restore['source']` in `admin.php` (matching backup behavior).
+  - Canonicalize paths with `realpath()` in `is_allowed_db()` (`inc/functions.inc.php`) and add configurable `$ALLOWED_HOSTS` / `is_allowed_host()` to prevent SSRF via `db_login_host` / `db_create_host` / `db_delete_host`.
+- [x] **Enforce Consistent Authorization & Configuration Controls (`CWE-862` / `CWE-184`)**
+  - Add `have_panel_permissions(..., true)` checks to `tb_dropfields_doit` / `tb_droptables_doit` (`tables.php`), all `confirm_yes` handlers (`database.php`, `tables.php`, `accessories.php`, `user.php`), `watchtable.php` (also checking `$s_wt['edit']` / `$s_wt['delete']`), `showblob.php`, `showimage.php`, and `inc/xml_http_request_server.php`.
+  - Pass `$connected = true` to `have_panel_permissions()` across `admin.php` and `tables.php`, and fix the active-DB comparison bug (`$s_login['database'] == $s_delete_db['database']`) in `database.php`.
+  - Harden `$SQL_DISABLE` via `is_sql_command_disabled()` (stripping comments and normalizing whitespace before matching) and enforce it consistently on `sql_run`, `sql_plan`, and `data.php` query exports.
+- [x] **Harden Session Management & Fix Logout (`CWE-384` / `CWE-598` / `CWE-614` / `CWE-613`)**
+  - Set `HttpOnly`, `Secure` (when HTTPS), `SameSite=Lax`, `session.use_strict_mode=1`, and `session.use_only_cookies=1` via `fbwa_start_session()`.
+  - Call `session_regenerate_id(true)` upon successful login in `database.php`.
+  - Remove `php_session_id` from `js_global_variables()` (`inc/javascript.inc.php`) and remove URL query-string session ID fallback (`inc/session.inc.php`).
+  - Fix `logout.php` to clear `$_SESSION`, expire the session cookie, call `session_destroy()`, and redirect before outputting any HTML.
+
+---
+
+## Phase 3 — Defense-in-Depth, Dependencies & Infrastructure (P2)
+
+Close redirect/header/cookie edge cases and harden browser headers, frontend dependencies, Docker, and CI/CD.
+
+- [x] **Fix Open Redirect, Header Parameter Injection & Cookie Serialization (`CWE-601` / `CWE-113` / `CWE-20`)**
+  - Reject protocol-relative `//` URLs in `settings.php` (`preg_match('#^/(?!/|\\\\)#', $referer)`) and call `exit;` immediately after `header('Location: ...')`.
+  - Sanitize `$filename` via `sanitize_export_filename()` in `send_export_headers()` (`inc/functions.inc.php`) and switch `Content-Disposition` from `inline` to `attachment` with `X-Content-Type-Options: nosniff`.
+  - Strip delimiter characters (`\r`, `\n`, `|`, `#`) in `set_customize_cookie()` and set `HttpOnly`, `Secure` (when HTTPS), and `SameSite=Lax` flags.
+- [x] **Add HTTP Security Headers & Upgrade Frontend Assets (`CWE-693` / `CWE-829`)**
+  - Emit `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security` (over HTTPS), and `Content-Security-Policy` in `send_http_headers()`.
+  - Upgrade Bootstrap from 3.3.7 to 3.4.1, pin jQuery to 3.7.1, and switch all CDN URLs to explicit `https://` in `views/header.php`, `views/footer.php`, and `inc/functions.inc.php`.
+  - Harden `js/miscellaneous.js` (`document.getElementById`, relative URL resolution, allowlisted callback names).
+- [x] **Harden Webroot, Docker & CI/CD (`CWE-538` / `CWE-798`)**
+  - Add `.htaccess` blocking direct HTTP access to `/inc/` (except `xml_http_request_server.php`), `/panels/`, `/views/`, `/lang/`, `/tests/`, dotfiles (`.git`), and metadata/backup files; restrict `lang/check_languages.php` to `PHP_SAPI === 'cli'`.
+  - Harden `.github/docker/php-apache-firebird/Dockerfile` (`ServerTokens Prod`, `ServerSignature Off`, `AllowOverride All`, `expose_php = Off`, hardened PHP session ini) and `docker-compose.yml` (bind ports to `127.0.0.1`, externalize `FIREBIRD_ROOT_PASSWORD` via env var).
+  - Upgrade `.github/workflows/codeql.yml` to `actions/checkout@v4` and `github/codeql-action/*@v3` with top-level `permissions: {}`.
+  - Configure `.github/dependabot.yml` for `composer`, `npm`, `docker`, and `github-actions`, and add explicit `permissions: { contents: read }` to `phpunit.yml` and `playwright.yml`.

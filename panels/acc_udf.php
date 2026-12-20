@@ -11,8 +11,9 @@ if (isset($s_confirmations['udf'])) {
     include './panels/confirm.php';
 } elseif ($s_connected == true) {
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="acc_udf_form">
+<?php echo csrf_field(); ?>
         <?php
 
         if (!empty($s_udfs)) {

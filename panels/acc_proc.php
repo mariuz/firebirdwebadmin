@@ -13,7 +13,8 @@ if (isset($s_confirmations['procedure'])):
 elseif (isset($proc_add_flag)):
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="create_proc_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="create_proc_form">
+<?php echo csrf_field(); ?>
 <?php
       echo get_procedure_definition($acc_strings['CreateProc'], $s_proceduredefs['source']);
  ?>
@@ -26,7 +27,8 @@ elseif (isset($proc_add_flag)):
 elseif (isset($proc_mod_flag)):
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="modify_proc_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="modify_proc_form">
+<?php echo csrf_field(); ?>
 <?php
       echo get_procedure_definition(sprintf($acc_strings['ModProc'], $s_proceduredefs['name']),
                                     $s_proceduredefs['source']
@@ -56,7 +58,8 @@ elseif ($s_connected == true):
         }
     }
 
-    echo '<form method="post" action="'.url_session($_SERVER['PHP_SELF'])."\" name=\"acc_proc_form\">\n";
+    echo '<form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."\" name=\"acc_proc_form\">\n";
+    echo csrf_field();
 
     if (count($s_procedures) > 0) {
         echo '<input type="submit" name="acc_proc_reload" value="'.$button_strings['Reload']."\" class=\"btn btn-default btn-xs\">\n";

@@ -12,7 +12,8 @@ $tcnt = 0;
 if ($s_connected == true && is_array($s_tables)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>#tb_show_selectableform" name="tb_show_selectableform" class="form-horizontal">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>#tb_show_selectableform" name="tb_show_selectableform" class="form-horizontal">
+<?php echo csrf_field(); ?>
     <input type="submit" name="btn_viewselectable" value="<?php echo $button_strings['OpenSelectableMode']; ?>" class="btn btn-default btn-xs">
     </form>
     <?php
@@ -42,7 +43,8 @@ if ($s_connected == true && is_array($s_tables)):
         echo "      </div>\n";
     }    // foreach $s_tables
 
-    echo '<br><form method="post" action="'.url_session($_SERVER['PHP_SELF'])."#tb_show\" name=\"tb_show_form\" class=\"form-horizontal\">\n"
+    echo '<br><form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."#tb_show\" name=\"tb_show_form\" class=\"form-horizontal\">
+<?php echo csrf_field(); ?>\n"
 
        .' <label>'.get_checkbox('tb_show_counts', '1', $s_tables_counts).' '.$tb_strings['DispCounts'].'</label>'
        .' <label>'.get_checkbox('tb_show_cnames', '1', $s_tables_cnames).' '.$tb_strings['DispCNames'].'</label>'

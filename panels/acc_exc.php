@@ -12,7 +12,8 @@ if (isset($s_confirmations['exc'])) {
     include './panels/confirm.php';
 } elseif (isset($exc_add_flag)) {
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="create_exc_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="create_exc_form">
+<?php echo csrf_field(); ?>
         <h4> <?php echo $acc_strings['CreateExc']; ?> </h4>
 
         <div class="form-group">
@@ -31,8 +32,9 @@ if (isset($s_confirmations['exc'])) {
 
 } elseif (isset($exc_mod_flag)) {
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="modify_exc_form">
-        <h4><?php echo sprintf($acc_strings['ModExc'], $s_exception_defs['name']); ?></h4>
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="modify_exc_form">
+<?php echo csrf_field(); ?>
+        <h4><?php echo sprintf($acc_strings['ModExc'], htmlspecialchars((string) $s_exception_defs['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')); ?></h4>
 
         <div class="form-group">
             <label for="def_exc_msg"><?php echo $acc_strings['Message']; ?></label>
@@ -46,7 +48,8 @@ if (isset($s_confirmations['exc'])) {
 
 } elseif ($s_connected == true) {
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="acc_exc_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="acc_exc_form">
+<?php echo csrf_field(); ?>
         <?php
 
         if (!empty($s_exceptions)) {

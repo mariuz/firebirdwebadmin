@@ -8,7 +8,8 @@
 if ($s_connected == true && $s_enter_name == ''):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="dt_enter_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="dt_enter_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <td colspan="2"><b><?php echo $dt_strings['SelTable']; ?></b><br>

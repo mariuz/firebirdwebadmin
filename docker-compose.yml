@@ -2,10 +2,10 @@ services:
   firebird:
     image: firebirdsql/firebird:3
     ports:
-      - "3050:3050"
+      - "127.0.0.1:3050:3050"
     environment:
-      FIREBIRD_ROOT_PASSWORD: test
-      FIREBIRD_DATABASE: test.fdb
+      FIREBIRD_ROOT_PASSWORD: ${FIREBIRD_ROOT_PASSWORD:-test}
+      FIREBIRD_DATABASE: ${FIREBIRD_DATABASE:-test.fdb}
     healthcheck:
       test: ["CMD-SHELL", "timeout 1s bash -c ':> /dev/tcp/127.0.0.1/3050' || exit 1"]
       interval: 10s
@@ -18,7 +18,7 @@ services:
       context: .
       dockerfile: .github/docker/php-apache-firebird/Dockerfile
     ports:
-      - "8080:80"
+      - "127.0.0.1:8080:80"
     volumes:
       - .:/var/www/html
     depends_on:

@@ -5,17 +5,20 @@
 //                see file LICENCE for details
 
 function hide(id) {
-    $('#'+id).hide();
+    var el = document.getElementById(id);
+    if (el) $(el).hide();
 }
 
 function display(id) {
-    $('#'+id).show();
+    var el = document.getElementById(id);
+    if (el) $(el).show();
 }
 
 // put the given html string into the specified div
 function setInnerHtml(html, id) {
   if (!id) return;
-  $('#'+id).html(html);
+  var el = document.getElementById(id);
+  if (el) $(el).html(html);
 }
 
 // find and return the value of the selected element in a selectlist
@@ -25,7 +28,7 @@ function selectedElement(source) {
 
 // request and display the accociated values for a foreign key from the watchtable panel
 function requestFKValues(table, column, value) {
-    const url = new URL(php_xml_http_request_server_url);
+    const url = new URL(php_xml_http_request_server_url, window.location.href);
     url.searchParams.append('f', 'fk_values');
     const params = [table, column, value];
     params.forEach((param, i) => {
@@ -94,7 +97,7 @@ function detailPrefix(type) {
 
 function doRequest(handler, handler_parameters, callback, callback_parameters) {
 
-    const url = new URL(php_xml_http_request_server_url);
+    const url = new URL(php_xml_http_request_server_url, window.location.href);
 
     url.searchParams.append('f', handler);
 
@@ -122,19 +125,22 @@ function doRequest(handler, handler_parameters, callback, callback_parameters) {
 
         .then(textResponse => {
 
-            // Get the callback function from the window object
+            if (!callback) return;
 
-            const callbackFn = window[callback];
+            const allowedCallbacks = {
+                setInnerHtml: setInnerHtml,
+                putSqlBuffer: typeof putSqlBuffer === 'function' ? putSqlBuffer : null
+            };
+
+            const callbackFn = allowedCallbacks[callback];
 
             if (typeof callbackFn === 'function') {
-
-                // Call the function with the response and any extra parameters
 
                 callbackFn(textResponse, ...callback_parameters);
 
             } else {
 
-                console.error(`Callback function "${callback}" not found.`);
+                console.error(`Callback function "${callback}" not allowed or not found.`);
 
             }
 

@@ -31,6 +31,7 @@ if (isset($_GET['wcfg'])) {
 if (isset($_POST['tb_watch_select'])
     && $_POST['tb_watch_table'] != ''
     && $_POST['tb_watch_table'] != $s_wt['table']
+    && fb_validate_table_name(get_request_data('tb_watch_table'))
 ) {
     $s_wt['table'] = get_request_data('tb_watch_table');
     $s_wt['columns'] = set_watch_all();
@@ -61,32 +62,34 @@ if (!empty($s_wt['table']) && $s_wt['columns'] == false && is_array($s_fields[$s
 //
 // the Done button on Config Watch Table panel was clicked
 //
-if (isset($_POST['tb_watch_cfg_doit'])) {
-    if (isset($_POST['columns']) && count($_POST['columns']) > 0) {
-        $s_wt['columns'] = $_POST['columns'];
+if (isset($_POST['tb_watch_cfg_doit']) && fb_validate_table_name($s_wt['table'])) {
+    $valid_cols = table_columns($s_wt['table']);
+    if (isset($_POST['columns']) && is_array($_POST['columns']) && count($_POST['columns']) > 0) {
+        $filtered_cols = array_values(array_intersect($_POST['columns'], $valid_cols));
+        $s_wt['columns'] = !empty($filtered_cols) ? $filtered_cols : set_watch_all();
     } else {
         $s_wt['columns'] = set_watch_all();
     }
 
-    if (isset($_POST['bloblinks'])) {
-        $s_wt['blob_links'] = $_POST['bloblinks'];
+    if (isset($_POST['bloblinks']) && is_array($_POST['bloblinks'])) {
+        $s_wt['blob_links'] = array_values(array_intersect($_POST['bloblinks'], $valid_cols));
     } else {
         $s_wt['blob_links'] = array();
     }
 
-    if (isset($_POST['blobas'])) {
+    if (isset($_POST['blobas']) && is_array($_POST['blobas'])) {
         $s_wt['blob_as'] = $_POST['blobas'];
     } else {
         $s_wt['blob_as'] = array();
     }
 
     if ((int) $_POST['tb_watch_rows'] != 0) {
-        $s_wt['rows'] = abs($_POST['tb_watch_rows']);
+        $s_wt['rows'] = max(1, abs((int) $_POST['tb_watch_rows']));
     }
     if ((int) $_POST['tb_watch_start'] != 0) {
-        $s_wt['start'] = abs($_POST['tb_watch_start']);
+        $s_wt['start'] = max(1, abs((int) $_POST['tb_watch_start']));
     }
-    if (!empty($_POST['radiobox'])) {
+    if (!empty($_POST['radiobox']) && in_array($_POST['radiobox'], $valid_cols, true)) {
         $s_wt['order'] = $_POST['radiobox'];
     } else {
         $s_wt['order'] = '';
@@ -183,11 +186,23 @@ if (isset($wt_changed) && $s_connected == true) {
 
 // deleting of a row is confirmed
 if (isset($_POST['confirm_yes'])) {
-    if (preg_match('/row([0-9]+)/', $_POST['confirm_subject'], $matches)) {
+    if (preg_match('/row([0-9]+)/', $_POST['confirm_subject'], $matches)
+        && isset($s_confirmations['row'][$matches[1]])
+    ) {
         $instance = $matches[1];
         $sql = $s_confirmations['row'][$instance]['sql'];
-        @fbird_query($dbhandle, $sql)
-        or $fb_error = fbird_errmsg();
+        if (!empty($s_confirmations['row'][$instance]['params'])) {
+            $query = @fbird_prepare($dbhandle, $sql);
+            if ($query === false || !@fbird_execute($query, ...$s_confirmations['row'][$instance]['params'])) {
+                $fb_error = fbird_errmsg();
+            }
+            if (is_resource($query)) {
+                fbird_free_query($query);
+            }
+        } else {
+            @fbird_query($dbhandle, $sql)
+            or $fb_error = fbird_errmsg();
+        }
         remove_confirm($instance);
 
         // cleanup the watchtable output buffer
@@ -305,7 +320,7 @@ function display_table($wt)
     $sql .= $wt['condition'] != '' ? ' WHERE '.$wt['condition'] : '';
 
     if (!($res = @fbird_query($dbhandle, $sql))) {
-        echo '<br><b>Error: '.fbird_errmsg().'</b><br>';
+        echo '<br><b>Error: '.htmlspecialchars((string) fbird_errmsg(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</b><br>';
 
         return;
     }
@@ -338,11 +353,12 @@ function display_table($wt)
         ."  <thead>\n"
         ."    <tr>\n";
     foreach ($wt['columns'] as $col) {
-        $url = url_session('watchtable.php?order='.$col);
+        $url = url_session('watchtable.php?order='.urlencode($col));
+        $display_col = htmlspecialchars((string) $col, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         if ($col == $wt['order']) {
-            $col = $wt['direction'] == 'ASC' ? '*&nbsp;'.$col : $col.'&nbsp;*';
+            $display_col = $wt['direction'] == 'ASC' ? '*&nbsp;'.$display_col : $display_col.'&nbsp;*';
         }
-        echo '      <th><a href="'.$url.'">'.$col."</a></th>\n";
+        echo '      <th><a href="'.$url.'">'.$display_col."</a></th>\n";
     }
     if ($wt['edit'] == true) {
         echo '      <th style="background-color: '.$s_cust['color']['area']."\">&nbsp;</th>\n";
@@ -435,17 +451,29 @@ function print_rows_nosp($wt)
     $types = get_column_types($wt['table'], $wt['columns']);
     $class = 'wttr2';
 
-    $quote = identifier_quote($GLOBALS['s_login']['dialect']);
-
-    $sql = 'SELECT ';
-    $sql .= $quote.implode($quote.','.$quote, $wt['columns']).$quote.' FROM '.$quote.$wt['table'].$quote;
-    $sql .= $wt['condition'] != '' ? ' WHERE '.$wt['condition'] : '';
-
-    if (!empty($wt['order'])) {
-        $sql .= ' ORDER BY '.$wt['order'].' '.$wt['direction'];
+    if (!fb_validate_table_name($wt['table'])) {
+        return;
     }
 
-    $sql .= ' ROWS '.$wt['start'].' TO '.($wt['start'] + $wt['rows'] - 1);
+    $quoted_table = fb_quote_identifier($wt['table']);
+    $valid_cols = table_columns($wt['table']);
+    $safe_cols = array_values(array_intersect($wt['columns'], $valid_cols));
+    if (empty($safe_cols)) {
+        return;
+    }
+    $quoted_cols = array_map('fb_quote_identifier', $safe_cols);
+
+    $sql = 'SELECT ';
+    $sql .= implode(',', $quoted_cols).' FROM '.$quoted_table;
+    $sql .= $wt['condition'] != '' ? ' WHERE '.$wt['condition'] : '';
+
+    if (!empty($wt['order']) && in_array($wt['order'], $valid_cols, true)) {
+        $sql .= ' ORDER BY '.fb_quote_identifier($wt['order']).' '.fb_sanitize_order_dir($wt['direction']);
+    }
+
+    $start = max(1, (int) $wt['start']);
+    $rows = max(1, (int) $wt['rows']);
+    $sql .= ' ROWS '.$start.' TO '.($start + $rows - 1);
 
     $res = @fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
 
@@ -527,11 +555,10 @@ function print_value($wt, $val, $type, $colname = null, $obj = null)
     }
 
     if (isset($wt['fks'][$colname])) {
-        $link = sprintf("javascript:requestFKValues('%s', '%s', '%s')",
-            $wt['fks'][$colname]['table'],
-            $wt['fks'][$colname]['column'],
-            $data);
-        $data = '<a href="'.$link.'">'.$data.'</a>';
+        $fk_table_attr = htmlspecialchars((string) $wt['fks'][$colname]['table'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $fk_col_attr = htmlspecialchars((string) $wt['fks'][$colname]['column'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $fk_val_attr = htmlspecialchars(trim((string) $val), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $data = '<a href="#" data-fk-table="'.$fk_table_attr.'" data-fk-col="'.$fk_col_attr.'" data-fk-val="'.$fk_val_attr.'" onclick="requestFKValues(this.dataset.fkTable, this.dataset.fkCol, this.dataset.fkVal); return false;">'.$data.'</a>';
     }
 
     echo '<td'.(!empty($align) ? ' align="'.$align.'"' : '').'>'.$data.'</td>';
@@ -542,14 +569,15 @@ function build_editdel_links($obj, $edit, $delete)
     global $sql_strings;
 
     $where = get_where_str($obj);
+    $csrf = urlencode(csrf_token());
     // build the Edit-Link
     if ($edit == true) {
-        $url = url_session('watchtable.php?edit='.$where);
+        $url = url_session('watchtable.php?edit='.$where.'&csrf='.$csrf);
         echo '<td><a href="'.$url.'" class="act">'.$sql_strings['Edit'].'</a></td>';
     }
     // build the Del-link
     if ($delete == true) {
-        $url = url_session('watchtable.php?del='.$where);
+        $url = url_session('watchtable.php?del='.$where.'&csrf='.$csrf);
         echo '<td><a href="'.$url.'" class="act">'.$sql_strings['Delete'].'</a></td>';
     }
 }

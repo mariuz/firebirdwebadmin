@@ -14,7 +14,8 @@ elseif (isset($dom_add_flag)):
 
     echo js_collations($s_charsets);
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="acc_domain_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="acc_domain_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
         <?php
 
@@ -31,7 +32,8 @@ elseif (isset($dom_add_flag)):
 elseif (isset($dom_mod_flag)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="acc_moddom_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="acc_moddom_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered" cellpadding="5">
             <?php
 
@@ -51,7 +53,8 @@ elseif ($s_connected):
         echo get_domain_table($s_domains);
     }
 
-    echo '<form method="post" action="'.url_session($_SERVER['PHP_SELF'])."\" name=\"acc_domain_form\">\n";
+    echo '<form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."\" name=\"acc_domain_form\">\n";
+    echo csrf_field();
 
     if (count($s_domains) > 0) {
         echo '<input type="submit" class="btn btn-default btn-xs" name="acc_domain_reload" value="'.$button_strings['Reload']."\">\n";

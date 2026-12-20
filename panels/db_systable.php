@@ -10,8 +10,9 @@
 
 if ($s_connected === true) {
     ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="db_systable_form">
+<?php echo csrf_field(); ?>
     <table class="table table-bordered">
         <tr>
             <td><label for="db_systable"><?php echo $db_strings['SysTables'];
@@ -41,7 +42,7 @@ if ($s_connected === true) {
                         ?>
                         <label for="db_sysfield"><?php echo $db_strings['FField'];
                         ?></label><br>
-                        <input type="text" class="form-control" size="16" maxlength="128" id="db_sysfield" name="db_sysfield" value="<?php echo $s_systable['ffield'];
+                        <input type="text" class="form-control" size="16" maxlength="128" id="db_sysfield" name="db_sysfield" value="<?php echo htmlspecialchars((string) $s_systable['ffield'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                         ?>">
                     <?php
 
@@ -59,7 +60,7 @@ if ($s_connected === true) {
                         ?>
                         <label for="db_sysvalue"><?php echo $db_strings['FValue'];
                         ?></label><br>
-                        <input type="text" class="form-control" size="16" maxlength="128" id="db_sysvalue" name="db_sysvalue" value="<?php echo $s_systable['fvalue'];
+                        <input type="text" class="form-control" size="16" maxlength="128" id="db_sysvalue" name="db_sysvalue" value="<?php echo htmlspecialchars((string) $s_systable['fvalue'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
                         ?>">
                     <?php
 

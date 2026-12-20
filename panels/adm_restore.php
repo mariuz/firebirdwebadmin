@@ -9,8 +9,9 @@
 if ($s_connected == true):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="adm_restore"
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="adm_restore"
           class="form-inline">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <th align="left">

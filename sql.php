@@ -50,14 +50,27 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
     }
 
     // get the query plan
-    if (isset($_POST['sql_plan'])) {
-        $sql = "SET PLAN ON;\n".$sql_script.";\n";
-        list($binary_output, $binary_error) = isql_execute($sql, $s_login['user'], $s_login['password'], $s_login['database'], $s_login['host']);
-
-        if (isset($binary_output[1])  &&  substr($binary_output[1], 0, 4) == 'PLAN') {
-            $binary_output = array_slice($binary_output, 0, 2);
+    if (isset($_POST['sql_plan']) && $s_connected == true) {
+        if (is_array($SQL_DISABLE) && count($SQL_DISABLE) > 0
+            && ($s_login['user'] != 'SYSDBA' || SYSDBA_GET_ALL === false)
+        ) {
+            foreach (split_sql_statements($sql_script) as $plan_line) {
+                $matched = is_sql_command_disabled($plan_line, $SQL_DISABLE);
+                if ($matched !== false) {
+                    $error = sprintf($ERRORS['DISABLED_CMD'], htmlspecialchars($matched, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+                    break;
+                }
+            }
         }
-        $plan_flag = true;
+        if (empty($error)) {
+            $sql = "SET PLAN ON;\n".$sql_script.";\n";
+            list($binary_output, $binary_error) = isql_execute($sql, $s_login['user'], $s_login['password'], $s_login['database'], $s_login['host']);
+
+            if (isset($binary_output[1])  &&  substr($binary_output[1], 0, 4) == 'PLAN') {
+                $binary_output = array_slice($binary_output, 0, 2);
+            }
+            $plan_flag = true;
+        }
     }
 
     if (isset($_GET['buf'])) {
@@ -73,8 +86,8 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
 
     if (isset($_POST['sql_go'])) {
         if (isset($_POST['sql_pointer'])
-        &&  abs($_POST['sql_pointer'] < SQL_HISTORY_SIZE)) {
-            $s_sql_pointer = abs($_POST['sql_pointer']);
+        &&  abs((int) $_POST['sql_pointer']) < SQL_HISTORY_SIZE) {
+            $s_sql_pointer = abs((int) $_POST['sql_pointer']);
         } else {
             $s_sql_pointer = 0;
         }
@@ -118,13 +131,11 @@ if (isset($_POST['sql_run'])  ||
         // make sure that there are no disabled commands in the script
         if (is_array($SQL_DISABLE)  &&  count($SQL_DISABLE) > 0
         &&  ($s_login['user'] != 'SYSDBA'  || SYSDBA_GET_ALL === false)) {
-            foreach ($SQL_DISABLE as $disable) {
-                $len = strlen($disable);
-                foreach ($lines as $line) {
-                    if (strncasecmp($disable, $line, $len) == 0) {
-                        $error = sprintf($ERRORS['DISABLED_CMD'], $disable);
-                        break 2;
-                    }
+            foreach ($lines as $line) {
+                $matched = is_sql_command_disabled($line, $SQL_DISABLE);
+                if ($matched !== false) {
+                    $error = sprintf($ERRORS['DISABLED_CMD'], htmlspecialchars($matched, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
+                    break;
                 }
             }
         }
@@ -143,7 +154,7 @@ if (isset($_POST['sql_run'])  ||
         $s_sql['buffer'] = '';
         array_shift($binary_output);      // discard the first line
         foreach ($binary_output as $line) {
-            $s_sql['buffer'] .= nl2br(str_replace(' ', '&nbsp;', $line))."<br>\n";
+            $s_sql['buffer'] .= nl2br(str_replace(' ', '&nbsp;', fb_escape_html($line)))."<br>\n";
         }
     }
 
@@ -217,7 +228,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST'  &&  !empty($_POST)) {
 
             // goto the export-panel
             globalize_session_vars();
-            redirect(url_session('data.php#dt_export'));
+            redirect(url_session('data.php#dt_export', false));
         }
     }
 }

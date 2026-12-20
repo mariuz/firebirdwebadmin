@@ -11,7 +11,8 @@ if (isset($s_confirmations['table'])) {
     include './panels/confirm.php';
 } elseif ($s_connected) {
     ?>
-    <form method="post" action="<?php url_session($_SERVER['PHP_SELF']); ?>" name="tb_delete_form" class="form-inline">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_delete_form" class="form-inline">
+<?php echo csrf_field(); ?>
         <div class="form-group">
             <label for="tb_delete_name"><?php echo $tb_strings['SelTbDel']; ?></label>
             <?php echo get_table_selectlist('tb_delete_name', array('owner', 'noviews'), null, true) ?>

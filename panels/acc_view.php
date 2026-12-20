@@ -11,8 +11,9 @@ if (isset($s_confirmations['view'])) {
     include './panels/confirm.php';
 } elseif (isset($view_add_flag)) {
     ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="acc_view_form">
+<?php echo csrf_field(); ?>
 <?php echo view_definition($acc_strings['CreateView'], $s_viewdefs);
     ?>
 <input type="submit" name="acc_view_create_doit" value="<?php echo $button_strings['Create'];
@@ -26,8 +27,9 @@ if (isset($s_confirmations['view'])) {
 
 } elseif (isset($view_mod_flag)) {
     ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="acc_modview_form">
+<?php echo csrf_field(); ?>
 <?php echo view_definition(sprintf($acc_strings['ModView'], $s_viewdefs['name']), $viewdefs);
     ?>
 <input type="submit" name="acc_modview_doit" value="<?php echo $button_strings['Modify'];
@@ -64,7 +66,8 @@ if (isset($s_confirmations['view'])) {
             echo "</div>\n";
         }    // foreach $s_tables
     }
-    echo '<form method="post" action="'.url_session($_SERVER['PHP_SELF'])."\" name=\"acc_view_form\">\n";
+    echo '<form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."\" name=\"acc_view_form\">\n";
+    echo csrf_field();
 
     if ($vcnt > 0) {
         ?>

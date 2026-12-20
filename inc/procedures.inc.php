@@ -37,7 +37,13 @@ function drop_procedure($name)
 {
     global $dbhandle, $fb_error, $s_procedures;
 
-    $lsql = 'DROP PROCEDURE '.$name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid procedure name';
+        return;
+    }
+
+    $lsql = 'DROP PROCEDURE '.$quoted;
     if (!@fbird_query($dbhandle, $lsql)) {
         $fb_error = fbird_errmsg();
     } else {
@@ -95,8 +101,9 @@ function get_procedure_source($name)
     $psource = '';
     $sql = 'SELECT P.RDB$PROCEDURE_SOURCE PSOURCE'
            .' FROM RDB$PROCEDURES P'
-          ." WHERE P.RDB\$PROCEDURE_NAME='".$name."'";
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+          .' WHERE P.RDB$PROCEDURE_NAME=?';
+    $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($query, (string) $name) or fb_error(__FILE__, __LINE__, $sql);
     $obj = fbird_fetch_object($res);
 
     if (is_object($obj)) {
@@ -107,6 +114,7 @@ function get_procedure_source($name)
         fbird_blob_close($bid);
     }
     fbird_free_result($res);
+    fbird_free_query($query);
 
     return $psource;
 }
@@ -133,9 +141,10 @@ function get_procedure_parameters($name)
                 .' F.RDB$COLLATION_ID AS COLLID'
            .' FROM RDB$PROCEDURE_PARAMETERS P'
           .' INNER JOIN RDB$FIELDS F ON P.RDB$FIELD_SOURCE=F.RDB$FIELD_NAME'
-          ." WHERE P.RDB\$PROCEDURE_NAME='".$name."'";
+          .' WHERE P.RDB$PROCEDURE_NAME=?';
 
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($query, (string) $name) or fb_error(__FILE__, __LINE__, $sql);
     $in = $out = array();
     while ($obj = fbird_fetch_object($res)) {
         $ptype = ($obj->PTYPE == 0) ? 'in' : 'out';
@@ -162,6 +171,8 @@ function get_procedure_parameters($name)
                           'scale' => $scale,
                           'segsize' => ($type == 'BLOB') ? $obj->SEGLEN : null, );
     }
+    fbird_free_result($res);
+    fbird_free_query($query);
 
     return array($in, $out);
 }
@@ -316,6 +327,7 @@ EOT;
 EOT;
     }
 
+    $safe_source = fb_escape_html($procedure['source']);
     $html .= <<<EOT
         $src_start
           <td>
@@ -324,7 +336,7 @@ EOT;
                 <th align="left">{$acc_strings['Source']}</th>
               </tr>
               <tr>
-	        <td valign="top"><pre>{$procedure['source']}</pre></td>
+	        <td valign="top"><pre>{$safe_source}</pre></td>
               </tr>
             </table>
           </td>

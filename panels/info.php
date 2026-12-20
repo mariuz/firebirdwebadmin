@@ -9,7 +9,7 @@ if (isset($binary_output)  &&  count($binary_output) > 0  &&  $s_page != 'SQL'
 &&   strstr('Use CONNECT or CREATE DATABASE to specify a database', $binary_output[0]) === false) {
     echo '<div class="alert alert-info alert-dismissible" role="alert"><button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button><table><tr><td><strong>'.$info_strings['ExtResult'].':</strong></td></tr>';
     foreach ($binary_output as $line) {
-        echo '<tr><td>'.$line.'</td></tr>';
+        echo '<tr><td>'.fb_escape_html($line).'</td></tr>';
     }
     echo '</table></div>';
 }
@@ -17,14 +17,14 @@ if (isset($binary_output)  &&  count($binary_output) > 0  &&  $s_page != 'SQL'
 if ($fb_error != '') {
     echo '<div class="alert alert-danger alert-dismissible" role="alert"><button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button><table>';
     echo '<tr><td><strong>'.$info_strings['FBError'].":</strong></td></tr>\n";
-    echo '<tr><td>'.$fb_error."</td></tr>\n";
+    echo '<tr><td>'.nl2br(fb_escape_html($fb_error))."</td></tr>\n";
     echo '</table></div>';
 }
 
 if (isset($binary_error)  && $binary_error != '') {
     echo '<div class="alert alert-danger alert-dismissible" role="alert"><button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button><table>';
     echo '<tr><td><strong>'.$info_strings['ExtError'].":</strong></td></tr>\n";
-    echo '<tr><td>'.nl2br($binary_error)."</td>\n</tr>\n";
+    echo '<tr><td>'.nl2br(fb_escape_html($binary_error))."</td>\n</tr>\n";
     echo '</table></div>';
 }
 
@@ -38,7 +38,7 @@ if ($error != '') {
 if ($php_error != '') {
     echo '<div class="alert alert-danger alert-dismissible" role="alert"><button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button><table>';
     echo '<tr><td><strong>'.$info_strings['PHPError'].":</strong></td></tr>\n";
-    echo '<tr><td>'.$php_error."</td>\n</tr>\n";
+    echo '<tr><td>'.nl2br(htmlspecialchars((string) $php_error, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'))."</td>\n</tr>\n";
     echo '</table></div>';
 }
 

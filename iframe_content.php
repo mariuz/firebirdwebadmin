@@ -101,7 +101,7 @@ function iframe_content($content, $error)
 {
     return html_head('FirebirdWebAdmin '.VERSION)
          ."<body class=\"if\">\n"
-         .($error ? '<p><span class="err">'.$GLOBALS['info_strings']['Error'].':</span> '.$error."</p>\n" : '')
+         .($error ? '<p><span class="err">'.$GLOBALS['info_strings']['Error'].':</span> '.fb_escape_html($error)."</p>\n" : '')
          ."<pre>\n"
          .fb_escape_html($content)."\n"
          ."</pre>\n"

@@ -9,7 +9,8 @@
 if ($s_connected == true):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="adm_backup" class="form-inline">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="adm_backup" class="form-inline">
+<?php echo csrf_field(); ?>
         <?php
 
         if ($s_login['user'] != 'SYSDBA') {

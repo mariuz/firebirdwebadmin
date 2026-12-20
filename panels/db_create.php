@@ -7,20 +7,21 @@
 //                see file LICENCE for details
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="db_create_form">
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="db_create_form">
+<?php echo csrf_field(); ?>
     <table class="table table-bordered">
         <tr>
             <td><label for="db_create_database"><?php echo $db_strings['NewDB']; ?></label><br>
-                <input type="text" class="form-control" size="35" maxlength="255" id="db_create_database" name="db_create_database" value="<?php echo $s_create_db; ?>">
+                <input type="text" class="form-control" size="35" maxlength="255" id="db_create_database" name="db_create_database" value="<?php echo htmlspecialchars((string) $s_create_db, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
             </td>
             <td><label for="db_create_host"><?php echo $db_strings['Host']; ?></label><br>
-                <input type="text" class="form-control" size="35" maxlength="255" id="db_create_host" name="db_create_host" value="<?php echo $s_create_host; ?>">
+                <input type="text" class="form-control" size="35" maxlength="255" id="db_create_host" name="db_create_host" value="<?php echo htmlspecialchars((string) $s_create_host, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
             </td>
         </tr>
         <tr>
             <td>
                 <label for="db_create_user"><?php echo $db_strings['Username']; ?></label><br>
-                <input type="text" class="form-control" size="35" maxlength="32" id="db_create_user" name="db_create_user" value="<?php echo $s_create_user; ?>">
+                <input type="text" class="form-control" size="35" maxlength="32" id="db_create_user" name="db_create_user" value="<?php echo htmlspecialchars((string) $s_create_user, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>">
             </td>
             <td>
                 <label for="db_create_password"><?php echo $db_strings['Password']; ?></label><br>

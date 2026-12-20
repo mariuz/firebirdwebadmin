@@ -14,6 +14,11 @@
 
 require './inc/script_start.inc.php';
 
+if (empty($s_connected)) {
+    http_response_code(403);
+    die('Not connected');
+}
+
 if ($_SERVER['REQUEST_METHOD'] == 'GET') {
     $table = get_request_data('table', 'GET');
     $col = get_request_data('col', 'GET');
@@ -23,34 +28,51 @@ if ($_SERVER['REQUEST_METHOD'] == 'GET') {
     $col = get_request_data('col');
     $where = get_request_data('where');
 
-    $s_wt['blob_as'][$col] = get_request_data('blobtype');
+    $req_blobtype = get_request_data('blobtype');
+    if (in_array($req_blobtype, $blob_types, true) || $req_blobtype === '') {
+        $s_wt['blob_as'][$col] = $req_blobtype;
+    }
 }
 
-// Validate SQL identifiers to prevent SQL injection
-// Table and column names should only contain alphanumeric characters and underscores
-if (!preg_match('/^[a-zA-Z0-9_$]+$/', $table)) {
+$system_tables = get_system_tables(SERVER_FAMILY, SERVER_VERSION);
+$is_valid_table = fb_validate_table_name($table) || in_array($table, $system_tables, true);
+if (!$is_valid_table) {
+    http_response_code(400);
     die('Invalid table name');
 }
-if (!preg_match('/^[a-zA-Z0-9_$]+$/', $col)) {
+
+$allowed_cols = isset($s_fields[$table]) ? table_columns($table) : get_table_fields($table);
+if (!in_array($col, $allowed_cols, true)) {
+    http_response_code(400);
     die('Invalid column name');
 }
-// WARNING: WHERE clause validation is complex and not implemented here
-// The WHERE parameter remains a potential SQL injection vector
-// This should use parameterized queries in production
+
+$parsed_where = fb_parse_simple_where($where, $allowed_cols);
+if ($parsed_where === false) {
+    http_response_code(400);
+    die('Invalid WHERE clause');
+}
+
+$quoted_table = fb_quote_identifier($table);
+$quoted_col = fb_quote_identifier($col);
 
 $imageurl = 'showimage.php?where='.urlencode($where).'&table='.urlencode($table).'&col='.urlencode($col);
 $imageurl .= '&'.uniqid('UNIQ_');
 
-$blob = get_blob_content(sprintf('SELECT %s FROM %s %s', $col, $table, $where));
+$blob = get_blob_content(
+    sprintf('SELECT %s FROM %s WHERE %s', $quoted_col, $quoted_table, $parsed_where['sql']),
+    $parsed_where['params']
+);
 
-$title = build_title(sprintf('Blob from %s %s', $table, $where), false);
+$title = htmlspecialchars(build_title(sprintf('Blob from %s %s', $table, $where), false), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 echo html_head($title)
-   .'<body bgcolor="'.$s_cust['color']['area']."\">\n"
+   .'<body bgcolor="'.htmlspecialchars((string) $s_cust['color']['area'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">\n"
    .js_window_resize(BLOB_WINDOW_WIDTH, BLOB_WINDOW_HEIGHT)
-   .'<form method="post" action="'.url_session($_SERVER['PHP_SELF']).'" name="showblob_form">'."\n"
-   .hidden_field('table', htmlentities($table))
-   .hidden_field('col', htmlentities($col))
-   .hidden_field('where', htmlentities($where))
+   .'<form method="post" action="'.url_session($_SERVER['SCRIPT_NAME']).'" name="showblob_form">'."\n"
+   .csrf_field()
+   .hidden_field('table', $table)
+   .hidden_field('col', $col)
+   .hidden_field('where', $where)
    ."<table>\n<tr>\n<td>\n"
    .get_selectlist('blobtype', $blob_types, $s_wt['blob_as'][$col], true)
    ."</td>\n<td>\n"

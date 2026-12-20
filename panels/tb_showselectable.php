@@ -11,7 +11,7 @@ $tcnt = 0;
 if ($s_connected == true && is_array($s_tables)):
    
     $title = $ptitle_strings['tb_selector'];
-    $url = url_session($_SERVER['PHP_SELF'] . "?default");
+    $url = url_session($_SERVER['SCRIPT_NAME'] . "?default");
 
 ?>
    
@@ -24,6 +24,7 @@ if ($s_connected == true && is_array($s_tables)):
    <?php if ( !isset($message) || strlen($message)<=0 ) { ?>   
 
    <form method="post" action="" name="tb_droptables_form">
+<?php echo csrf_field(); ?>
 
    <input type="hidden" name="drop_tables" value="drop_tables">
    <div class="panel panel-default">
@@ -66,7 +67,7 @@ if ($s_connected == true && is_array($s_tables)):
         ?>        
         <tr>
         <td><?php echo get_checkbox('tb_selected_tables[]', $tablename, ''); ?></td>
-        <td><?=$tablename?></td>
+        <td><?php echo htmlspecialchars((string) $tablename, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></td>
         <td></td>
         </tr>
         <?php 

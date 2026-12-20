@@ -14,7 +14,8 @@ if (isset($s_confirmations['column'])):
 elseif ($s_connected && $s_modify_name == ''):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_modify_form" class="form-inline">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_modify_form" class="form-inline">
+<?php echo csrf_field(); ?>
 		<div class="form-group">
 			<label for="tb_modify_name"><?php echo $tb_strings['SelTbMod']; ?></label>
 			<?php echo get_table_selectlist('tb_modify_name', array('owner', 'noviews'), null, true) ?>
@@ -26,7 +27,8 @@ elseif ($s_connected && $s_modify_name == ''):
 elseif (isset($col_add_flag)):
     js_checkColConstraint();
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_modadd_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_modadd_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <?php
             echo get_coldef_definition('add', $tb_strings['DefNewCol'], 5, true);
@@ -41,7 +43,8 @@ elseif (isset($col_add_flag)):
 elseif (isset($col_mod_flag)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_modcol_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_modcol_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <?php
 
@@ -59,7 +62,8 @@ elseif (isset($col_mod_flag)):
 elseif ($s_connected && isset($s_modify_name)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_modify_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_modify_form">
+<?php echo csrf_field(); ?>
         <table class="table table-bordered">
             <tr>
                 <th colspan="2" align="left">

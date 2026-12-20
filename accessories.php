@@ -129,20 +129,28 @@ if (have_panel_permissions($s_login['user'], 'acc_gen', true)) {
         $idx = get_generator_idx($name);
         $newvalue = intval($_POST['acc_gen_val_'.$idx]);
         $generators[$idx]['value'] = $newvalue;
-        $sql = 'SET GENERATOR '.$quote.fb_escape_string($name).$quote.' TO '.$newvalue;
+        $quoted_gen = fb_quote_identifier($name);
+        if ($quoted_gen !== false) {
+            $sql = 'SET GENERATOR '.$quoted_gen.' TO '.$newvalue;
+        }
     }
 
     // the Create button on the generators panel was pushed
     if (isset($_POST['acc_gen_create']) && $_POST['acc_gen_name'] != '') {
         $start = (!empty($_POST['acc_gen_start'])) ? intval($_POST['acc_gen_start']) : 0;
-        $newname = strtoupper($_POST['acc_gen_name']);
+        $newname = strtoupper(trim((string) $_POST['acc_gen_name']));
+        $quoted_gen = fb_quote_identifier($newname);
 
-        $sql = array('CREATE GENERATOR '.$quote.fb_escape_string($newname).$quote,
-                     'SET GENERATOR '.$quote.fb_escape_string($newname).$quote.' TO '.$start, );
+        if ($quoted_gen !== false) {
+            $sql = array('CREATE GENERATOR '.$quoted_gen,
+                         'SET GENERATOR '.$quoted_gen.' TO '.$start, );
 
-        if (get_generator_idx($newname) === false) {
-            $generators[] = array('name' => $newname,
-                                  'value' => $start, );
+            if (get_generator_idx($newname) === false) {
+                $generators[] = array('name' => $newname,
+                                      'value' => $start, );
+            }
+        } else {
+            $fb_error = 'Invalid generator name';
         }
     }
 }
@@ -562,15 +570,18 @@ if (have_panel_permissions($s_login['user'], 'acc_udf', true)) {
     }
 
     // ordering the udfs table
-    if (isset($_GET['udforder'])) {
-        if ($s_udfs_order == $_GET['order']) {
-            $s_udfs_dir = ($s_udfs_dir == 'ASC') ? 'DESC' : 'ASC';
-        } else {
-            $s_udfs_order = $_GET['order'];
-            $s_udfs_dir = 'ASC';
-        }
+    if (isset($_GET['udforder']) && isset($_GET['order'])) {
+        $req_order = (int) $_GET['order'];
+        if (in_array($req_order, array(1, 2, 3), true)) {
+            if ($s_udfs_order == $req_order) {
+                $s_udfs_dir = ($s_udfs_dir == 'ASC') ? 'DESC' : 'ASC';
+            } else {
+                $s_udfs_order = $req_order;
+                $s_udfs_dir = 'ASC';
+            }
 
-        $s_udfs_valid = false;
+            $s_udfs_valid = false;
+        }
     }
 
     // init the array s_udfs
@@ -611,16 +622,19 @@ if (have_panel_permissions($s_login['user'], 'acc_exc', true)) {
         $s_udfs_valid = false;
     }
 
-    // ordering the udfs table
-    if (isset($_GET['excorder'])) {
-        if ($s_exceptions_order == $_GET['order']) {
-            $s_exceptions_dir = ($s_exceptions_dir == 'ASC') ? 'DESC' : 'ASC';
-        } else {
-            $s_exceptions_order = $_GET['order'];
-            $s_exceptions_dir = 'ASC';
-        }
+    // ordering the exceptions table
+    if (isset($_GET['excorder']) && isset($_GET['order'])) {
+        $req_order = (int) $_GET['order'];
+        if (in_array($req_order, array(1, 2), true)) {
+            if ($s_exceptions_order == $req_order) {
+                $s_exceptions_dir = ($s_exceptions_dir == 'ASC') ? 'DESC' : 'ASC';
+            } else {
+                $s_exceptions_order = $req_order;
+                $s_exceptions_dir = 'ASC';
+            }
 
-        $s_exceptions_valid = false;
+            $s_exceptions_valid = false;
+        }
     }
 
     // the create button on the exceptions panel
@@ -706,35 +720,47 @@ if ($s_connected == true  &&  $s_tables_valid == false) {
 //
 // deleting of a subject is confirmed
 //
-if (isset($_POST['confirm_yes'])) {
-    switch ($_POST['confirm_subject']) {
-        case 'index':
-            drop_index($s_confirmations['index']['obj']);
-            break;
-        case 'trigger':
-            drop_trigger($s_confirmations['trigger']['obj']);
-            break;
-        case 'domain':
-            drop_domain($s_confirmations['domain']['obj']);
-            break;
-        case 'generator':
-            drop_generator($s_confirmations['generator']['obj']);
-            break;
-        case 'procedure':
-            drop_procedure($s_confirmations['procedure']['obj']);
-            break;
-        case 'view':
-            drop_view($s_confirmations['view']['obj']);
-            break;
-        case 'udf':
-            $s_confirmations['udf']['obj'] == '-=ALL_DEFINED_UDFS=-' ? drop_all_udfs($s_udfs) : drop_udf($s_confirmations['udf']['obj']);
-            break;
-        case 'exc':
-            drop_exception($s_confirmations['exc']['obj']);
-            break;
+if (isset($_POST['confirm_yes']) && isset($_POST['confirm_subject']) && isset($s_confirmations[$_POST['confirm_subject']])) {
+    $acc_perm_map = array(
+        'index' => 'acc_index',
+        'trigger' => 'acc_trigger',
+        'domain' => 'acc_domain',
+        'generator' => 'acc_gen',
+        'procedure' => 'acc_proc',
+        'view' => 'acc_view',
+        'udf' => 'acc_udf',
+        'exc' => 'acc_exc',
+    );
+    $subj = $_POST['confirm_subject'];
+    if (isset($acc_perm_map[$subj]) && have_panel_permissions($s_login['user'], $acc_perm_map[$subj], true)) {
+        switch ($subj) {
+            case 'index':
+                drop_index($s_confirmations['index']['obj']);
+                break;
+            case 'trigger':
+                drop_trigger($s_confirmations['trigger']['obj']);
+                break;
+            case 'domain':
+                drop_domain($s_confirmations['domain']['obj']);
+                break;
+            case 'generator':
+                drop_generator($s_confirmations['generator']['obj']);
+                break;
+            case 'procedure':
+                drop_procedure($s_confirmations['procedure']['obj']);
+                break;
+            case 'view':
+                drop_view($s_confirmations['view']['obj']);
+                break;
+            case 'udf':
+                $s_confirmations['udf']['obj'] == '-=ALL_DEFINED_UDFS=-' ? drop_all_udfs($s_udfs) : drop_udf($s_confirmations['udf']['obj']);
+                break;
+            case 'exc':
+                drop_exception($s_confirmations['exc']['obj']);
+                break;
+        }
+        unset($s_confirmations[$subj]);
     }
-
-    unset($s_confirmations[$_POST['confirm_subject']]);
 }
 
 // deleting a subject is canceled
@@ -831,12 +857,16 @@ function drop_generator($name)
 {
     global $generators, $dbhandle, $fb_error;
 
-    $lsql = 'DELETE FROM RDB$GENERATORS WHERE RDB$GENERATOR_NAME=\''.fb_escape_string($name)."'";
-    if (!@fbird_query($dbhandle, $lsql)) {
+    $lsql = 'DELETE FROM RDB$GENERATORS WHERE RDB$GENERATOR_NAME=?';
+    $query = @fbird_prepare($dbhandle, $lsql);
+    if ($query === false || !@fbird_execute($query, (string) $name)) {
         $fb_error = fbird_errmsg();
     } else {
         // remove the dropped generator from the array
         $idx = get_generator_idx($name);
         array_splice($generators, $idx, 1);
+    }
+    if (is_resource($query)) {
+        fbird_free_query($query);
     }
 }

@@ -66,7 +66,7 @@ if (isset($dbhandle) && is_resource($dbhandle)) {
 }
 
 if (DEBUG_HTML) {
-    $fname = TMPPATH.substr_replace(basename($_SERVER['PHP_SELF']), 'html', -3);
+    $fname = TMPPATH.substr_replace(basename($_SERVER['SCRIPT_NAME']), 'html', -3);
     write_output_buffer($fname);
 
 //     if (in_array('tidy', get_loaded_extensions())) {

@@ -14,45 +14,66 @@
 
 require './inc/configuration.inc.php';
 require './inc/session.inc.php';
+require './inc/functions.inc.php';
+require './inc/firebird.inc.php';
 
-session_start();
+fbwa_start_session();
 localize_session_vars();
 
-require './lang/'.(isset($s_cust) ? $s_cust['language'] : LANGUAGE).'.inc.php';
-require './inc/functions.inc.php';
+require get_language_file('./lang', isset($s_cust['language']) ? $s_cust['language'] : LANGUAGE);
+
+if (empty($s_connected)) {
+    http_response_code(403);
+    die('Not connected');
+}
+
+list($family, $version) = server_info(isset($s_login['server']) ? $s_login['server'] : '');
+define('SERVER_FAMILY', $family);
+define('SERVER_VERSION', $version);
 
 $dbhandle = db_connect()
      or fb_error();
 
-$table = $_GET['table'];
-$col = $_GET['col'];
-$where = $_GET['where'];
+$table = isset($_GET['table']) ? trim($_GET['table']) : '';
+$col = isset($_GET['col']) ? trim($_GET['col']) : '';
+$where = isset($_GET['where']) ? trim($_GET['where']) : '';
 
-// Validate SQL identifiers to prevent SQL injection
-// Table and column names should only contain alphanumeric characters and underscores
-if (!preg_match('/^[a-zA-Z0-9_$]+$/', $table)) {
+$system_tables = get_system_tables(SERVER_FAMILY, SERVER_VERSION);
+if (!fb_validate_table_name($table) && !in_array($table, $system_tables, true)) {
+    http_response_code(400);
     die('Invalid table name');
 }
-if (!preg_match('/^[a-zA-Z0-9_$]+$/', $col)) {
+
+$allowed_cols = isset($s_fields[$table]) ? table_columns($table) : get_table_fields($table);
+if (!in_array($col, $allowed_cols, true)) {
+    http_response_code(400);
     die('Invalid column name');
 }
-// WARNING: WHERE clause validation is complex and not implemented here
-// The WHERE parameter remains a potential SQL injection vector
-// This should use parameterized queries in production
 
-$sql = sprintf('SELECT %s FROM %s %s', $col, $table, $where);
-$blob = get_blob_content($sql);
-
-switch ($s_wt['blob_as'][$col]) {
-    case 'png':
-        header('Content-Type: image/png');
-        break;
-    case 'jpg':
-        header('Content-Type: image/jpg');
-        break;
-    case 'gif':
-        header('Content-Type: image/gif');
-        break;
+$parsed_where = fb_parse_simple_where($where, $allowed_cols);
+if ($parsed_where === false) {
+    http_response_code(400);
+    die('Invalid WHERE clause');
 }
+
+$blob_type = isset($s_wt['blob_as'][$col]) ? $s_wt['blob_as'][$col] : '';
+$mime_map = array(
+    'png' => 'image/png',
+    'jpg' => 'image/jpeg',
+    'gif' => 'image/gif',
+);
+if (!isset($mime_map[$blob_type])) {
+    http_response_code(415);
+    die('Unsupported image type');
+}
+
+$quoted_table = fb_quote_identifier($table);
+$quoted_col = fb_quote_identifier($col);
+
+$sql = sprintf('SELECT %s FROM %s WHERE %s', $quoted_col, $quoted_table, $parsed_where['sql']);
+$blob = get_blob_content($sql, $parsed_where['params']);
+
+header('X-Content-Type-Options: nosniff');
+header('Content-Type: ' . $mime_map[$blob_type]);
 
 echo $blob;

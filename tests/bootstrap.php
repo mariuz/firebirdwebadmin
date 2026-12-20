@@ -29,6 +29,8 @@ if (file_exists($autoload)) {
 // Load project files manually in correct order after constants are defined
 require_once __DIR__ . '/../inc/configuration.inc.php';
 require_once __DIR__ . '/../inc/functions.inc.php';
+require_once __DIR__ . '/../inc/session.inc.php';
+require_once __DIR__ . '/../inc/javascript.inc.php';
 require_once __DIR__ . '/../inc/firebird.inc.php';
 require_once __DIR__ . '/../inc/export.inc.php';
 require_once __DIR__ . '/../inc/triggers.inc.php';

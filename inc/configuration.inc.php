@@ -12,7 +12,7 @@
 // i.e define('BINPATH', 'c:/firebird/bin/');
 //
 
-define('VERSION', '3.4.1');
+define('VERSION', '3.5.0');
 
 define('BINPATH', '/usr/sbin/');           // path to the interbase tools (isql, etc.)
 
@@ -51,6 +51,10 @@ $ALLOWED_DIRS = array();
 //                      'employee.fdb'
 //                      );
 $ALLOWED_FILES = array();
+
+// if $ALLOWED_HOSTS is not empty, only Firebird connections to the listed hosts are allowed
+// (e.g. array('localhost', '127.0.0.1', 'firebird'))
+$ALLOWED_HOSTS = array();
 
 define('BACKUP_DIR', '/var/lib/firebird/2.5'); // define this to restrict the location for backup files
 
@@ -162,7 +166,7 @@ define('DEBUG', false);                 // if TRUE print the $debug[] to the inf
 define('DEBUG_HTML', false);            // if TRUE write the output_buffer to TMPPATH/{scriptname}.html before
                                         // sending it to the client
 define('DEBUG_COMMANDS', false);        // if TRUE all calls of external commands are diplayed on the info-panel
-define('DEBUG_FILES', true);           // if TRUE the temporary files created in TMPATH for processing by isql
+define('DEBUG_FILES', false);          // if TRUE the temporary files created in TMPATH for processing by isql
                                         // are not deleted when isql is finished
 
 

@@ -1,0 +1,20 @@
+# Restrict direct HTTP access to internal directories, dotfiles, backups, and project metadata
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Block hidden files and directories (.git, .github, .env, etc.)
+    RewriteRule "(^|/)\." - [F,L]
+
+    # Block direct access to internal template, language, test, and dependency directories
+    RewriteRule ^(panels|views|lang|tests|vendor|node_modules)/ - [F,L]
+
+    # Block direct access to inc/ except the AJAX RPC endpoint
+    RewriteCond %{REQUEST_URI} !/inc/xml_http_request_server\.php$
+    RewriteRule ^inc/ - [F,L]
+</IfModule>
+
+<FilesMatch "^(composer\.(json|lock)|package(-lock)?\.json|docker-compose\.yml|phpunit\.xml|playwright\.config\.js|ROADMAP\.md|CHANGELOG\.md|README\.md|LICENSE)$|\.(bak|orig|swp|sql|log)$">
+    Require all denied
+</FilesMatch>

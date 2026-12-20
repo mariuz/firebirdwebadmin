@@ -11,30 +11,35 @@
 
 include './inc/configuration.inc.php';
 include './inc/session.inc.php';
-
-session_start();
-localize_session_vars();
-
-include './lang/'.(isset($s_cust) ? $s_cust['language'] : LANGUAGE).'.inc.php';
 include './inc/functions.inc.php';
 
+fbwa_start_session();
+localize_session_vars();
+
+include get_language_file('./lang', isset($s_cust['language']) ? $s_cust['language'] : LANGUAGE);
+
 // some browsers may fail with the dynamically inserted html
-if (!isset($_GET['p'])) {
-    redirect(url_session($s_referer));
+if (!isset($_GET['p']) || !isset($_GET['d']) || empty($_SESSION['s_page'])) {
+    redirect(url_session($s_referer, false));
 }
 
 $p = $_GET['p'];
 $d = $_GET['d'];
 
-//calculate the panel name
-$pvar = 's_'.strtolower($_SESSION['s_page']).'_panels';
+// calculate the panel name against an allowlist of known pages
+$page_key = strtolower((string) $_SESSION['s_page']);
+$pvar = 's_'.$page_key.'_panels';
 
-if ($d == 'open' || $d == 'close') {
-    ${$pvar}[$p][2] = $d;
+if (in_array($pvar, panel_array_names(), true)
+    && ctype_digit((string) $p)
+    && isset(${$pvar}[(int) $p])
+    && ($d === 'open' || $d === 'close')
+) {
+    ${$pvar}[(int) $p][2] = $d;
 }
 
 set_customize_cookie($s_cust);
 
 globalize_session_vars();
 
-redirect(url_session($s_referer));
+redirect(url_session($s_referer, false));

@@ -9,8 +9,9 @@
 if ($s_connected == true):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="db_gfix_form"
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="db_gfix_form"
           class="form-inline">
+<?php echo csrf_field(); ?>
         <?php
 
         echo hidden_field('gfix_doit', '1');
@@ -79,7 +80,7 @@ if ($s_connected == true):
                     <div class="form-group">
                         <label for="adm_housekeeping"><?php echo $adm_strings['SetInterv']; ?></label>
                         <input type="text" class="form-control" size="9" maxlength="8" id="adm_housekeeping"
-                               name="adm_housekeeping" value="<?php echo $s_gfix['sweep_interval']; ?>">
+                               name="adm_housekeeping" value="<?php echo (int) $s_gfix['sweep_interval']; ?>">
                     </div>
                     <input type="submit" class="btn btn-default" name="adm_gfix_housekeeping"
                            value="<?php echo $button_strings['Set']; ?>">

@@ -157,17 +157,7 @@ EOT;
 //
 function xml_http_request_server_url()
 {
-    static $url;
-
-    if (!isset($url)) {
-        $script = !empty($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : $_SERVER['SCRIPT_NAME'];
-        $script = substr($script, 0, strrpos($script, '/')).'/inc/xml_http_request_server.php';
-        $script = url_session($script);
-
-        $url = PROTOCOL.'://'.$_SERVER['HTTP_HOST'].$script;
-    }
-
-    return $url;
+    return './inc/xml_http_request_server.php';
 }
 
 //
@@ -455,7 +445,7 @@ function js_javascript_variable($type, $name, $value)
 {
     switch ($type) {
     case 'string':
-        $value_str = "'".$value."'";
+        $value_str = json_encode((string) $value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
         break;
     default:
         $value_str = "''";
@@ -468,7 +458,6 @@ function js_global_variables()
 {
     return "<script language=\"javascript\" type=\"text/javascript\">\n"
          .js_javascript_variable('string', 'php_session_name', session_name())
-         .js_javascript_variable('string', 'php_session_id', session_id())
          .js_javascript_variable('string', 'php_xml_http_request_server_url', xml_http_request_server_url())
          .js_javascript_variable('string', 'php_charset', $GLOBALS['charset'])
          ."</script>\n";

@@ -13,12 +13,41 @@ function create_index()
 {
     global $dbhandle, $indices, $fb_error, $lsql;
 
+    $dir = fb_sanitize_order_dir($_POST['def_index_dir'] ?? 'ASC');
+    $quoted_name = fb_quote_identifier(trim((string) ($_POST['def_index_name'] ?? '')));
+    $table = trim((string) ($_POST['def_index_table'] ?? ''));
+    if ($quoted_name === false || !fb_validate_table_name($table)) {
+        $fb_error = 'Invalid index or table name';
+        return false;
+    }
+    $quoted_table = fb_quote_identifier($table);
+
+    $valid_cols = table_columns($table);
+    $raw_segs = array_map('trim', explode(',', (string) ($_POST['def_index_segs'] ?? '')));
+    $quoted_segs = array();
+    foreach ($raw_segs as $seg) {
+        if ($seg === '' || (!empty($valid_cols) && !in_array($seg, $valid_cols, true) && !in_array(strtoupper($seg), $valid_cols, true))) {
+            $fb_error = 'Invalid index column';
+            return false;
+        }
+        $q_seg = fb_quote_identifier(in_array($seg, $valid_cols, true) ? $seg : strtoupper($seg));
+        if ($q_seg === false) {
+            $fb_error = 'Invalid index column';
+            return false;
+        }
+        $quoted_segs[] = $q_seg;
+    }
+    if (empty($quoted_segs)) {
+        $fb_error = 'No index columns specified';
+        return false;
+    }
+
     $lsql = 'CREATE ';
     if (isset($_POST['def_index_uniq'])) {
         $lsql .= 'UNIQUE ';
     }
-    $lsql .= $_POST['def_index_dir'].' INDEX '.$_POST['def_index_name'].' ';
-    $lsql .= 'ON '.$_POST['def_index_table'].' ('.$_POST['def_index_segs'].')';
+    $lsql .= $dir.' INDEX '.$quoted_name.' ';
+    $lsql .= 'ON '.$quoted_table.' ('.implode(', ', $quoted_segs).')';
 
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
@@ -129,7 +158,14 @@ function alter_index($iname, $state)
 {
     global $dbhandle, $fb_error, $lsql;
 
-    $lsql = "ALTER INDEX $iname $state";
+    $quoted = fb_quote_identifier($iname);
+    $safe_state = ($state === 'INACTIVE') ? 'INACTIVE' : 'ACTIVE';
+    if ($quoted === false) {
+        $fb_error = 'Invalid index name';
+        return false;
+    }
+
+    $lsql = "ALTER INDEX $quoted $safe_state";
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -149,7 +185,13 @@ function drop_index($name)
 {
     global $indices, $dbhandle, $fb_error, $lsql;
 
-    $lsql = 'DROP INDEX '.$name;
+    $quoted = fb_quote_identifier($name);
+    if ($quoted === false) {
+        $fb_error = 'Invalid index name';
+        return false;
+    }
+
+    $lsql = 'DROP INDEX '.$quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -186,7 +228,7 @@ function get_indices($order, $dir)
            .'WHERE (I.RDB$SYSTEM_FLAG IS NULL  OR  I.RDB$SYSTEM_FLAG=0)'
              .'AND I.RDB$FOREIGN_KEY IS NULL '
              ."AND I.RDB\$INDEX_NAME NOT STARTING WITH 'RDB\$' "
-           .'ORDER BY '.$order_field.' '.$dir;
+           .'ORDER BY '.$order_field.' '.fb_sanitize_order_dir($dir);
     $trans = fbird_trans(TRANS_READ, $dbhandle);
     $res = fbird_query($trans, $sql) or fb_error();
 
@@ -234,7 +276,7 @@ function index_definition($indexname, $title)
 
     ?>
     <h5>
-        <?php echo $title; ?>
+        <?php echo htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
     </h5>
 <table class="table table-bordered table-hover">
     <thead>
@@ -250,7 +292,7 @@ function index_definition($indexname, $title)
 
     <tr>
     <td >
-        <input type="text" size="20" maxlength="31" name="def_index_name" id="def_index_name" value="<?php echo $name; ?>" class="form-control">
+        <input type="text" size="20" maxlength="31" name="def_index_name" id="def_index_name" value="<?php echo htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" class="form-control">
     </td>
     <td >
       <?php echo get_table_selectlist('def_index_table', array('noviews', 'owner'), $table, true);    ?>
@@ -268,7 +310,7 @@ function index_definition($indexname, $title)
       </select>
     </td>
     <td >
-        <input type="text" size="30" maxlength="128" name="def_index_segs" id="def_index_segs" value="<?php echo $segs; ?>" class="form-control">
+        <input type="text" size="30" maxlength="128" name="def_index_segs" id="def_index_segs" value="<?php echo htmlspecialchars((string) $segs, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" class="form-control">
     </td>
   </tr>
 </table>
@@ -283,8 +325,8 @@ function get_index_table($indices, $order, $dir)
 {
     global $acc_strings;
 
-    $name_url = url_session($_SERVER['PHP_SELF'].'?idxorder=1&order=name');
-    $table_url = url_session($_SERVER['PHP_SELF'].'?idxorder=1&order=table');
+    $name_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=name');
+    $table_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=table');
 
     if ($order == 'name') {
         $name_title = ($dir == 'ASC') ? '*&nbsp;'.$acc_strings['Name'] : $acc_strings['Name'].'&nbsp;*';
@@ -307,14 +349,14 @@ function get_index_table($indices, $order, $dir)
     foreach ($indices as $iname => $index) {
         $uniq_flag = ($index['uniq'] == true)   ? $acc_strings['Yes'] : $acc_strings['No'];
         $active_flag = ($index['active'] == true) ? $acc_strings['Yes'] : $acc_strings['No'];
-        $segs = implode(',&nbsp;', $index['seg']);
+        $segs = implode(',&nbsp;', array_map('fb_escape_html', $index['seg']));
 
         $html .= "  <tr>\n"
-                .'    <td class="detail">'.$iname."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($iname)."</td>\n"
                 .'    <td align="center" class="detail">'.$active_flag."</td>\n"
                 .'    <td align="center" class="detail">'.$uniq_flag."</td>\n"
-                .'    <td class="detail">'.$index['dir']."</td>\n"
-                .'    <td class="detail">'.$index['table']."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($index['dir'])."</td>\n"
+                .'    <td class="detail">'.fb_escape_html($index['table'])."</td>\n"
                 .'    <td class="detail">'.$segs."</td>\n"
                 ."  </tr>\n";
     }

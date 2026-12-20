@@ -17,7 +17,8 @@ if (isset($_POST['drop_tables'])):
     } else {
         $tableList = ($_POST['tb_selected_tables']);
 ?>
-   <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="tb_droptables">
+   <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_droptables">
+<?php echo csrf_field(); ?>
         <h4><?=$tb_strings['DropManyTables']?></h4>
         <table class="table table-bordered">
             <?php

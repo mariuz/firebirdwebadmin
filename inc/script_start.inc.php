@@ -15,7 +15,7 @@ if (defined('DEBUG') && DEBUG) {
 
 require './inc/functions.inc.php';
 
-session_start();
+fbwa_start_session();
 set_error_handler('error_handler');
 
 require get_language_file('./lang/');
@@ -42,8 +42,17 @@ if (!isset($_SESSION['s_init'])
 }
 
 if (!isset($no_session_referer) || $no_session_referer !== true) {
-    // save referer in the session, $_SERVER['HTTP_REFERER'] is not always set
-    $s_referer = !empty($_SERVER['PHP_SELF']) ? $_SERVER['PHP_SELF'] : $_SERVER['SCRIPT_NAME'];
+    // save referer in the session using SCRIPT_NAME (not PATH_INFO-tainted PHP_SELF)
+    $s_referer = !empty($_SERVER['SCRIPT_NAME']) ? $_SERVER['SCRIPT_NAME'] : '/database.php';
+}
+
+// Ensure CSRF token exists and validate it on all state-changing POST requests
+csrf_token();
+if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST') {
+    if (!verify_csrf_token()) {
+        http_response_code(403);
+        die('Invalid or missing CSRF token');
+    }
 }
 
 send_http_headers();

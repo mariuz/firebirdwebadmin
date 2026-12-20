@@ -129,17 +129,22 @@ function user_definition($udata, $title, $modify = false)
 {
     global $usr_strings;
 
-    $readonly_str = $modify ? 'readonly="readonly"' : '';
+    $readonly_str = $modify ? ' readonly="readonly"' : '';
+    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_uname = htmlspecialchars((string) ($udata['uname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_fname = htmlspecialchars((string) ($udata['fname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_mname = htmlspecialchars((string) ($udata['mname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safe_lname = htmlspecialchars((string) ($udata['lname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     $html = <<<EOT
 <table class="table table-bordered">
   <tr>
-    <th colspan="3" align="left">$title</th>
+    <th colspan="3" align="left">$safe_title</th>
   </tr>
   <tr>
     <td>
       <label for="def_user_name">{$usr_strings['UName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_name" name="def_user_name" value="{$udata['uname']}"$readonly_str>
+      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_name" name="def_user_name" value="{$safe_uname}"$readonly_str>
     </td>
     <td>
       <label for="def_user_pw">{$usr_strings['Password']}</label><br>
@@ -153,15 +158,15 @@ function user_definition($udata, $title, $modify = false)
   <tr>
     <td>
       <label for="def_user_fname">{$usr_strings['FName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_fname" name="def_user_fname" value="{$udata['fname']}">
+      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_fname" name="def_user_fname" value="{$safe_fname}">
     </td>
     <td>
       <label for="def_user_mname">{$usr_strings['MName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_mname" name="def_user_mname" value="{$udata['mname']}">
+      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_mname" name="def_user_mname" value="{$safe_mname}">
     </td>
     <td>
       <label for="def_user_lname">{$usr_strings['LName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_lname" name="def_user_lname" value="{$udata['lname']}">
+      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_lname" name="def_user_lname" value="{$safe_lname}">
     </td>
   </tr>
 </table>

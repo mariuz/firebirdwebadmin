@@ -140,13 +140,15 @@ if (have_panel_permissions($s_login['user'], 'usr_role', true)) {
 
 
 // deleting a subject is confirmed
-if (isset($_POST['confirm_yes'])) {
+if (isset($_POST['confirm_yes']) && isset($_POST['confirm_subject'])) {
     switch ($_POST['confirm_subject']) {
         case 'user':
-            if (drop_user($s_confirmations['user']['obj'], $s_sysdba_pw)) {
-                unset($users[$s_confirmations['user']['obj']]);
+            if (have_panel_permissions($s_login['user'], 'usr_user', true) && isset($s_confirmations['user']['obj'])) {
+                if (drop_user($s_confirmations['user']['obj'], $s_sysdba_pw)) {
+                    unset($users[$s_confirmations['user']['obj']]);
+                }
+                unset($s_confirmations['user']);
             }
-            unset($s_confirmations['user']);
             break;
     }
 }

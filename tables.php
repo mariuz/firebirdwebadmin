@@ -138,16 +138,20 @@ if (isset($_POST['tb_modadd_doit'])) {
 // script is called via the Delete Column button from the modify table form
 //
 if (isset($_POST['tb_modify_del'])
-&&  isset($_POST['tb_modify_dname'])  &&  !empty($_POST['tb_modify_dname'])) {
+&&  isset($_POST['tb_modify_dname'])  &&  !empty($_POST['tb_modify_dname'])
+&&  fb_validate_table_name($s_modify_name)
+&&  fb_validate_column_name($s_modify_name, $_POST['tb_modify_dname'])) {
     $cname = $_POST['tb_modify_dname'];
 
     $deps = get_dependencies(OT_RELATION, $s_modify_name, $cname);
     if (count($deps) > 0) {
         $message = sprintf($MESSAGES['HAVE_DEPENDENCIES'], $tb_strings['Column'], $cname, dependencies_string($deps));
     } else {
+        $q_table = fb_quote_identifier($s_modify_name);
+        $q_col = fb_quote_identifier($cname);
         $drop_statement = count(table_columns($s_modify_name)) > 1
-                            ? 'ALTER TABLE '.$s_modify_name.' DROP '.$cname
-                            : 'DROP TABLE '.$s_modify_name;
+                            ? 'ALTER TABLE '.$q_table.' DROP '.$q_col
+                            : 'DROP TABLE '.$q_table;
 
         if ($s_cust['askdel'] == true) {
             $s_confirmations['column'] =
@@ -299,17 +303,17 @@ if (isset($_POST['tb_modcol_doit'])) {
 //
 // script is called from the delete table form
 //
-if (have_panel_permissions($s_login['user'], 'tb_delete')) {
+if (have_panel_permissions($s_login['user'], 'tb_delete', true)) {
     if (isset($_POST['tb_delete_doit'])
-    &&  isset($_POST['tb_delete_name'])  &&  !empty($_POST['tb_delete_name'])) {
+    &&  isset($_POST['tb_delete_name'])  &&  !empty($_POST['tb_delete_name'])
+    &&  fb_validate_table_name($_POST['tb_delete_name'])) {
         $tname = $_POST['tb_delete_name'];
 
         $deps = get_dependencies(OT_RELATION, $tname);
         if (count($deps) > 0) {
             $message = sprintf($MESSAGES['HAVE_DEPENDENCIES'], $tb_strings['Table'], $tname, dependencies_string($deps));
         } else {
-            $quote = identifier_quote($s_login['dialect']);
-            $tstr = $quote.$tname.$quote;
+            $tstr = fb_quote_identifier($tname);
             $drop_statement = ($s_tables[$tname]['is_view'] == true) ? 'DROP VIEW '.$tstr : 'DROP TABLE '.$tstr;
 
             if ($s_cust['askdel'] == true) {
@@ -339,41 +343,49 @@ if (have_panel_permissions($s_login['user'], 'tb_delete')) {
 // drop multi-fields from table (tb_dropfields)
 // author: valmor flores (https://github.com/valmorflores/)
 //
-if (isset($_POST['tb_dropfields_doit'])) {
+if (isset($_POST['tb_dropfields_doit']) && have_panel_permissions($s_login['user'], 'tb_show', true)) {
     save_coldef('dropfields');    
     
     // Data from confirmation form
-    $fields = $_POST['tb_checked_fields'];
-    $tablename = $_POST['tb_table_name'];
+    $fields = isset($_POST['tb_checked_fields']) && is_array($_POST['tb_checked_fields']) ? $_POST['tb_checked_fields'] : array();
+    $tablename = isset($_POST['tb_table_name']) ? $_POST['tb_table_name'] : '';
 
-    // Command
-    $sql = "ALTER TABLE $tablename \n";
-    $sql .= " ";
-    $i = 0;
-    foreach ($fields as $row_field) {
-       $sql .= ++$i>1?  ',' : ' ';
-       $sql .=  " DROP " . $row_field . "\n";
+    if (fb_validate_table_name($tablename) && !empty($fields)) {
+        $valid_cols = table_columns($tablename);
+        $safe_fields = array_values(array_intersect($fields, $valid_cols));
+        if (!empty($safe_fields)) {
+            $q_table = fb_quote_identifier($tablename);
+            $sql = "ALTER TABLE $q_table \n";
+            $sql .= " ";
+            $i = 0;
+            foreach ($safe_fields as $row_field) {
+                $sql .= ++$i > 1 ? ',' : ' ';
+                $sql .= " DROP " . fb_quote_identifier($row_field) . "\n";
+            }
+            $sql .= ';';
+            $add_flag = true;
+        }
     }
-    $sql .= ';';
-    $add_flag = true;
-
 }
 
 //
 // drop multi-tables from table (tb_droptables)
 // author: valmor flores (https://github.com/valmorflores/)
 //
-if (isset($_POST['tb_droptables_doit'])) {
+if (isset($_POST['tb_droptables_doit']) && have_panel_permissions($s_login['user'], 'tb_delete', true)) {
     save_coldef('droptables');        
     // Data from confirmation form
-    $tables = $_POST['tb_checked_tables'];
+    $tables = isset($_POST['tb_checked_tables']) && is_array($_POST['tb_checked_tables']) ? $_POST['tb_checked_tables'] : array();
     // Command
     $sql = "";
     foreach ($tables as $tablename) {
-        $sql .= "DROP TABLE $tablename;\n";
-    }    
-    //echo 'Debug:' . $sql;
-    $add_flag = true;
+        if (fb_validate_table_name($tablename) && empty($s_tables[$tablename]['is_view'])) {
+            $sql .= "DROP TABLE " . fb_quote_identifier($tablename) . ";\n";
+        }
+    }
+    if ($sql !== '') {
+        $add_flag = true;
+    }
 }
 
 
@@ -389,7 +401,10 @@ if (isset($_POST['tb_table_close'])) {
 
 // deleting a subject is confirmed
 if (isset($_POST['confirm_yes'])
-&&  isset($s_confirmations[$_POST['confirm_subject']])) {
+&&  isset($_POST['confirm_subject'])
+&&  isset($s_confirmations[$_POST['confirm_subject']])
+&&  (($s_confirmations_perm = ($_POST['confirm_subject'] === 'table' ? 'tb_delete' : 'tb_modify')) !== '')
+&&  have_panel_permissions($s_login['user'], $s_confirmations_perm, true)) {
     $sql = $s_confirmations[$_POST['confirm_subject']]['sql'];
     unset($s_confirmations[$_POST['confirm_subject']]);
 }
@@ -511,26 +526,32 @@ function get_column_fk_defs($cname, $iname)
     $sql = 'SELECT RDB$UPDATE_RULE,'
                 .' RDB$DELETE_RULE'
            .' FROM RDB$REF_CONSTRAINTS'
-          ." WHERE RDB\$CONSTRAINT_NAME='".$cname."'";
-    $res = @fbird_query($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
-    if ($res  && $row = fbird_fetch_row($res)) {
+          .' WHERE RDB$CONSTRAINT_NAME=?';
+    $q1 = @fbird_prepare($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = @fbird_execute($q1, (string) $cname) or fb_error(__FILE__, __LINE__, $sql);
+    $row = ($res) ? fbird_fetch_row($res) : false;
+    if ($res) {
         fbird_free_result($res);
     }
-    $defs['on_update'] = trim($row[0]);
-    $defs['on_delete'] = trim($row[1]);
+    fbird_free_query($q1);
+    $defs['on_update'] = $row ? trim($row[0]) : '';
+    $defs['on_delete'] = $row ? trim($row[1]) : '';
 
     $sql = 'SELECT I2.RDB$RELATION_NAME,'
                 .' SE.RDB$FIELD_NAME'
            .' FROM RDB$INDICES I1'
      .' INNER JOIN RDB$INDICES I2 ON I1.RDB$FOREIGN_KEY=I2.RDB$INDEX_NAME'
      .' INNER JOIN RDB$INDEX_SEGMENTS SE ON I2.RDB$INDEX_NAME=SE.RDB$INDEX_NAME'
-          ." WHERE I1.RDB\$INDEX_NAME='".$iname."'";
-    $res = @fbird_query($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
-    if ($res  && $row = fbird_fetch_row($res)) {
+          .' WHERE I1.RDB$INDEX_NAME=?';
+    $q2 = @fbird_prepare($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = @fbird_execute($q2, (string) $iname) or fb_error(__FILE__, __LINE__, $sql);
+    $row = ($res) ? fbird_fetch_row($res) : false;
+    if ($res) {
         fbird_free_result($res);
     }
-    $defs['fk_table'] = trim($row[0]);
-    $defs['fk_column'] = trim($row[1]);
+    fbird_free_query($q2);
+    $defs['fk_table'] = $row ? trim($row[0]) : '';
+    $defs['fk_column'] = $row ? trim($row[1]) : '';
 
     fbird_commit($trans);
 

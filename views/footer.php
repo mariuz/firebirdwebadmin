@@ -42,7 +42,7 @@
                     $get_url = url_session('./inc/display_variable.php?var=GET');
                     echo '<a href="' . $get_url . '" target="_blank">[ GET ]</a>' . "\n";
 
-                    $kill_url = url_session('./inc/kill_session.php');
+                    $kill_url = url_session('./inc/kill_session.php?csrf=' . urlencode(csrf_token()));
                     echo '<a href="' . $kill_url . '">[ kill session ]</a>' . "\n";
 
                     // Save the contents of $_POST and $_GET in session
@@ -62,6 +62,7 @@
             <div class="modal-content">
                 <form method="post" action="settings.php" name="usr_cust_save"
                       class="form-horizontal">
+                    <?php echo csrf_field(); ?>
                     <div class="modal-header">
                         <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
                                 aria-hidden="true">&times;</span></button>
@@ -111,13 +112,13 @@
     </div>
 </footer>
 <!--Scripts-->
-<script src="//code.jquery.com/jquery.js"></script>
-<script src="//netdna.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.js"></script>
-<script src="//cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/codemirror.min.js"></script>
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/dist/js/bootstrap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/codemirror.min.js"></script>
 
-<script src="//cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/addon/hint/show-hint.min.js"></script>
-<script src="//cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/addon/hint/sql-hint.min.js"></script>
-<script src="//cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/mode/sql/sql.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/addon/hint/show-hint.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/addon/hint/sql-hint.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.52.0/mode/sql/sql.min.js"></script>
 
 <script src="./js/miscellaneous.js" type="text/javascript"></script>
 <?php echo js_global_variables()

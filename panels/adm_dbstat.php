@@ -9,9 +9,10 @@
 
 if ($s_connected) {
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="db_stat_form"
           class="form-inline">
+<?php echo csrf_field(); ?>
         <div class="form-group">
             <?php
             echo '<label for="db_stat_option">'.$adm_strings['Analyze'].'</label>';

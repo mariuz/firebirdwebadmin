@@ -16,8 +16,9 @@ if ($subject == 'row') {
 }
 
 ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>"
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
       name="confirm_<?php echo $subject . $instance; ?>">
+<?php echo csrf_field(); ?>
     <input type="hidden" name="confirm_subject" value="<?php echo $subject . $instance; ?>">
     <table>
         <tr>

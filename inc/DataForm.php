@@ -84,7 +84,7 @@ class DataForm
             isset($GLOBALS['s_cust']['fk_lookups'][$table])) {
             $this->fk_data = get_fk_lookups_data($table, $GLOBALS['s_cust']['fk_lookups'][$table]);
         }
-        $this->formaction = $_SERVER['PHP_SELF'];
+        $this->formaction = $_SERVER['SCRIPT_NAME'];
     }
 
     /*
@@ -97,6 +97,7 @@ class DataForm
         $blobs_flag = have_blob($this->table);
 
         $html = '<form method="post" action="'.url_session($this->formaction).'" name="'.$this->_name('form').'"'.($blobs_flag ? ' enctype="multipart/form-data"' : '').">\n"
+              .csrf_field()
               .'<table>'."\n"
               ."  <tr>\n"
               ."    <td>\n"
@@ -143,7 +144,7 @@ class DataForm
         $element_name = $this->_name('field').'_'.$idx;
 
         $html = "        <tr>\n"
-              .'          <td valign="top"><b>'.$field['name']."</b></td>\n"
+              .'          <td valign="top"><b>'.htmlspecialchars((string) $field['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</b></td>\n"
               ."          <td>\n";
 
         if ($field['type'] == 'BLOB') {
@@ -260,7 +261,7 @@ class DataFormEnter extends DataForm
 
         $this->job = 'enter';
 
-        $this->headline = $dt_strings['Table'].': '.$this->table;
+        $this->headline = $dt_strings['Table'].': '.htmlspecialchars((string) $this->table, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
         $this->buttons = array(array('type' => 'submit', 'name' => 'insert', 'value' => $button_strings['Insert']),
                                array('type' => 'reset',  'name' => 'reset',  'value' => $button_strings['Reset']),

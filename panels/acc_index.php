@@ -13,7 +13,8 @@ if (isset($s_confirmations['index'])):
 elseif (isset($index_add_flag)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="acc_index_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="acc_index_form">
+<?php echo csrf_field(); ?>
         <?php
 
         index_definition(null, $acc_strings['CreateIdx']);
@@ -27,7 +28,8 @@ elseif (isset($index_add_flag)):
 elseif (!empty($s_mod_index)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="acc_indmod_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="acc_indmod_form">
+<?php echo csrf_field(); ?>
         <?php
 
         index_definition($s_mod_index, sprintf($acc_strings['ModIdx'], $s_mod_index));
@@ -44,7 +46,8 @@ elseif ($s_connected):
         echo get_index_table($indices, $s_index_order, $s_index_dir);
     }
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="acc_index_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="acc_index_form">
+<?php echo csrf_field(); ?>
         <table>
             <tr>
                 <th colspan="2" align="left"><?php echo $acc_strings['CreateIdx']; ?></th>

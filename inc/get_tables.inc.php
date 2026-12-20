@@ -44,13 +44,14 @@ function get_tables()
     unset($previous);
 
     // get privileges on tables for the current user and for the role used at login
+    $priv_params = array((string) $s_login['user']);
     $sql = 'SELECT R.RDB$RELATION_NAME AS RNAME,'
                  .' P1.RDB$PRIVILEGE AS PRIV'
             .' FROM RDB$RELATIONS R'
            .' INNER JOIN RDB$USER_PRIVILEGES P1'
               .' ON R.RDB$RELATION_NAME=P1.RDB$RELATION_NAME'
            .' WHERE R.RDB$SYSTEM_FLAG=0'
-             ." AND (P1.RDB\$USER='".$s_login['user']."' OR P1.RDB\$USER='PUBLIC')";
+             ." AND (P1.RDB\$USER=? OR P1.RDB\$USER='PUBLIC')";
     if (!empty($s_login['role'])) {
         $sql .= ' UNION'
               .' SELECT R.RDB$RELATION_NAME AS RNAME,'
@@ -60,15 +61,19 @@ function get_tables()
                .' INNER JOIN RDB$RELATIONS R ON R.RDB$RELATION_NAME=P2.RDB$RELATION_NAME'
                ." WHERE P1.RDB\$PRIVILEGE='M'"
                  .' AND R.RDB$SYSTEM_FLAG=0'
-                 ." AND P1.RDB\$RELATION_NAME='".$s_login['role']."'"
-                 ." AND (P1.RDB\$USER='".$s_login['user']."' OR P1.RDB\$USER='PUBLIC')";
+                 .' AND P1.RDB$RELATION_NAME=?'
+                 ." AND (P1.RDB\$USER=? OR P1.RDB\$USER='PUBLIC')";
+        $priv_params[] = (string) $s_login['role'];
+        $priv_params[] = (string) $s_login['user'];
     }
-    $res = @fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $priv_query = @fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = @fbird_execute($priv_query, ...$priv_params) or fb_error(__FILE__, __LINE__, $sql);
 
     while ($row = fbird_fetch_object($res)) {
         $s_tables[trim($row->RNAME)]['privileges'][] = trim($row->PRIV);
     }
     fbird_free_result($res);
+    fbird_free_query($priv_query);
 
     // find the check, not null, unique, pk and fk and  constraints
     $sql = 'SELECT RC.RDB$RELATION_NAME TNAME,'

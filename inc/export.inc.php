@@ -355,8 +355,19 @@ function export_table_query($table, $export)
         return '';
     }
 
-    $quote = identifier_quote($GLOBALS['s_login']['dialect']);
-    $query = 'SELECT '.$quote.implode($quote.','.$quote, $columns).$quote.' FROM '.$quote.$table.$quote;
+    $quoted_table = fb_quote_identifier($table);
+    if ($quoted_table === false) {
+        return '';
+    }
+    $quoted_cols = array();
+    foreach ($columns as $col) {
+        $q_col = fb_quote_identifier($col);
+        if ($q_col === false) {
+            return '';
+        }
+        $quoted_cols[] = $q_col;
+    }
+    $query = 'SELECT '.implode(',', $quoted_cols).' FROM '.$quoted_table;
 
     return $query;
 }

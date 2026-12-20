@@ -14,17 +14,23 @@ function get_systable($s_systable)
 {
     global $dbhandle;
 
+    $allowed_systables = get_system_tables(SERVER_FAMILY, SERVER_VERSION);
+    if (empty($s_systable['table']) || !in_array($s_systable['table'], $allowed_systables, true)) {
+        return array();
+    }
+
     // get the field names and types
     $sql = 'SELECT RDB$RELATION_FIELDS.RDB$FIELD_NAME AS FNAME,'
                  .' RDB$RELATION_FIELDS.RDB$FIELD_POSITION,'
                  .' RDB$FIELD_TYPE AS FTYPE,'
                  .' RDB$FIELD_SUB_TYPE AS STYPE'
             .' FROM RDB$RELATION_FIELDS, RDB$FIELDS'
-           .' WHERE RDB$RELATION_NAME=\''.$s_systable['table'].'\''
+           .' WHERE RDB$RELATION_NAME=?'
              .' AND RDB$FIELD_SOURCE=RDB$FIELDS.RDB$FIELD_NAME'
        .' ORDER BY RDB$FIELD_POSITION';
 
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $meta_query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = fbird_execute($meta_query, $s_systable['table']) or fb_error(__FILE__, __LINE__, $sql);
 
     $table = array();
     while ($row = fbird_fetch_object($res)) {
@@ -33,18 +39,25 @@ function get_systable($s_systable)
         $table[trim($row->FNAME)]['type'] = get_datatype($type, $stype);
     }
     fbird_free_result($res);
+    fbird_free_query($meta_query);
+
+    if (empty($table)) {
+        return array();
+    }
+
+    $valid_fields = array_keys($table);
+    $params = array();
 
     // get the table content
-    $sql = 'SELECT *' //.implode(',', array_keys($table))
-.' FROM '.$s_systable['table'];
+    $sql = 'SELECT * FROM '.$s_systable['table'];
     if ($s_systable['sysdata'] == false) {
-        $fields = array_keys($table);
-        $sql .= ' WHERE '.pos($fields)." NOT LIKE 'RDB\$%'"
-                 .' AND '.pos($fields)." NOT LIKE 'TMP\$%'";
+        $first_field = $valid_fields[0];
+        $sql .= ' WHERE '.$first_field." NOT LIKE 'RDB\$%'"
+                 .' AND '.$first_field." NOT LIKE 'TMP\$%'";
     }
 
     // handle the filter
-    if (!empty($s_systable['ffield'])  &&  in_array($s_systable['ffield'], array_keys($table))) {
+    if (!empty($s_systable['ffield'])  &&  in_array($s_systable['ffield'], $valid_fields, true)) {
         $sql .= $s_systable['sysdata'] == true ? ' WHERE ' : ' AND ';
         switch ($s_systable['fvalue']) {
             case '':
@@ -56,14 +69,22 @@ function get_systable($s_systable)
                     break;
                 }
             default:
-                $sql .= $s_systable['ffield']."='".$s_systable['fvalue']."'";
+                $sql .= $s_systable['ffield'].'=?';
+                $params[] = (string) $s_systable['fvalue'];
         }
     }
 
-    if (!empty($s_systable['order'])) {
-        $sql .= ' ORDER BY '.$s_systable['order'].' '.$s_systable['dir'];
+    if (!empty($s_systable['order']) && in_array($s_systable['order'], $valid_fields, true)) {
+        $sql .= ' ORDER BY '.$s_systable['order'].' '.fb_sanitize_order_dir($s_systable['dir']);
     }
-    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+
+    if (!empty($params)) {
+        $data_query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+        $res = fbird_execute($data_query, ...$params) or fb_error(__FILE__, __LINE__, $sql);
+    } else {
+        $data_query = null;
+        $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    }
 
     while ($row = fbird_fetch_object($res)) {
         foreach (array_keys($table) as $fname) {
@@ -79,6 +100,9 @@ function get_systable($s_systable)
         }
     }
     fbird_free_result($res);
+    if ($data_query !== null) {
+        fbird_free_query($data_query);
+    }
 
     return $table;
 }
@@ -211,10 +235,11 @@ function systable_field_select($table, $field = null)
     global $db_strings;
 
     $cols = get_table_fields($table);
+    $js_table = htmlspecialchars(json_encode((string) $table, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     return '<label for="db_sysfield">'.$db_strings['FField']."</label><br>\n"
          .get_selectlist('db_sysfield', $cols, $field, true,
-                           array('onChange' => "getFilterValues('".$table."' ,selectedElement(this))",
+                           array('onChange' => 'getFilterValues('.$js_table.', selectedElement(this))',
                                  'id' => 'db_sysvalues_list', )
                            );
 }
@@ -222,6 +247,11 @@ function systable_field_select($table, $field = null)
 function systable_value_select($table, $field, $value = null)
 {
     global $dbhandle, $db_strings;
+
+    $allowed_systables = get_system_tables(SERVER_FAMILY, SERVER_VERSION);
+    if (!in_array($table, $allowed_systables, true) || !in_array($field, get_table_fields($table), true)) {
+        return '';
+    }
 
     $sql = 'SELECT DISTINCT '.$field.' AS FNAME FROM '.$table;
     $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);

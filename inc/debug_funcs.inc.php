@@ -133,7 +133,7 @@ function debug_var($var)
         Var_Dump::display($var);
     } else {
         echo "<pre>\n";
-        print_r($var);
+        echo htmlspecialchars(print_r($var, true), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         echo "</pre>\n";
     }
 }

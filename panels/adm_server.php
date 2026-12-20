@@ -8,10 +8,11 @@
 
 if ($s_connected  &&  count($iblockpr_output) > 0) {
     ?>
-<form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']);
+<form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']);
     ?>" name="adm_server_form">
+<?php echo csrf_field(); ?>
 <div style="padding:3px 0px 6px;">
-<?php echo $server_info;
+<?php echo htmlspecialchars((string) $server_info, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     ?>
 </div>
 <table class="table table-bordered">
@@ -19,7 +20,7 @@ if ($s_connected  &&  count($iblockpr_output) > 0) {
   <th>LOCK HEADER BLOCK</th>
 </tr>
 <tr>
-  <td><?php echo $lock_header;
+  <td><?php echo nl2br(htmlspecialchars(str_replace(array("<br>\n", '<br>'), "\n", (string) $lock_header), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
     ?></td>
 </tr>
 </table>
@@ -31,9 +32,9 @@ if ($s_connected  &&  count($iblockpr_output) > 0) {
 <?php
 
     for ($i = 1; $i < count($iblock['names']); ++$i) {
-        echo '<tr><td>'.$iblock['names'][$i].'</td><td align="right">'
-                       .$iblock['last'][$i].'</td><td align="right">'
-                       .$iblock['avg'][$i]."</td></tr>\n";
+        echo '<tr><td>'.htmlspecialchars((string) $iblock['names'][$i], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</td><td align="right">'
+                       .htmlspecialchars((string) $iblock['last'][$i], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'</td><td align="right">'
+                       .htmlspecialchars((string) $iblock['avg'][$i], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</td></tr>\n";
     }
     ?>
 </table>

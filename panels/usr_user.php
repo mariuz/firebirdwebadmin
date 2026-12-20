@@ -12,7 +12,8 @@ if (isset($s_confirmations['user'])):
 elseif (isset($user_add_flag)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="usr_user_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="usr_user_form">
+<?php echo csrf_field(); ?>
         <?php
 
         echo user_definition($udata, $usr_strings['CreateUsr']);
@@ -27,7 +28,8 @@ elseif (isset($user_add_flag)):
 elseif (!empty($s_user_name)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="usr_user_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="usr_user_form">
+<?php echo csrf_field(); ?>
         <?php
 
         echo user_definition($udata, sprintf($usr_strings['ModUser'], $s_user_name, true));
@@ -68,7 +70,8 @@ elseif ($s_connected):
         ?>
     </table>
 
-    <form method="post" action="<?php echo url_session($_SERVER['PHP_SELF']); ?>" name="usr_user_form">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="usr_user_form">
+<?php echo csrf_field(); ?>
         <?php
         if ($s_login['user'] != 'SYSDBA') {
             sysdba_pw_textfield($usr_strings['SysdbaPW'], $usr_strings['Required'], $s_sysdba_pw);
@@ -114,7 +117,7 @@ endif;
 
 function table_val($val)
 {
-    $val = (empty($val) && $val !== 0) ? '&nbsp;' : $val;
+    $val = (empty($val) && $val !== 0) ? '&nbsp;' : fb_escape_html($val);
 
     return $val;
 }
