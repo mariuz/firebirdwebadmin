@@ -8,7 +8,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
     - uses: actions/checkout@v4
 
@@ -80,4 +80,6 @@ jobs:
     - name: Restore config file
       if: always()
       run: |
-        mv inc/configuration.inc.php.bak inc/configuration.inc.php
+        if [ -f inc/configuration.inc.php.bak ]; then
+          mv inc/configuration.inc.php.bak inc/configuration.inc.php
+        fi

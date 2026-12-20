@@ -38,3 +38,14 @@ if (!defined('LANGUAGE')) {
     define('LANGUAGE', 'english');
 }
 require_once __DIR__ . '/../lang/english.inc.php';
+
+// Export language arrays to $GLOBALS since PHPUnit loads bootstrap inside a method scope
+$GLOBALS['WARNINGS'] = $WARNINGS;
+$GLOBALS['ERRORS'] = $ERRORS;
+$GLOBALS['MESSAGES'] = $MESSAGES;
+$GLOBALS['charset'] = $charset;
+$GLOBALS['dt_strings'] = $dt_strings;
+$GLOBALS['menu_strings'] = $menu_strings;
+$GLOBALS['button_strings'] = $button_strings;
+$GLOBALS['ptitle_strings'] = $ptitle_strings;
+$GLOBALS['sql_strings'] = $sql_strings;
