@@ -392,11 +392,6 @@ function js_javascript($js)
     return '<script type="text/javascript"'.csp_nonce_attr().'>'.$js."</script>\n";
 }
 
-function js_javascript_file($file)
-{
-    return '<script src="'.htmlspecialchars((string) $file, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\" type=\"text/javascript\"></script>\n";
-}
-
 function js_javascript_variable($type, $name, $value)
 {
     switch ($type) {

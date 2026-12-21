@@ -19,6 +19,9 @@ use Twig\Environment;
 
 final class AppFactory
 {
+    /**
+     * @return App<\Psr\Container\ContainerInterface|null>
+     */
     public static function create(?Environment $twig = null): App
     {
         $app = SlimAppFactory::create();

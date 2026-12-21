@@ -806,33 +806,4 @@ function get_closed_panel($title, $nr)
            ."</table>\n";
 }
 
-//
-// return the html for an open panel
-//
-function get_open_panel_start($title, $nr)
-{
-    global $ptitle_strings;
-
-    $fold_attrs = sprintf('href="#" data-action="close-panel" data-panel-idx="%d"', (int) $nr);
-
-    return '<table width="100%" class="table">'."\n"
-         ."  <tr class=\"panel\">\n"
-         .'    <td rowspan="2" width="25" align="center" valign="top">'."\n"
-         .'      '.sprintf('<a %1$s>%2$s</a>'."\n", $fold_attrs, fbwa_icon('chevron-up', $ptitle_strings['Close']))."\n"
-         ."    </td>\n"
-         .'    <td width="100%"><a class="ptitle" '.$fold_attrs.'>'.$title."</a></td>\n"
-         ."    <td>\n"
-         ."    </td>\n"
-         ."  </tr>\n"
-         ."  <tr>\n"
-         ."    <td colspan=\"2\">\n";
-}
-
-function get_open_panel_end()
-{
-    return "    </td>\n"
-         ."  </tr>\n"
-         ."</table>\n";
-}
-
  ?>

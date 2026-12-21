@@ -88,22 +88,10 @@ function password_stars($pw)
 //
 function get_datatype($type, $subtype)
 {
-
-    $datatypes = get_datatypes(SERVER_FAMILY, SERVER_VERSION);
-
-    if ($type == 16 && empty($subtype) && !isset($datatypes[16])) {
-        return 'INT64';
-    }
-
-    if ($subtype == 0 or $subtype == null or $type == 261 or $type == 14) {
-        return isset($datatypes[$type]) ? $datatypes[$type] : 'unknown';
-    } elseif ($subtype == 1) {
-        return 'NUMERIC';
-    } elseif ($subtype == 2) {
-        return 'DECIMAL';
-    } else {
-        return 'unknown';
-    }
+    return \FirebirdWebAdmin\Database\FirebirdMetadata::resolveDatatype(
+        (int) $type,
+        $subtype !== null ? (int) $subtype : null
+    );
 }
 
 
@@ -112,32 +100,9 @@ function get_datatype($type, $subtype)
 //
 function get_type_string($field)
 {
+    $domains = (isset($GLOBALS['s_domains']) && is_array($GLOBALS['s_domains'])) ? $GLOBALS['s_domains'] : array();
 
-    if (in_array($field['type'], array_keys($GLOBALS['s_domains']))) {
-        $field = $GLOBALS['s_domains'][$field['type']];
-    }
-
-    $str = $field['type'];
-
-    switch ($field['type']) {
-        case 'CHARACTER':
-        case 'VARCHAR':
-            if ($field['size'] > 0) {
-                $str .= '(' . $field['size'] . ')';
-            }
-            break;
-        case 'DECIMAL':
-        case 'NUMERIC':
-            if ($field['prec'] > 0) {
-                $str .= '(' . $field['prec'];
-                if ($field['scale'] > 0)
-                    $str .= ',' . $field['scale'];
-                $str .= ')';
-            }
-            break;
-    }
-
-    return $str;
+    return \FirebirdWebAdmin\Database\FirebirdMetadata::formatTypeString(is_array($field) ? $field : array(), $domains);
 }
 
 
@@ -186,10 +151,7 @@ function is_number($field)
 
 function is_number_type($type)
 {
-
-    $numerics = array('SMALLINT', 'INTEGER', 'BIGINT', 'FLOAT', 'DOUBLE', 'DECIMAL', 'NUMERIC');
-
-    return in_array($type, $numerics);
+    return \FirebirdWebAdmin\Database\FirebirdMetadata::isNumericType((string) $type);
 }
 
 //
@@ -220,29 +182,19 @@ function build_isql_exec_spec($args, $user = null, $pw = null)
 //
 function isql_execute($sql, $user = null, $pw = null, $db = null, $host = null)
 {
-
-    $sql_file = build_sql_file($sql);
-    $args = array('-m', '-i', $sql_file);
-
-    $d_str = ($db !== null) ? (string) $db : '';
-    if ($host !== null && $host !== '') {
-        $d_str = $host . ':' . $d_str;
-    }
-    if ($d_str !== '') {
-        $args[] = $d_str;
-    }
-
-    list($args, $env) = build_isql_exec_spec($args, $user, $pw);
-
-    try {
-        $result = exec_command('isql-fb', $args, false, $env);
-    } finally {
-        if (DEBUG_FILES !== true && is_file($sql_file)) {
-            @unlink($sql_file);
-        }
-    }
-
-    return $result;
+    return \FirebirdWebAdmin\Database\IsqlRunner::execute(
+        (string) $sql,
+        $user !== null ? (string) $user : null,
+        $pw !== null ? (string) $pw : null,
+        $db !== null ? (string) $db : null,
+        $host !== null ? (string) $host : null,
+        BINPATH,
+        TMPPATH,
+        defined('DEBUG_FILES') && DEBUG_FILES === true,
+        (string) ($GLOBALS['ERRORS']['BAD_BINPATH'] ?? 'Unable to find the command %s !'),
+        (string) ($GLOBALS['WARNINGS']['CAN_NOT_ACCESS_DIR'] ?? 'Cannot access directory'),
+        defined('DEBUG_COMMANDS') && DEBUG_COMMANDS === true
+    );
 }
 
 
@@ -251,16 +203,16 @@ function isql_execute($sql, $user = null, $pw = null, $db = null, $host = null)
 //
 function isql_get_metadata($user, $pw, $db, $host)
 {
-
-    $db_str = (!empty($host)) ? $host . ':' . $db : (string) $db;
-    $args = array('-m', '-x');
-    if ($db_str !== '') {
-        $args[] = $db_str;
-    }
-
-    list($args, $env) = build_isql_exec_spec($args, $user, $pw);
-
-    return exec_command('isql-fb', $args, false, $env);
+    return \FirebirdWebAdmin\Database\IsqlRunner::getMetadata(
+        $user !== null ? (string) $user : null,
+        $pw !== null ? (string) $pw : null,
+        $db !== null ? (string) $db : null,
+        $host !== null ? (string) $host : null,
+        BINPATH,
+        (string) ($GLOBALS['ERRORS']['BAD_BINPATH'] ?? 'Unable to find the command %s !'),
+        (string) ($GLOBALS['WARNINGS']['CAN_NOT_ACCESS_DIR'] ?? 'Cannot access directory'),
+        defined('DEBUG_COMMANDS') && DEBUG_COMMANDS === true
+    );
 }
 
 
@@ -856,12 +808,7 @@ function insert_row($table, $cols, $values)
 //
 function server_info($server_string)
 {
-
-    preg_match('/([A-Z]+)_([0-9]+).([0-9]+)/', $server_string, $matches);
-    $family = count($matches) == 4 ? $matches[1] : '';
-    $version = count($matches) == 4 ? $matches[2] . $matches[3] : 0;
-
-    return array($family, $version);
+    return \FirebirdWebAdmin\Database\FirebirdMetadata::parseServerInfo((string) $server_string);
 }
 
 
@@ -963,39 +910,6 @@ EOT;
 //
 // return the html for the tabmenu
 //
-function get_tabmenu($page)
-{
-
-    $menuentries = array('Database' => url_session('database.php'),
-        'Tables' => url_session('tables.php'),
-        'Accessories' => url_session('accessories.php'),
-        'SQL' => url_session('sql.php'),
-        'Data' => url_session('data.php'),
-        'Users' => url_session('user.php'),
-        'Admin' => url_session('admin.php'));
-
-    $html = "<ul class=\"nav nav-pills nav-justified\">\n";
-
-    foreach ($menuentries as $item => $script) {
-        $p_count = (isset($_SESSION['s_' . strtolower($item) . '_panels']) && is_array($_SESSION['s_' . strtolower($item) . '_panels'])) ? count($_SESSION['s_' . strtolower($item) . '_panels']) : 0;
-        if ($p_count == 1) {
-            continue;
-        }
-        $class = $page == $item ? 'active' : '';
-
-        $html .= '    <li class="' . $class . "\">\n"
-            . '      <a class="menu-link" href="' . $script . '">' . (isset($GLOBALS['menu_strings'][$item]) ? $GLOBALS['menu_strings'][$item] : $item) . "</a>\n"
-            . "    </li>\n";
-    }
-
-    $html .= "</ul>\n";
-
-    return $html;
-}
-
-//
-// return the html for the tabmenu
-//
 function get_tabmenu_top_fixed($page)
 {
 
@@ -1062,22 +976,6 @@ function fb_error($file = '', $line = '', $sql = '')
         . 'statement: ' . $safe_sql . '<br>'
         . 'fbird_errmsg: ' . $safe_msg . '</pre>';
     exit;
-}
-
-
-//
-// examine the version of the running php interpreter
-//
-function get_php_version()
-{
-
-    preg_match('/^([0-9]+).([0-9]+).([0-9]+)/', phpversion(), $matches);
-
-    $vinfo = array('VER' => $matches[1],
-        'SUB' => ((strlen($matches[2]) > 0) ? $matches[2] : 0),
-        'MIN' => ((strlen($matches[3]) > 0) ? $matches[3] : 0)
-    );
-    return $vinfo;
 }
 
 
@@ -1521,30 +1419,23 @@ function is_sql_comments_only($sql)
 //
 function have_panel_permissions($user, $pname, $connected = false)
 {
-
-    if ($connected && !$GLOBALS['s_connected']) {
-        return false;
-    }
-
-    $is_open = false;
+    $groups = array();
     foreach (panel_array_names() as $paname) {
-        foreach ($GLOBALS[$paname] as $idx => $panel) {
-            if (in_array($pname, $panel) && $panel[2] == 'open') {
-                $is_open = true;
-                break 2;
-            }
+        if (isset($GLOBALS[$paname]) && is_array($GLOBALS[$paname])) {
+            $groups[] = $GLOBALS[$paname];
         }
     }
-    if (!$is_open) {
-        return false;
-    }
+    $hidePanels = (isset($GLOBALS['HIDE_PANELS']) && is_array($GLOBALS['HIDE_PANELS']))
+        ? $GLOBALS['HIDE_PANELS']
+        : array();
 
-    if (in_array($pname, $GLOBALS['HIDE_PANELS']) &&
-        ($user != 'SYSDBA' || SYSDBA_GET_ALL == false)
-    ) {
-
-        return false;
-    }
-
-    return true;
+    return \FirebirdWebAdmin\Core\PermissionPolicy::canAccessPanel(
+        (string) $user,
+        (string) $pname,
+        (bool) $connected,
+        !empty($GLOBALS['s_connected']),
+        $groups,
+        $hidePanels,
+        defined('SYSDBA_GET_ALL') && SYSDBA_GET_ALL == true
+    );
 }

@@ -157,3 +157,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Migrated `sql_output`, `db_systable`, `dt_import`, `dt_export`, `tb_watch`, `tb_create`, `acc_udf`, and `acc_gen` to Twig 3 (`templates/panels/`), completing 100% Twig 3 coverage for the Database, SQL, and Data pages.
 - [x] **Remaining Panels Migration & Legacy `panels/` Retirement (`v4.2.0`)**
   - Migrated all remaining 16 legacy panels (`tb_show`, `tb_modify`, `tb_dropfields`, `tb_droptables`, `tb_showselectable`, `acc_index`, `acc_domain`, `acc_trigger`, `acc_proc`, `acc_view`, `acc_exc`, `usr_user`, `usr_role`, `adm_backup`, `adm_restore`, `adm_gfix`) to Twig 3 (`templates/panels/`) via `AdminUserTablePanelRenderer` and `AccessoriesPanelRenderer`, deleted the `panels/` directory completely (35/35 panels now Twig 3), and verified all 35 templates compile cleanly in PHPUnit.
+
+---
+
+## Phase 9 — Core Metadata Extraction, Dead-Code Cleanup & PHPStan Level 8 (`v4.3.0`)
+
+- [x] **Extract `FirebirdMetadata`, `IsqlRunner`, `PermissionPolicy` & Raise PHPStan to Level 8 (`v4.3.0`)**
+  - Extracted Firebird server/type/charset/system-table metadata from `inc/firebird.inc.php` (-262 LOC) and `inc/functions.inc.php` (-109 LOC) into `FirebirdWebAdmin\Database\FirebirdMetadata`, `FirebirdWebAdmin\Database\IsqlRunner`, and `FirebirdWebAdmin\Core\PermissionPolicy`.
+  - Removed obsolete unused legacy helpers (`get_tabmenu`, `get_php_version`, `get_open_panel_start`, `get_open_panel_end`, `js_javascript_file`, `get_context_variables`).
+  - Raised PHPStan static analysis strictness on `src/` (`phpstan-src.neon`) from level 5 to **level 8** and added unit tests covering all extracted services.

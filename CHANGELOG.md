@@ -1,5 +1,11 @@
 # ChangeLog
 
+## Version 4.3.0 (22.12.2026)
+
+* [architecture:] Extracted Firebird metadata catalog (`src/Database/FirebirdMetadata.php`), `isql-fb` execution (`src/Database/IsqlRunner.php`), and panel authorization policy (`src/Core/PermissionPolicy.php`) from `inc/firebird.inc.php` (-262 LOC) and `inc/functions.inc.php` (-109 LOC).
+* [cleanup:] Removed dead legacy functions (`get_tabmenu()`, `get_php_version()`, `get_open_panel_start()`, `get_open_panel_end()`, `js_javascript_file()`, `get_context_variables()`) across `inc/`.
+* [quality:] Raised PHPStan static analysis strictness on `src/` (`phpstan-src.neon`) from **level 5 → level 8** and expanded `ArchitectureTest` coverage for `FirebirdMetadata`, `IsqlRunner`, and `PermissionPolicy`.
+
 ## Version 4.2.0 (21.12.2026)
 
 * [architecture:] Completed **100% Twig 3 panel migration** across all 35 application panels by migrating the remaining 16 panels (`tb_show`, `tb_showselectable`, `tb_dropfields`, `tb_droptables`, `tb_modify`, `usr_user`, `usr_role`, `adm_backup`, `adm_restore`, `adm_gfix`, `acc_index`, `acc_domain`, `acc_exc`, `acc_trigger`, `acc_proc`, `acc_view`) to auto-escaped Twig 3 templates under `templates/panels/` via modular `AdminUserTablePanelRenderer` and `AccessoriesPanelRenderer` classes.

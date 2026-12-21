@@ -3,12 +3,15 @@
 use FirebirdWebAdmin\AppFactory;
 use FirebirdWebAdmin\Core\CustomizationCookie;
 use FirebirdWebAdmin\Core\LanguageRegistry;
+use FirebirdWebAdmin\Core\PermissionPolicy;
 use FirebirdWebAdmin\Core\SessionManager;
 use FirebirdWebAdmin\Core\SessionStore;
 use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
 use FirebirdWebAdmin\Database\FirebirdConnection;
+use FirebirdWebAdmin\Database\FirebirdMetadata;
+use FirebirdWebAdmin\Database\IsqlRunner;
 use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Security\Csp;
 use FirebirdWebAdmin\Security\Csrf;
@@ -126,6 +129,40 @@ class ArchitectureTest extends TestCase
             $this->assertFileExists(dirname(__DIR__, 2) . '/templates/panels/' . $panelName . '.html.twig');
         }
         $this->assertFalse(PanelRenderer::supports('nonexistent_panel'));
+
+        // Verify FirebirdMetadata catalog, server parsing, and datatype formatting
+        $this->assertContains('UTF8', FirebirdMetadata::presetCharsets());
+        $this->assertEquals('UTF-8', FirebirdMetadata::charsetToPhpEncoding('UTF8'));
+        $this->assertEquals('Windows-1250', FirebirdMetadata::charsetToPhpEncoding('win1250'));
+        $this->assertNull(FirebirdMetadata::charsetToPhpEncoding('NONE'));
+        $this->assertContains('RDB$RELATIONS', FirebirdMetadata::systemTables());
+        $this->assertContains('SELECT', FirebirdMetadata::reservedWords());
+        $this->assertSame(['FB', '50'], FirebirdMetadata::parseServerInfo('FB_5.0'));
+        $this->assertSame(['', 0], FirebirdMetadata::parseServerInfo('other'));
+        $this->assertEquals('NUMERIC', FirebirdMetadata::resolveDatatype(8, 1));
+        $this->assertEquals('DECIMAL', FirebirdMetadata::resolveDatatype(16, 2));
+        $this->assertEquals('BLOB', FirebirdMetadata::resolveDatatype(261, 1));
+        $this->assertEquals('VARCHAR(64)', FirebirdMetadata::formatTypeString(['type' => 'VARCHAR', 'size' => 64]));
+        $this->assertEquals('DECIMAL(10,2)', FirebirdMetadata::formatTypeString(['type' => 'DECIMAL', 'prec' => 10, 'scale' => 2]));
+        $this->assertTrue(FirebirdMetadata::isNumericType('BIGINT'));
+        $this->assertFalse(FirebirdMetadata::isNumericType('VARCHAR'));
+
+        // Verify PermissionPolicy panel access checks
+        $panelGroups = [
+            [['db_login', 'Login', 'open'], ['db_delete', 'Delete', 'close']],
+            [['adm_backup', 'Backup', 'open']],
+        ];
+        $this->assertTrue(PermissionPolicy::canAccessPanel('USER1', 'db_login', false, false, $panelGroups, [], false));
+        $this->assertFalse(PermissionPolicy::canAccessPanel('USER1', 'db_delete', false, false, $panelGroups, [], false));
+        $this->assertFalse(PermissionPolicy::canAccessPanel('USER1', 'adm_backup', true, false, $panelGroups, [], false));
+        $this->assertFalse(PermissionPolicy::canAccessPanel('USER1', 'adm_backup', true, true, $panelGroups, ['adm_backup'], true));
+        $this->assertTrue(PermissionPolicy::canAccessPanel('SYSDBA', 'adm_backup', true, true, $panelGroups, ['adm_backup'], true));
+        $this->assertFalse(PermissionPolicy::canAccessPanel('SYSDBA', 'adm_backup', true, true, $panelGroups, ['adm_backup'], false));
+
+        // Verify IsqlRunner rejects missing binary cleanly without leaking temp files
+        [$isqlOut, $isqlErr] = IsqlRunner::execute('SELECT 1 FROM RDB$DATABASE;', 'SYSDBA', 'secret', 'test.fdb', 'localhost', '/nonexistent_bin_dir/', TMPPATH);
+        $this->assertSame([], $isqlOut);
+        $this->assertNotEmpty($isqlErr);
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()
