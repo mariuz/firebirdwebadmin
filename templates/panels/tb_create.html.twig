@@ -1,0 +1,36 @@
+{% if connected and step == 'init' %}
+    <form method="post" action="{{ action_url }}" name="tb_create_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <td>
+                    <b>{{ labels.TbName }}</b><br>
+                    {{ table_field_html|raw }}
+                </td>
+                <td>
+                    <b>{{ labels.Fields }}</b><br>
+                    {{ num_field_html|raw }}
+                </td>
+            </tr>
+        </table>
+        <input type="submit" class="btn btn-primary" name="tb_create_doit" value="{{ buttons.Create }}">
+    </form>
+{% elseif connected and step == 'columns' %}
+    {{ constraint_js_html|raw }}
+    <form method="post" action="{{ action_url }}" name="tb_create_col_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <td colspan="9">
+                    <b>{{ labels.TbName }}</b><br>
+                    <input type="text" class="form-control" size="30" maxlength="31" name="tb_create_table" value="{{ create_table }}">
+                </td>
+            </tr>
+            {{ coldefs_html|raw }}
+        </table>
+        <br>
+        <input type="submit" class="btn btn-success bgrp" name="tb_create_doit" value="{{ buttons.Create }}">
+        <input type="reset" class="btn btn-outline-secondary bgrp" name="tb_create_clear" value="{{ buttons.Reset }}">
+        <input type="submit" class="btn btn-danger bgrp" name="tb_create_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% endif %}

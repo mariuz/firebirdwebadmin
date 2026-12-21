@@ -21,12 +21,20 @@ final class PanelRenderer
         'db_create',
         'db_delete',
         'db_meta',
+        'db_systable',
         'sql_enter',
+        'sql_output',
         'adm_server',
         'adm_dbstat',
         'tb_delete',
+        'tb_create',
+        'tb_watch',
         'dt_enter',
         'dt_edit',
+        'dt_import',
+        'dt_export',
+        'acc_udf',
+        'acc_gen',
     ];
 
     public static function supports(string $panelName): bool
@@ -335,6 +343,360 @@ final class PanelRenderer
                 }
 
                 return ['html' => '', 'js' => ''];
+
+            case 'sql_output':
+                $sSql = is_array($vars['s_sql'] ?? null) ? $vars['s_sql'] : [];
+                $sqlStrings = is_array($vars['sql_strings'] ?? null) ? $vars['sql_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $mode = 'empty';
+                $isqlLines = [];
+                $resultsHtml = '';
+                $bufferHtml = '';
+
+                if (!empty($vars['isql_flag']) || !empty($vars['plan_flag'])) {
+                    $mode = 'isql';
+                    $binOut = is_array($vars['binary_output'] ?? null) ? $vars['binary_output'] : [];
+                    array_shift($binOut);
+                    foreach ($binOut as $line) {
+                        $escaped = str_replace(' ', '&nbsp;', (string) fb_escape_html((string) $line));
+                        $isqlLines[] = nl2br($escaped);
+                    }
+                } elseif (isset($vars['results']) && is_array($vars['results'])) {
+                    $mode = 'results';
+                    $fieldinfo = is_array($vars['fieldinfo'] ?? null) ? $vars['fieldinfo'] : [];
+                    $chunks = [];
+                    foreach ($vars['results'] as $idx => $result) {
+                        if (!is_array($result) || $result === []) {
+                            continue;
+                        }
+                        if (function_exists('get_result_table') && function_exists('sql_export_button')) {
+                            $chunks[] = (string) get_result_table($result, $fieldinfo[$idx] ?? [], $idx);
+                            $chunks[] = (string) sql_export_button($idx);
+                        }
+                    }
+                    $resultsHtml = implode('', $chunks);
+                    if (isset($GLOBALS['s_sql']) && is_array($GLOBALS['s_sql'])) {
+                        $GLOBALS['s_sql']['buffer'] = $resultsHtml;
+                    }
+                } elseif (isset($sSql['buffer']) && (string) $sSql['buffer'] !== '') {
+                    $mode = 'buffer';
+                    $bufferHtml = (string) $sSql['buffer'];
+                }
+
+                return [
+                    'html' => $env->render('panels/sql_output.html.twig', [
+                        'action_url' => $actionUrl,
+                        'mode' => $mode,
+                        'isql_lines' => $isqlLines,
+                        'results_html' => $resultsHtml,
+                        'buffer_html' => $bufferHtml,
+                        'display_buffer_label' => (string) ($sqlStrings['DisplBuf'] ?? 'buffered'),
+                        'has_more' => ($sSql['more'] ?? false) === true,
+                        'display_all_label' => (string) ($buttonStrings['DisplAll'] ?? 'Display all'),
+                    ]),
+                    'js' => '',
+                ];
+
+            case 'db_systable':
+                $connected = ($vars['s_connected'] ?? false) === true;
+                if (!$connected) {
+                    return ['html' => '', 'js' => ''];
+                }
+
+                $dbStrings = is_array($vars['db_strings'] ?? null) ? $vars['db_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $sSystable = is_array($vars['s_systable'] ?? null) ? $vars['s_systable'] : [];
+                $table = (string) ($sSystable['table'] ?? '');
+                $ffield = (string) ($sSystable['ffield'] ?? '');
+                $fvalue = (string) ($sSystable['fvalue'] ?? '');
+
+                $serverFamily = defined('SERVER_FAMILY') ? SERVER_FAMILY : 'FB';
+                $serverVersion = defined('SERVER_VERSION') ? SERVER_VERSION : 30;
+
+                return [
+                    'html' => $env->render('panels/db_systable.html.twig', [
+                        'connected' => true,
+                        'action_url' => $actionUrl,
+                        'labels' => $dbStrings,
+                        'select_label' => (string) ($buttonStrings['Select'] ?? 'Select'),
+                        'sysdata' => !empty($sSystable['sysdata']),
+                        'ffield' => $ffield,
+                        'fvalue' => $fvalue,
+                        'systable_select_html' => get_selectlist(
+                            'db_systable',
+                            get_system_tables($serverFamily, $serverVersion),
+                            $table,
+                            true,
+                            ['data-action' => 'systable-filter-fields', 'id' => 'db_systable_list']
+                        ),
+                        'field_select_html' => ($table !== '' && function_exists('systable_field_select'))
+                            ? (string) systable_field_select($table, $ffield)
+                            : '',
+                        'value_select_html' => ($ffield !== '' && function_exists('systable_value_select'))
+                            ? (string) systable_value_select($table, $ffield, $fvalue)
+                            : '',
+                        'systable_html' => (isset($vars['systable']) && function_exists('get_systable_html'))
+                            ? (string) get_systable_html($vars['systable'], $sSystable)
+                            : '',
+                    ]),
+                    'js' => '',
+                ];
+
+            case 'dt_import':
+                if (empty($vars['s_connected'])) {
+                    return ['html' => '', 'js' => ''];
+                }
+                $dtStrings = is_array($vars['dt_strings'] ?? null) ? $vars['dt_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $sCsv = is_array($vars['s_csv'] ?? null) ? $vars['s_csv'] : [];
+
+                return [
+                    'html' => $env->render('panels/dt_import.html.twig', [
+                        'connected' => true,
+                        'action_url' => $actionUrl,
+                        'labels' => $dtStrings,
+                        'import_label' => (string) ($buttonStrings['Import'] ?? 'Import'),
+                        'table_select_html' => get_table_selectlist('dt_import_table', ['insert'], null, true),
+                        'import_null' => !empty($sCsv['import_null']),
+                    ]),
+                    'js' => '',
+                ];
+
+            case 'dt_export':
+                $connected = !empty($vars['s_connected']);
+                $dtStrings = is_array($vars['dt_strings'] ?? null) ? $vars['dt_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $sExport = is_array($vars['s_export'] ?? null) ? $vars['s_export'] : [];
+                $sCust = is_array($vars['s_cust'] ?? null) ? $vars['s_cust'] : [];
+                $iframeKey = isset($vars['iframekey_export']) ? (string) $vars['iframekey_export'] : '';
+
+                $ctx = [
+                    'connected' => $connected,
+                    'action_url' => $actionUrl,
+                    'labels' => $dtStrings,
+                    'buttons' => $buttonStrings,
+                    'iframe_url' => $iframeKey !== '' ? url_session('./iframe_content.php?key=' . $iframeKey, false) : '',
+                    'iframe_height' => $sCust['iframeheight'] ?? 300,
+                ];
+
+                if ($connected) {
+                    $source = is_array($sExport['source'] ?? null) ? $sExport['source'] : [];
+                    $target = is_array($sExport['target'] ?? null) ? $sExport['target'] : [];
+                    $general = is_array($sExport['general'] ?? null) ? $sExport['general'] : [];
+                    $textarea = is_array($sCust['textarea'] ?? null) ? $sCust['textarea'] : [];
+
+                    $ctx += [
+                        'format_select_html' => get_indexed_selectlist('dt_export_format', get_export_formats(), $sExport['format'] ?? 'csv', false, ['data-action' => 'export-format']),
+                        'source_select_html' => get_indexed_selectlist('dt_export_source', get_export_sources(), $source['option'] ?? 'table', false, ['data-action' => 'export-source']),
+                        'source_option' => (string) ($source['option'] ?? 'table'),
+                        'source_table_select_html' => get_table_selectlist('dt_export_source_table', ['select'], $source['table'] ?? '', true),
+                        'source_dbtables_select_html' => get_table_selectlist('dt_export_source_dbtables[]', ['select'], $source['dbtables'] ?? [], false, ['multiple' => 'multiple'], 4),
+                        'source_query' => (string) ($source['query'] ?? ''),
+                        'target_select_html' => get_indexed_selectlist('dt_export_target', get_export_targets(), $target['option'] ?? 'screen', false, ['data-action' => 'export-target']),
+                        'target_option' => (string) ($target['option'] ?? 'screen'),
+                        'target_filename_html' => get_textfield('dt_export_target_filename', 30, 255, $target['filename'] ?? '', 'text', ['id' => 'dt_export_target_filename']),
+                        'textarea_rows' => $textarea['rows'] ?? 6,
+                        'textarea_cols' => $textarea['cols'] ?? 80,
+                        'format_options_html' => export_format_options_table($sExport),
+                        'replnull_html' => get_textfield('dt_export_replnull', 8, 255, $general['replnull'] ?? ''),
+                        'date_html' => get_textfield('dt_export_date', 10, 255, $general['date'] ?? ''),
+                        'time_html' => get_textfield('dt_export_time', 10, 255, $general['time'] ?? ''),
+                        'ignore_blobs_html' => get_checkbox('dt_export_ignore_blobs', '1', !empty($general['ignore_blobs'])),
+                    ];
+                }
+
+                return [
+                    'html' => $env->render('panels/dt_export.html.twig', $ctx),
+                    'js' => '',
+                ];
+
+            case 'tb_watch':
+                if (empty($vars['s_connected'])) {
+                    return ['html' => '', 'js' => ''];
+                }
+                $sqlStrings = is_array($vars['sql_strings'] ?? null) ? $vars['sql_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $sWt = is_array($vars['s_wt'] ?? null) ? $vars['s_wt'] : [];
+                $configMode = isset($vars['tb_watch_cfg_flag']);
+
+                if (!$configMode) {
+                    $wtTable = (string) ($sWt['table'] ?? '');
+                    ob_start();
+                    if (function_exists('display_table')) {
+                        display_table($sWt);
+                    }
+                    $displayHtml = (string) ob_get_clean();
+
+                    return [
+                        'html' => $env->render('panels/tb_watch.html.twig', [
+                            'connected' => true,
+                            'config_mode' => false,
+                            'action_url' => $actionUrl,
+                            'labels' => $sqlStrings,
+                            'buttons' => $buttonStrings,
+                            'table_select_html' => get_table_selectlist('tb_watch_table', ['select'], $wtTable, true),
+                            'config_url' => $wtTable !== '' ? url_session($actionUrl . '?wcfg=true', false) : '',
+                            'display_table_html' => $displayHtml,
+                        ]),
+                        'js' => '',
+                    ];
+                }
+
+                ob_start();
+                if (function_exists('watchtable_column_options')) {
+                    watchtable_column_options(
+                        $sWt['table'] ?? '',
+                        $sWt['columns'] ?? [],
+                        $sWt['order'] ?? '',
+                        $sWt['blob_links'] ?? [],
+                        $sWt['blob_as'] ?? []
+                    );
+                }
+                $colOptsHtml = (string) ob_get_clean();
+                $ascLabel = (string) ($sqlStrings['Asc'] ?? 'Asc');
+                $descLabel = (string) ($sqlStrings['Desc'] ?? 'Desc');
+
+                return [
+                    'html' => $env->render('panels/tb_watch.html.twig', [
+                        'connected' => true,
+                        'config_mode' => true,
+                        'action_url' => $actionUrl,
+                        'labels' => $sqlStrings,
+                        'buttons' => $buttonStrings,
+                        'column_options_html' => $colOptsHtml,
+                        'wt_rows' => (int) ($sWt['rows'] ?? 20),
+                        'wt_start' => (int) ($sWt['start'] ?? 1),
+                        'direction_select_html' => get_selectlist(
+                            'tb_watch_direction',
+                            [$ascLabel, $descLabel],
+                            (($sWt['direction'] ?? 'ASC') === 'ASC') ? $ascLabel : $descLabel
+                        ),
+                        'edit_select_html' => get_yesno_selectlist('tb_watch_edit', !empty($sWt['edit']) ? 'Yes' : 'No'),
+                        'del_select_html' => get_yesno_selectlist('tb_watch_del', !empty($sWt['delete']) ? 'Yes' : 'No'),
+                        'tblob_inline_select_html' => get_yesno_selectlist('tb_watch_tblob_inline', !empty($sWt['tblob_inline']) ? 'Yes' : 'No'),
+                        'wt_tblob_chars' => (int) ($sWt['tblob_chars'] ?? 50),
+                        'wt_condition' => (string) ($sWt['condition'] ?? ''),
+                    ]),
+                    'js' => '',
+                ];
+
+            case 'tb_create':
+                if (empty($vars['s_connected'])) {
+                    return ['html' => '', 'js' => ''];
+                }
+                $tbStrings = is_array($vars['tb_strings'] ?? null) ? $vars['tb_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $createTable = (string) ($vars['s_create_table'] ?? '');
+                $createNum = (int) ($vars['s_create_num'] ?? 0);
+
+                if ($createNum <= 0) {
+                    return [
+                        'html' => $env->render('panels/tb_create.html.twig', [
+                            'connected' => true,
+                            'step' => 'init',
+                            'action_url' => $actionUrl,
+                            'labels' => $tbStrings,
+                            'buttons' => $buttonStrings,
+                            'table_field_html' => get_textfield('tb_create_table', 30, 31, $createTable),
+                            'num_field_html' => get_textfield('tb_create_num', 4, 4, (string) ($vars['s_create_num'] ?? '')),
+                        ]),
+                        'js' => '',
+                    ];
+                }
+
+                ob_start();
+                js_checkColConstraint();
+                $constraintJs = (string) ob_get_clean();
+
+                $coldefs = [];
+                $defColLabel = (string) ($tbStrings['DefColumn'] ?? 'Column');
+                for ($i = 0; $i < $createNum; ++$i) {
+                    $coldefs[] = (string) get_coldef_definition($i, $defColLabel . ' ' . ($i + 1), 5, true);
+                }
+
+                return [
+                    'html' => $env->render('panels/tb_create.html.twig', [
+                        'connected' => true,
+                        'step' => 'columns',
+                        'action_url' => $actionUrl,
+                        'labels' => $tbStrings,
+                        'buttons' => $buttonStrings,
+                        'constraint_js_html' => $constraintJs,
+                        'create_table' => $createTable,
+                        'coldefs_html' => implode('', $coldefs),
+                    ]),
+                    'js' => '',
+                ];
+
+            case 'acc_udf':
+                $sConfirmations = is_array($vars['s_confirmations'] ?? null) ? $vars['s_confirmations'] : [];
+                if (isset($sConfirmations['udf'])) {
+                    return [
+                        'html' => $env->render('panels/acc_udf.html.twig', [
+                            'confirm' => self::buildConfirmContext('udf', '', $vars),
+                        ]),
+                        'js' => '',
+                    ];
+                }
+                if (empty($vars['s_connected'])) {
+                    return ['html' => '', 'js' => ''];
+                }
+                $accStrings = is_array($vars['acc_strings'] ?? null) ? $vars['acc_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $sUdfs = is_array($vars['s_udfs'] ?? null) ? $vars['s_udfs'] : [];
+
+                return [
+                    'html' => $env->render('panels/acc_udf.html.twig', [
+                        'connected' => true,
+                        'action_url' => $actionUrl,
+                        'labels' => $accStrings,
+                        'buttons' => $buttonStrings,
+                        'udf_table_html' => ($sUdfs !== [] && function_exists('get_udf_table'))
+                            ? (string) get_udf_table($sUdfs, $vars['s_udfs_order'] ?? 1, $vars['s_udfs_dir'] ?? 'ASC')
+                            : '',
+                        'udf_select_html' => function_exists('get_udf_select') ? (string) get_udf_select('acc_udf_dname') : '',
+                    ]),
+                    'js' => '',
+                ];
+
+            case 'acc_gen':
+                $sConfirmations = is_array($vars['s_confirmations'] ?? null) ? $vars['s_confirmations'] : [];
+                if (isset($sConfirmations['generator'])) {
+                    return [
+                        'html' => $env->render('panels/acc_gen.html.twig', [
+                            'confirm' => self::buildConfirmContext('generator', '', $vars),
+                        ]),
+                        'js' => '',
+                    ];
+                }
+                if (empty($vars['s_connected'])) {
+                    return ['html' => '', 'js' => ''];
+                }
+                $accStrings = is_array($vars['acc_strings'] ?? null) ? $vars['acc_strings'] : [];
+                $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
+                $rawGenerators = is_array($vars['generators'] ?? null) ? $vars['generators'] : [];
+                $generators = [];
+                foreach ($rawGenerators as $idx => $gen) {
+                    if (!is_array($gen)) {
+                        continue;
+                    }
+                    $generators[] = [
+                        'idx' => $idx,
+                        'name' => (string) ($gen['name'] ?? ''),
+                        'value' => (int) ($gen['value'] ?? 0),
+                    ];
+                }
+
+                return [
+                    'html' => $env->render('panels/acc_gen.html.twig', [
+                        'connected' => true,
+                        'action_url' => $actionUrl,
+                        'labels' => $accStrings,
+                        'buttons' => $buttonStrings,
+                        'generators' => $generators,
+                    ]),
+                    'js' => '',
+                ];
         }
 
         return ['html' => '', 'js' => ''];

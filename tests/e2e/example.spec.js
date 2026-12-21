@@ -185,6 +185,7 @@ test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF prote
         '/panels/db_login.php',
         '/src/AppFactory.php',
         '/src/Pages/database.php',
+        '/src/Pages/rpc_handlers.php',
         '/templates/layout.html.twig',
         '/templates/panels/db_login.html.twig',
     ]) {
@@ -192,14 +193,16 @@ test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF prote
         expect(res.status()).toBe(403);
     }
 
-    // XHR RPC server rejects GET and missing CSRF token on POST
-    const blockedXhrGet = await request.get('/inc/xml_http_request_server.php?f=sql_buffer&p0=0');
-    expect(blockedXhrGet.status()).toBe(405);
+    // XHR RPC endpoints (/rpc and legacy /inc/xml_http_request_server.php) reject GET (405) and missing CSRF (403)
+    for (const rpcPath of ['/rpc', '/inc/xml_http_request_server.php']) {
+        const blockedXhrGet = await request.get(`${rpcPath}?f=sql_buffer&p0=0`);
+        expect(blockedXhrGet.status()).toBe(405);
 
-    const blockedXhrPost = await request.post('/inc/xml_http_request_server.php', {
-        form: { f: 'sql_buffer', p0: '0' },
-    });
-    expect(blockedXhrPost.status()).toBe(403);
+        const blockedXhrPost = await request.post(rpcPath, {
+            form: { f: 'sql_buffer', p0: '0' },
+        });
+        expect(blockedXhrPost.status()).toBe(403);
+    }
 
     // State-changing POST without CSRF token is rejected
     const blockedPost = await request.post('/database.php', {

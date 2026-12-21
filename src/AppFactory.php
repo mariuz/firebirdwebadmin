@@ -7,6 +7,7 @@ use FirebirdWebAdmin\Controller\AuthController;
 use FirebirdWebAdmin\Controller\HealthController;
 use FirebirdWebAdmin\Controller\PageController;
 use FirebirdWebAdmin\Controller\PanelController;
+use FirebirdWebAdmin\Controller\RpcController;
 use FirebirdWebAdmin\Controller\SettingsController;
 use FirebirdWebAdmin\Middleware\CsrfMiddleware;
 use FirebirdWebAdmin\Middleware\SecurityHeadersMiddleware;
@@ -83,6 +84,10 @@ final class AppFactory
 
         $app->get('/iframe_content', [PageController::class, 'iframeContent']);
         $app->get('/iframe_content.php', [PageController::class, 'iframeContent']);
+
+        // CSRF-protected POST XHR RPC endpoints
+        $app->post('/rpc', [RpcController::class, 'handle']);
+        $app->post('/inc/xml_http_request_server.php', [RpcController::class, 'handle']);
 
         return $app;
     }

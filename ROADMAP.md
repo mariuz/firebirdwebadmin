@@ -147,3 +147,13 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Unified all 7 main pages and 4 auxiliary endpoints under Slim 4 `PageController` (`src/Controller/PageController.php`, `src/Pages/`) with clean extensionless routes (`/database`, `/sql`, `/tables`, `/data`, `/accessories`, `/users`, `/admin`, `/watchtable`, `/showblob`, `/showimage`, `/iframe_content`) alongside backwards-compatible 6-line `.php` entrypoints.
   - Migrated the panel chrome (`templates/partials/panel.html.twig`) and 11 core panels (`confirm`, `db_login`, `db_create`, `db_delete`, `db_meta`, `sql_enter`, `adm_server`, `adm_dbstat`, `tb_delete`, `dt_enter`, `dt_edit`) to auto-escaped Twig 3 templates (`templates/panels/*.html.twig`) backed by `PanelRenderer`, deleting the 10 obsolete PHP panel scripts.
   - Added strict PHPStan level 5 static analysis (`phpstan-src.neon`) on `src/` in CI alongside PHPUnit and Playwright E2E coverage across all extensionless Slim 4 routes.
+
+---
+
+## Phase 8 — Complete Twig 3 Panel Migration & Slim 4 RPC (`v4.1.0`+)
+
+- [x] **Slim 4 XHR RPC Controller & Database/SQL/Data 100% Twig 3 (`v4.1.0`)**
+  - Migrated `inc/xml_http_request_server.php` to `FirebirdWebAdmin\Controller\RpcController` (`/rpc` + legacy `/inc/xml_http_request_server.php`), bringing 100% of HTTP endpoints under Slim 4 PSR-15 middleware.
+  - Migrated `sql_output`, `db_systable`, `dt_import`, `dt_export`, `tb_watch`, `tb_create`, `acc_udf`, and `acc_gen` to Twig 3 (`templates/panels/`), completing 100% Twig 3 coverage for the Database, SQL, and Data pages.
+- [ ] **Remaining Panels Migration (Tables, Accessories, Users, Admin Maintenance)**
+  - Migrate the remaining 15 legacy panels (`tb_show`, `tb_modify`, `tb_dropfields`, `tb_droptables`, `tb_showselectable`, `acc_index`, `acc_domain`, `acc_trigger`, `acc_proc`, `acc_view`, `acc_exc`, `usr_user`, `usr_role`, `adm_backup`, `adm_restore`, `adm_gfix`) to Twig 3 and remove the `panels/` directory completely.

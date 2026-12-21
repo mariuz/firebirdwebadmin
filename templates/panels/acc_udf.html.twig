@@ -1,0 +1,21 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif connected %}
+    <form method="post" action="{{ action_url }}" name="acc_udf_form">
+        {{ csrf_field() }}
+        {% if udf_table_html is not empty %}
+            {{ udf_table_html|raw }}
+        {% endif %}
+        <input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_udf_reload" value="{{ buttons.Reload }}">
+        <br><br>
+        <table>
+            <tr>
+                <td><label for="acc_udf_dname">{{ labels.SelUdfDel }}</label></td>
+                <td>{{ udf_select_html|raw }}</td>
+                <td align="left">
+                    <input type="submit" class="btn btn-danger margin-left-10px" name="acc_udf_del" value="{{ buttons.Delete }}">
+                </td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

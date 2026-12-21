@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Version 4.1.0 (21.12.2026)
+
+* [architecture:] Migrated the XHR RPC server (`inc/xml_http_request_server.php`) to Slim 4 `RpcController` (`src/Controller/RpcController.php`, `src/Pages/rpc_handlers.php`) supporting both `/rpc` and legacy `/inc/xml_http_request_server.php` behind PSR-15 security headers & CSRF middleware, completing 100% Slim 4 coverage across all HTTP endpoints.
+* [architecture:] Migrated 8 more panels (`sql_output`, `db_systable`, `dt_import`, `dt_export`, `tb_watch`, `tb_create`, `acc_udf`, `acc_gen`) to auto-escaped Twig 3 templates under `templates/panels/` and deleted their legacy PHP panel scripts — completing **100% Twig 3 migration for the Database, SQL, and Data pages** (19 panels total).
+* [bugfix:] Fixed `tb_watch` configuration panel initializing `tb_watch_tblob_inline` from `$s_wt['tblob_inline']` instead of `$s_wt['delete']`, and cleaned up duplicate `class` / `for` attributes in `tb_watch`, `tb_create`, and `acc_gen`.
+* [testing:] Expanded PHPUnit (`ArchitectureTest`) and Playwright E2E coverage for `/rpc`, `/inc/xml_http_request_server.php`, and the newly migrated Twig 3 panels.
+
 ## Version 4.0.0 (21.12.2026)
 
 * [architecture:] Rearchitected FirebirdWebAdmin onto **Slim 4** + **Twig 3** + PSR-4 `FirebirdWebAdmin\` (`src/`), converting all 15 root PHP entrypoints into uniform 6-line Slim 4 front-controller entrypoints supporting both clean extensionless routes (`/health`, `/database`, `/sql`, `/tables`, `/data`, `/accessories`, `/users`, `/admin`, `/logout`, `/settings`, `/panel/toggle`) and legacy `.php` URLs.

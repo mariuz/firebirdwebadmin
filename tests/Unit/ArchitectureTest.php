@@ -121,7 +121,15 @@ class ArchitectureTest extends TestCase
 
         // Verify PanelRenderer lists all migrated Twig panels
         $this->assertTrue(PanelRenderer::supports('db_login'));
+        $this->assertTrue(PanelRenderer::supports('db_systable'));
         $this->assertTrue(PanelRenderer::supports('sql_enter'));
+        $this->assertTrue(PanelRenderer::supports('sql_output'));
+        $this->assertTrue(PanelRenderer::supports('dt_export'));
+        $this->assertTrue(PanelRenderer::supports('dt_import'));
+        $this->assertTrue(PanelRenderer::supports('tb_watch'));
+        $this->assertTrue(PanelRenderer::supports('tb_create'));
+        $this->assertTrue(PanelRenderer::supports('acc_gen'));
+        $this->assertTrue(PanelRenderer::supports('acc_udf'));
         $this->assertTrue(PanelRenderer::supports('confirm'));
         $this->assertFalse(PanelRenderer::supports('nonexistent_panel'));
     }
@@ -252,5 +260,33 @@ class ArchitectureTest extends TestCase
             $this->assertEquals(403, $auxResp->getStatusCode(), "Expected 403 on $auxRoute when disconnected");
             $this->assertEquals('nosniff', $auxResp->getHeaderLine('X-Content-Type-Options'));
         }
+
+        // Verify Slim 4 RpcController on /rpc and /inc/xml_http_request_server.php
+        foreach (['/rpc', '/inc/xml_http_request_server.php'] as $rpcRoute) {
+            $rpcGet = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', $rpcRoute);
+            $this->assertEquals(405, $app->handle($rpcGet)->getStatusCode(), "Expected 405 on GET $rpcRoute");
+
+            $rpcNoCsrf = (new \Slim\Psr7\Factory\ServerRequestFactory())
+                ->createServerRequest('POST', $rpcRoute)
+                ->withParsedBody(['f' => 'sql_buffer', 'p0' => '0']);
+            $this->assertEquals(403, $app->handle($rpcNoCsrf)->getStatusCode(), "Expected 403 without CSRF on $rpcRoute");
+        }
+
+        $_SESSION = ['s_sql_buffer' => ['SELECT 1 FROM RDB$DATABASE'], 's_sql_pointer' => 0];
+        $rpcTok = Csrf::token();
+        $rpcBadFn = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('POST', '/rpc')
+            ->withHeader('X-CSRF-Token', $rpcTok)
+            ->withParsedBody(['f' => 'phpinfo']);
+        $this->assertEquals(400, $app->handle($rpcBadFn)->getStatusCode());
+
+        $rpcGood = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('POST', '/rpc')
+            ->withHeader('X-CSRF-Token', $rpcTok)
+            ->withParsedBody(['f' => 'sql_buffer', 'p0' => '0']);
+        $rpcGoodResp = $app->handle($rpcGood);
+        $this->assertEquals(200, $rpcGoodResp->getStatusCode());
+        $this->assertEquals('nosniff', $rpcGoodResp->getHeaderLine('X-Content-Type-Options'));
+        $this->assertStringContainsString('SELECT 1 FROM RDB$DATABASE', (string) $rpcGoodResp->getBody());
     }
 }

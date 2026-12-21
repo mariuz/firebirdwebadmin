@@ -1,0 +1,25 @@
+<form method="post" action="{{ action_url }}" name="sql_output_form">
+    {{ csrf_field() }}
+    <table cellpadding="3" cellspacing="0">
+        <tr>
+            <td>
+                {% if mode == 'isql' %}
+                    {% for line in isql_lines %}
+                        {{ line|raw }}<br>
+                    {% endfor %}
+                {% elseif mode == 'results' %}
+                    {{ results_html|raw }}
+                {% elseif mode == 'buffer' %}
+                    {{ buffer_html|raw }}({{ display_buffer_label }})
+                {% endif %}
+            </td>
+        </tr>
+        {% if has_more %}
+            <tr>
+                <td>
+                    <input type="submit" name="sql_display_all" value="{{ display_all_label }}">
+                </td>
+            </tr>
+        {% endif %}
+    </table>
+</form>

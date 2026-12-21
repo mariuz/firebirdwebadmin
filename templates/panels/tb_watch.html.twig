@@ -1,0 +1,78 @@
+{% if connected and not config_mode %}
+    <form method="post" action="{{ action_url }}" name="tb_watch_form" class="form-inline">
+        {{ csrf_field() }}
+        <div class="mb-3">
+            <label for="tb_watch_table">{{ labels.SelTable }}</label>
+            {{ table_select_html|raw }}
+            <input type="submit" class="btn btn-outline-secondary" name="tb_watch_select" value="{{ buttons.Select }}">
+            {% if config_url is not empty %}
+                <a class="btn btn-link" href="{{ config_url }}">[{{ labels.Config }}]</a>
+            {% endif %}
+        </div>
+    </form>
+    {{ display_table_html|raw }}
+    <div id="fk" class="fk"></div>
+{% elseif connected and config_mode %}
+    <form method="post" action="{{ action_url }}" name="tb_watch_form">
+        {{ csrf_field() }}
+        {{ column_options_html|raw }}
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th><label for="tb_watch_rows">{{ labels.Rows }}</label></th>
+                    <th><label for="tb_watch_start">{{ labels.Start }}</label></th>
+                    <th><label for="tb_watch_direction">{{ labels.Dir }}</label></th>
+                    <th><label for="tb_watch_edit">{{ labels.ELinks }}</label></th>
+                    <th><label for="tb_watch_del">{{ labels.DLinks }}</label></th>
+                </tr>
+            </thead>
+            <tr>
+                <td align="center">
+                    <input type="text" size="4" maxlength="4" class="form-control" id="tb_watch_rows" name="tb_watch_rows" value="{{ wt_rows }}">
+                </td>
+                <td align="center">
+                    <input type="text" size="8" maxlength="8" class="form-control" id="tb_watch_start" name="tb_watch_start" value="{{ wt_start }}">
+                </td>
+                <td align="center">
+                    {{ direction_select_html|raw }}
+                </td>
+                <td align="center">
+                    {{ edit_select_html|raw }}
+                </td>
+                <td align="center">
+                    {{ del_select_html|raw }}
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th><label for="tb_watch_tblob_inline">{{ labels.TBInline }}</label></th>
+                    <th><label for="tb_watch_tblob_chars">{{ labels.TBChars }}</label></th>
+                </tr>
+            </thead>
+            <tr>
+                <td align="center">
+                    {{ tblob_inline_select_html|raw }}
+                </td>
+                <td align="center">
+                    <input type="text" class="form-control" size="4" maxlength="4" id="tb_watch_tblob_chars" name="tb_watch_tblob_chars" value="{{ wt_tblob_chars }}">
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th align="left"><label for="tb_watch_condition">{{ labels.Restrict }}</label></th>
+                </tr>
+            </thead>
+            <tr>
+                <td>
+                    <input type="text" class="form-control" size="60" maxlength="256" id="tb_watch_condition" name="tb_watch_condition" value="{{ wt_condition }}">
+                </td>
+            </tr>
+        </table>
+        <input type="submit" class="btn btn-success bgrp" name="tb_watch_cfg_doit" value="{{ buttons.Ready }}">
+        <input type="submit" class="btn btn-outline-secondary bgrp" name="tb_watch_cfg_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% endif %}

@@ -1,0 +1,30 @@
+{% if connected %}
+    <form method="post" action="{{ action_url }}" name="dt_import_form" enctype="multipart/form-data">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <th>{{ labels.SelTable }}</th>
+                <th>{{ labels.FileName }}</th>
+                <th>&nbsp;</th>
+            </tr>
+            <tr>
+                <td>
+                    {{ table_select_html|raw }}
+                </td>
+                <td>
+                    <input type="file" size="30" name="dt_import_file">
+                </td>
+                <td>
+                    <input type="submit" class="btn btn-outline-secondary" name="dt_import_doit" value="{{ import_label }}">
+                </td>
+            </tr>
+        </table>
+        <input type="checkbox" name="dt_import_null" value="yes"{% if import_null %} checked{% endif %}>&nbsp;{{ labels.ConvEmpty }}
+    </form>
+    <b>{{ labels.FileForm }}:</b>
+    <ul type="circle">
+        <li>{{ labels.CsvForm1 }}</li>
+        <li>{{ labels.CsvForm2 }}</li>
+        <li>{{ labels.CsvForm3 }}</li>
+    </ul>
+{% endif %}

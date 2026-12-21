@@ -1,0 +1,50 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif connected %}
+    <form method="post" action="{{ action_url }}" name="acc_gen_form">
+        {{ csrf_field() }}
+        {% if generators is not empty %}
+            <table class="table table-bordered table-hover">
+                <tr>
+                    <th>{{ labels.Name }}</th>
+                    <th>{{ labels.Value }}</th>
+                    <th>{{ labels.SetValue }}</th>
+                    <th>{{ labels.DropGen }}</th>
+                </tr>
+                {% for gen in generators %}
+                    <tr>
+                        <td><b>{{ gen.name }}</b></td>
+                        <td align="right">{{ gen.value }}</td>
+                        <td>
+                            <div class="form-inline">
+                                <input type="text" class="form-control" size="8" maxlength="24" name="acc_gen_val_{{ gen.idx }}">
+                                <input type="submit" class="btn btn-success" name="acc_gen_set_{{ gen.idx }}" value="{{ buttons.Set }}">
+                            </div>
+                        </td>
+                        <td align="center">
+                            <input type="submit" class="btn btn-danger" name="acc_gen_drop_{{ gen.idx }}" value="{{ buttons.Drop }}">
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        {% endif %}
+        <p>
+            <table>
+                <tr>
+                    <th colspan="3" align="left"><b>{{ labels.CreateGen }}</b></th>
+                </tr>
+                <tr>
+                    <td>
+                        <div class="form-inline">
+                            <label for="acc_gen_name">{{ labels.Name }}</label>
+                            <input type="text" size="15" maxlength="31" id="acc_gen_name" name="acc_gen_name" class="form-control">
+                            <label for="acc_gen_start">{{ labels.StartVal }}</label>
+                            <input type="text" size="8" maxlength="24" id="acc_gen_start" name="acc_gen_start" class="form-control">
+                            <input type="submit" name="acc_gen_create" class="btn btn-success" value="{{ buttons.Create }}">
+                        </div>
+                    </td>
+                </tr>
+            </table>
+        </p>
+    </form>
+{% endif %}

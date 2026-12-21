@@ -1,0 +1,45 @@
+{% if connected %}
+    <form method="post" action="{{ action_url }}" name="db_systable_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <td>
+                    <label for="db_systable">{{ labels.SysTables }}</label><br>
+                    {{ systable_select_html|raw }}
+                </td>
+                <td align="center">
+                    <label for="db_sysdata">{{ labels.SysData }}</label><br>
+                    <input type="checkbox" name="db_sysdata" id="db_sysdata"{% if sysdata %} checked{% endif %}>
+                </td>
+                <td>
+                    <div id="systable_field">
+                        {% if field_select_html is not empty %}
+                            {{ field_select_html|raw }}
+                        {% else %}
+                            <label for="db_sysfield">{{ labels.FField }}</label><br>
+                            <input type="text" class="form-control" size="16" maxlength="128" id="db_sysfield" name="db_sysfield" value="{{ ffield }}">
+                        {% endif %}
+                    </div>
+                </td>
+                <td>
+                    <div id="systable_value">
+                        {% if value_select_html is not empty %}
+                            {{ value_select_html|raw }}
+                        {% else %}
+                            <label for="db_sysvalue">{{ labels.FValue }}</label><br>
+                            <input type="text" class="form-control" size="16" maxlength="128" id="db_sysvalue" name="db_sysvalue" value="{{ fvalue }}">
+                        {% endif %}
+                    </div>
+                </td>
+                <td valign="bottom">
+                    <input type="submit" class="btn btn-success" name="db_systable_select" value="{{ select_label }}">
+                </td>
+            </tr>
+        </table>
+    </form>
+    <div id="st">
+        {% if systable_html is not empty %}
+            {{ systable_html|raw }}
+        {% endif %}
+    </div>
+{% endif %}
