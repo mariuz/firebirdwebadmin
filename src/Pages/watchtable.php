@@ -1,4 +1,46 @@
 <?php
+if (!function_exists('init_edit_values')) {
+function init_edit_values($edit_where, $fields)
+{
+    $values = array();
+
+    $quoted_table = fb_quote_identifier($edit_where['table']);
+    if ($quoted_table === false) {
+        return $values;
+    }
+
+    $parsed = isset($edit_where['parsed'])
+        ? $edit_where['parsed']
+        : fb_parse_simple_where($edit_where['where'], table_columns($edit_where['table']));
+    if ($parsed === false) {
+        return $values;
+    }
+
+    $sql = 'SELECT * FROM '.$quoted_table.' WHERE '.$parsed['sql'];
+    $query = fbird_prepare($GLOBALS['dbhandle'], $sql) or fb_error();
+    $res = fbird_execute($query, ...$parsed['params']) or fb_error();
+    if ($row = fbird_fetch_assoc($res, IBASE_FETCH_BLOBS)) {
+        fbird_free_result($res);
+        foreach ($fields as $field) {
+            if (isset($field['comp'])) {
+                $values[] = $field['csource'];
+            } else {
+                $val = $row[$field['name']];
+                if (is_string($val)) {
+                    $val = fb_to_html_charset($val);
+                }
+                $values[] = $val;
+            }
+        }
+    } else {
+        $GLOBALS['fb_error'] = "Query didn't return a result: ".htmlspecialchars($sql, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    }
+    fbird_free_query($query);
+
+    return $values;
+}
+}
+
 
 // Purpose        handling for the navigation elements on the watchtable-panel
 // Author         Lutz Brueckner <irie@gmx.de>
@@ -141,44 +183,3 @@ exit;
 //
 // return the initial field values when editing a dataset
 //
-if (!function_exists('init_edit_values')) {
-function init_edit_values($edit_where, $fields)
-{
-    $values = array();
-
-    $quoted_table = fb_quote_identifier($edit_where['table']);
-    if ($quoted_table === false) {
-        return $values;
-    }
-
-    $parsed = isset($edit_where['parsed'])
-        ? $edit_where['parsed']
-        : fb_parse_simple_where($edit_where['where'], table_columns($edit_where['table']));
-    if ($parsed === false) {
-        return $values;
-    }
-
-    $sql = 'SELECT * FROM '.$quoted_table.' WHERE '.$parsed['sql'];
-    $query = fbird_prepare($GLOBALS['dbhandle'], $sql) or fb_error();
-    $res = fbird_execute($query, ...$parsed['params']) or fb_error();
-    if ($row = fbird_fetch_assoc($res, IBASE_FETCH_BLOBS)) {
-        fbird_free_result($res);
-        foreach ($fields as $field) {
-            if (isset($field['comp'])) {
-                $values[] = $field['csource'];
-            } else {
-                $val = $row[$field['name']];
-                if (is_string($val)) {
-                    $val = fb_to_html_charset($val);
-                }
-                $values[] = $val;
-            }
-        }
-    } else {
-        $GLOBALS['fb_error'] = "Query didn't return a result: ".htmlspecialchars($sql, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    }
-    fbird_free_query($query);
-
-    return $values;
-}
-}

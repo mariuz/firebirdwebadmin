@@ -320,14 +320,15 @@ function remove_edit_panels()
 // determine the name of the panel_array by inquiring the scripts name
 function get_panel_array($script)
 {
-
-    if (strncmp(basename($script), 'data.php', strlen('data.php')) == 0) {
-        $name = 's_data_panels';
-    } elseif (strncmp(basename($script), 'sql.php', strlen('sql.php')) == 0) {
-        $name = 's_sql_panels';
+    $base = basename((string) $script);
+    if ($base === 'data' || strncmp($base, 'data.php', strlen('data.php')) === 0) {
+        return 's_data_panels';
+    }
+    if ($base === 'sql' || strncmp($base, 'sql.php', strlen('sql.php')) === 0) {
+        return 's_sql_panels';
     }
 
-    return $name;
+    return 's_sql_panels';
 }
 
 

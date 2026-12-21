@@ -1,4 +1,27 @@
 <?php
+if (!function_exists('get_iframejob')) {
+function get_iframejob($iframejobs, $key)
+{
+    if (isset($iframejobs[$key])) {
+        return $iframejobs[$key];
+    }
+
+    return  false;
+}
+
+function iframe_content($content, $error)
+{
+    return html_head('FirebirdWebAdmin '.VERSION)
+         ."<body class=\"if\">\n"
+         .($error ? '<p><span class="err">'.$GLOBALS['info_strings']['Error'].':</span> '.fb_escape_html($error)."</p>\n" : '')
+         ."<pre>\n"
+         .fb_escape_html($content)."\n"
+         ."</pre>\n"
+         ."</body>\n"
+         ."</html>\n";
+}
+}
+
 // Purpose        display output for backup, restore, metadata and dbstats processes
 //                ubside of an iframe
 // Author         Lutz Brueckner <irie@gmx.de>
@@ -109,27 +132,4 @@ if ($job = get_iframejob($s_iframejobs, $key)) {
 
     unset($s_iframejobs[$key]);
     globalize_session_vars();
-}
-
-if (!function_exists('get_iframejob')) {
-function get_iframejob($iframejobs, $key)
-{
-    if (isset($iframejobs[$key])) {
-        return $iframejobs[$key];
-    }
-
-    return  false;
-}
-
-function iframe_content($content, $error)
-{
-    return html_head('FirebirdWebAdmin '.VERSION)
-         ."<body class=\"if\">\n"
-         .($error ? '<p><span class="err">'.$GLOBALS['info_strings']['Error'].':</span> '.fb_escape_html($error)."</p>\n" : '')
-         ."<pre>\n"
-         .fb_escape_html($content)."\n"
-         ."</pre>\n"
-         ."</body>\n"
-         ."</html>\n";
-}
 }

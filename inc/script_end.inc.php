@@ -6,6 +6,16 @@
 //                published under the terms of the GNU General Public Licence v.2,
 //                see file LICENCE for details
 
+if (!function_exists('critical_error')) {
+    function critical_error()
+    {
+        return !empty($GLOBALS['error'])
+            || !empty($GLOBALS['fb_error'])
+            || !empty($GLOBALS['php_error'])
+            || !empty($GLOBALS['externcmd']);
+    }
+}
+
 $title = build_title($menu_strings[$s_page]);
 $twigEnv = \FirebirdWebAdmin\View\TwigFactory::create();
 
@@ -140,16 +150,3 @@ if (DEBUG_HTML) {
 }
 
 globalize_session_vars();
-
-//
-// check the global error-variables
-//
-if (!function_exists('critical_error')) {
-    function critical_error()
-    {
-        return !empty($GLOBALS['error'])
-            || !empty($GLOBALS['fb_error'])
-            || !empty($GLOBALS['php_error'])
-            || !empty($GLOBALS['externcmd']);
-    }
-}

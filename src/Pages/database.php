@@ -1,4 +1,32 @@
 <?php
+if (!function_exists('drop_database')) {
+function drop_database($db, $login)
+{
+    $success = '';
+
+    // make a connection to the selected database
+    // or use the global dbhandle if it is the one firebirdwebadmin is currently connected to
+    if ($db['database'] == $login['database']  &&
+        $db['host']  == $login['host']) {
+        $dbh = $GLOBALS['dbhandle'];
+    } else {
+        $db_path = ($db['host'] == '') ? $db['database'] : $db['host'].':'.$db['database'];
+        if (($dbh = fbird_connect($db_path, $db['user'], $db['password'])) == false) {
+            $success = fbird_errmsg();
+        }
+    }
+
+    // drop it if we got a handle
+    if (is_resource($dbh)  &&
+        fbird_drop_db($dbh) == false) {
+        $success = fbird_errmsg();
+        fbird_close($dbh);
+    }
+
+    return $success;
+}
+}
+
 
 // Purpose        do all the tasks concerning databases
 // Author         Lutz Brueckner <irie@gmx.de>
@@ -346,30 +374,3 @@ require './inc/script_end.inc.php';
 // drop the database specified in the 'delete database' panel;
 // return an empty string on success and an error message on failure
 //
-if (!function_exists('drop_database')) {
-function drop_database($db, $login)
-{
-    $success = '';
-
-    // make a connection to the selected database
-    // or use the global dbhandle if it is the one firebirdwebadmin is currently connected to
-    if ($db['database'] == $login['database']  &&
-        $db['host']  == $login['host']) {
-        $dbh = $GLOBALS['dbhandle'];
-    } else {
-        $db_path = ($db['host'] == '') ? $db['database'] : $db['host'].':'.$db['database'];
-        if (($dbh = fbird_connect($db_path, $db['user'], $db['password'])) == false) {
-            $success = fbird_errmsg();
-        }
-    }
-
-    // drop it if we got a handle
-    if (is_resource($dbh)  &&
-        fbird_drop_db($dbh) == false) {
-        $success = fbird_errmsg();
-        fbird_close($dbh);
-    }
-
-    return $success;
-}
-}

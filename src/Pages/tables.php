@@ -1,4 +1,59 @@
 <?php
+if (!function_exists('toggle_all_tables')) {
+function toggle_all_tables($tables, $status)
+{
+    foreach (array_keys($tables) as $name) {
+        if (!$tables[$name]['is_view']) {
+            $tables[$name]['status'] = $status;
+        }
+    }
+
+    return $tables;
+}
+
+function get_column_fk_defs($cname, $iname)
+{
+    global $dbhandle;
+
+    $defs = array('fk_name' => $cname);
+
+    $trans = fbird_trans(TRANS_READ, $dbhandle);
+    $sql = 'SELECT RDB$UPDATE_RULE,'
+                .' RDB$DELETE_RULE'
+           .' FROM RDB$REF_CONSTRAINTS'
+          .' WHERE RDB$CONSTRAINT_NAME=?';
+    $q1 = @fbird_prepare($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = @fbird_execute($q1, (string) $cname) or fb_error(__FILE__, __LINE__, $sql);
+    $row = ($res) ? fbird_fetch_row($res) : false;
+    if ($res) {
+        fbird_free_result($res);
+    }
+    fbird_free_query($q1);
+    $defs['on_update'] = $row ? trim($row[0]) : '';
+    $defs['on_delete'] = $row ? trim($row[1]) : '';
+
+    $sql = 'SELECT I2.RDB$RELATION_NAME,'
+                .' SE.RDB$FIELD_NAME'
+           .' FROM RDB$INDICES I1'
+     .' INNER JOIN RDB$INDICES I2 ON I1.RDB$FOREIGN_KEY=I2.RDB$INDEX_NAME'
+     .' INNER JOIN RDB$INDEX_SEGMENTS SE ON I2.RDB$INDEX_NAME=SE.RDB$INDEX_NAME'
+          .' WHERE I1.RDB$INDEX_NAME=?';
+    $q2 = @fbird_prepare($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
+    $res = @fbird_execute($q2, (string) $iname) or fb_error(__FILE__, __LINE__, $sql);
+    $row = ($res) ? fbird_fetch_row($res) : false;
+    if ($res) {
+        fbird_free_result($res);
+    }
+    fbird_free_query($q2);
+    $defs['fk_table'] = $row ? trim($row[0]) : '';
+    $defs['fk_column'] = $row ? trim($row[1]) : '';
+
+    fbird_commit($trans);
+
+    return $defs;
+}
+}
+
 // File           tables.php / FirebirdWebAdmin
 // Purpose        acting with the tables of the selected database
 // Author         Lutz Brueckner <irie@gmx.de>
@@ -572,57 +627,3 @@ require './inc/script_end.inc.php';
 //
 // mark all tables as opened or closed in $s_tables
 //
-if (!function_exists('toggle_all_tables')) {
-function toggle_all_tables($tables, $status)
-{
-    foreach (array_keys($tables) as $name) {
-        if (!$tables[$name]['is_view']) {
-            $tables[$name]['status'] = $status;
-        }
-    }
-
-    return $tables;
-}
-
-function get_column_fk_defs($cname, $iname)
-{
-    global $dbhandle;
-
-    $defs = array('fk_name' => $cname);
-
-    $trans = fbird_trans(TRANS_READ, $dbhandle);
-    $sql = 'SELECT RDB$UPDATE_RULE,'
-                .' RDB$DELETE_RULE'
-           .' FROM RDB$REF_CONSTRAINTS'
-          .' WHERE RDB$CONSTRAINT_NAME=?';
-    $q1 = @fbird_prepare($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
-    $res = @fbird_execute($q1, (string) $cname) or fb_error(__FILE__, __LINE__, $sql);
-    $row = ($res) ? fbird_fetch_row($res) : false;
-    if ($res) {
-        fbird_free_result($res);
-    }
-    fbird_free_query($q1);
-    $defs['on_update'] = $row ? trim($row[0]) : '';
-    $defs['on_delete'] = $row ? trim($row[1]) : '';
-
-    $sql = 'SELECT I2.RDB$RELATION_NAME,'
-                .' SE.RDB$FIELD_NAME'
-           .' FROM RDB$INDICES I1'
-     .' INNER JOIN RDB$INDICES I2 ON I1.RDB$FOREIGN_KEY=I2.RDB$INDEX_NAME'
-     .' INNER JOIN RDB$INDEX_SEGMENTS SE ON I2.RDB$INDEX_NAME=SE.RDB$INDEX_NAME'
-          .' WHERE I1.RDB$INDEX_NAME=?';
-    $q2 = @fbird_prepare($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
-    $res = @fbird_execute($q2, (string) $iname) or fb_error(__FILE__, __LINE__, $sql);
-    $row = ($res) ? fbird_fetch_row($res) : false;
-    if ($res) {
-        fbird_free_result($res);
-    }
-    fbird_free_query($q2);
-    $defs['fk_table'] = $row ? trim($row[0]) : '';
-    $defs['fk_column'] = $row ? trim($row[1]) : '';
-
-    fbird_commit($trans);
-
-    return $defs;
-}
-}

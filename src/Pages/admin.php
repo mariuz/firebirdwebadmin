@@ -1,4 +1,30 @@
 <?php
+if (!function_exists('get_backup_filename')) {
+function get_backup_filename($pname)
+{
+    if (defined('BACKUP_DIR') && BACKUP_DIR !== '') {
+        return rtrim(BACKUP_DIR, '/\\') . DIRECTORY_SEPARATOR . basename((string) $pname);
+    }
+
+    return (string) $pname;
+}
+
+//
+// return the options for the database statistics selectlist
+//
+function database_statistic_options()
+{
+    $options = array(IBASE_STS_HDR_PAGES => 'header page',
+                     IBASE_STS_DB_LOG => 'log page',
+                     IBASE_STS_DATA_PAGES => 'data pages',
+                     IBASE_STS_IDX_PAGES => 'index leaf pages',
+                     IBASE_STS_SYS_RELATIONS => 'system relations',
+                     );
+
+    return $options;
+}
+}
+
 // Purpose        panels for database administration tasks, gsec, gbak etc.
 // Author         Lutz Brueckner <irie@gmx.de>
 // Copyright      (c) 2000-2006 by Lutz Brueckner,
@@ -344,29 +370,3 @@ $s_page = 'Admin';
 $panels = $s_admin_panels;
 
 require './inc/script_end.inc.php';
-
-if (!function_exists('get_backup_filename')) {
-function get_backup_filename($pname)
-{
-    if (defined('BACKUP_DIR') && BACKUP_DIR !== '') {
-        return rtrim(BACKUP_DIR, '/\\') . DIRECTORY_SEPARATOR . basename((string) $pname);
-    }
-
-    return (string) $pname;
-}
-
-//
-// return the options for the database statistics selectlist
-//
-function database_statistic_options()
-{
-    $options = array(IBASE_STS_HDR_PAGES => 'header page',
-                     IBASE_STS_DB_LOG => 'log page',
-                     IBASE_STS_DATA_PAGES => 'data pages',
-                     IBASE_STS_IDX_PAGES => 'index leaf pages',
-                     IBASE_STS_SYS_RELATIONS => 'system relations',
-                     );
-
-    return $options;
-}
-}

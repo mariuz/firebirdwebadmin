@@ -1,231 +1,4 @@
 <?php
-// File           inc/handle_watchtable.inc.php / FirebirdWebAdmin
-// Purpose        provides the watch table handling for sql.php and data.php
-// Author         Lutz Brueckner <irie@gmx.de>
-// Copyright      (c) 2000-2006 by Lutz Brueckner,
-//                published under the terms of the GNU General Public Licence v.2,
-//                see file LICENCE for details
-
-// initialize $s_tables[] and $s_fields[] if necessary
-$idx = get_panel_index($s_sql_panels, 'tb_watch');
-$parray = get_panel_array($_SERVER['SCRIPT_NAME']);
-if (${$parray}[$idx][2] == 'open' && $s_connected == true && $s_tables_valid == false) {
-    include './inc/get_tables.inc.php';
-    if (get_tables()) {
-        $s_tables_valid = true;
-    }
-}
-
-set_watch_table_title($s_wt['table']);
-
-//
-// the Config link on the Watch Table panel was clicked
-//
-if (isset($_GET['wcfg'])) {
-    $tb_watch_cfg_flag = true;
-}
-
-//
-// the Select button on the Watch Table panel was clicked
-//
-if (isset($_POST['tb_watch_select'])
-    && $_POST['tb_watch_table'] != ''
-    && $_POST['tb_watch_table'] != $s_wt['table']
-    && fb_validate_table_name(get_request_data('tb_watch_table'))
-) {
-    $s_wt['table'] = get_request_data('tb_watch_table');
-    $s_wt['columns'] = set_watch_all();
-    $s_wt['blob_links'] = set_watch_blinks();
-    $s_wt['blob_as'] = set_watch_blobas();
-    $s_wt['start'] = 1;
-    $s_wt['order'] = '';
-    $s_wt['direction'] = 'ASC';
-    $s_wt['delete'] = ($s_login['user'] == 'SYSDBA' || in_array('R', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
-    $s_wt['edit'] = ($s_login['user'] == 'SYSDBA' || in_array('U', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
-    $s_wt['condition'] = '';
-
-    set_watch_table_title($s_wt['table']);
-    $wt_changed = true;
-}
-
-//
-// some attributes are restored from $s_cust['wt']
-//
-if (!empty($s_wt['table']) && $s_wt['columns'] == false && is_array($s_fields[$s_wt['table']])) {
-    $s_wt['columns'] = set_watch_all();
-    $s_wt['blob_links'] = set_watch_blinks();
-    $s_wt['blob_as'] = set_watch_blobas();
-    $s_wt['delete'] = ($s_login['user'] == 'SYSDBA' || in_array('R', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
-    $s_wt['edit'] = ($s_login['user'] == 'SYSDBA' || in_array('U', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
-}
-
-//
-// the Done button on Config Watch Table panel was clicked
-//
-if (isset($_POST['tb_watch_cfg_doit']) && fb_validate_table_name($s_wt['table'])) {
-    $valid_cols = table_columns($s_wt['table']);
-    if (isset($_POST['columns']) && is_array($_POST['columns']) && count($_POST['columns']) > 0) {
-        $filtered_cols = array_values(array_intersect($_POST['columns'], $valid_cols));
-        $s_wt['columns'] = !empty($filtered_cols) ? $filtered_cols : set_watch_all();
-    } else {
-        $s_wt['columns'] = set_watch_all();
-    }
-
-    if (isset($_POST['bloblinks']) && is_array($_POST['bloblinks'])) {
-        $s_wt['blob_links'] = array_values(array_intersect($_POST['bloblinks'], $valid_cols));
-    } else {
-        $s_wt['blob_links'] = array();
-    }
-
-    if (isset($_POST['blobas']) && is_array($_POST['blobas'])) {
-        $s_wt['blob_as'] = $_POST['blobas'];
-    } else {
-        $s_wt['blob_as'] = array();
-    }
-
-    if ((int) $_POST['tb_watch_rows'] != 0) {
-        $s_wt['rows'] = max(1, abs((int) $_POST['tb_watch_rows']));
-    }
-    if ((int) $_POST['tb_watch_start'] != 0) {
-        $s_wt['start'] = max(1, abs((int) $_POST['tb_watch_start']));
-    }
-    if (!empty($_POST['radiobox']) && in_array($_POST['radiobox'], $valid_cols, true)) {
-        $s_wt['order'] = $_POST['radiobox'];
-    } else {
-        $s_wt['order'] = '';
-    }
-    $s_wt['direction'] = $_POST['tb_watch_direction'] == $sql_strings['Asc'] ? 'ASC' : 'DESC';
-    $s_wt['delete'] = $_POST['tb_watch_del'] == 'Yes' ? true : false;
-    $s_wt['edit'] = $_POST['tb_watch_edit'] == 'Yes' ? true : false;
-    $s_wt['tblob_inline'] = $_POST['tb_watch_tblob_inline'] == 'Yes' ? true : false;
-    $s_wt['tblob_chars'] = abs($_POST['tb_watch_tblob_chars']);
-
-    if (isset($_POST['tb_watch_condition'])) {
-        $s_wt['condition'] = get_request_data('tb_watch_condition');
-    }
-    set_watch_table_title($s_wt['table']);
-    $wt_changed = true;
-}
-
-if (isset($wt_changed) && $s_connected == true) {
-
-    // editing/deleting from views is not supported now
-    if ($s_tables[$s_wt['table']]['is_view']) {
-        $s_wt['edit'] = false;
-        $s_wt['delete'] = false;
-        $message = $MESSAGES['NO_VIEW_SUPPORT'];
-    }
-
-    // disable the 'del' and 'edit' links if the user have no remove/update permissions
-    // for the selected table
-    if ($s_wt['delete'] && $s_login['user'] != 'SYSDBA' && !in_array('R', $s_tables[$s_wt['table']]['privileges'])) {
-        $warning = sprintf($WARNINGS['DEL_NO_PERMISSON'], $s_wt['table']);
-        $s_wt['delete'] = false;
-    }
-    if ($s_wt['edit'] && $s_login['user'] != 'SYSDBA' && !in_array('U', $s_tables[$s_wt['table']]['privileges'])) {
-        $warning = sprintf($WARNINGS['EDIT_NO_PERMISSON'], $s_wt['table']);
-        $s_wt['edit'] = false;
-    }
-
-    if ($warning == '') {
-        // for editing or deleting the table must have a primary key or an unique key
-        $have_primary = false;
-        if ($s_wt['edit'] || $s_wt['delete']) {
-            foreach ($s_fields[$s_wt['table']] as $field) {
-                if ((isset($field['primary']) && !empty($field['primary'])) ||
-                    (isset($field['unique']) && !empty($field['unique']))
-                ) {
-                    $have_primary = true;
-                    break;
-                }
-            }
-        }
-
-        // avoid editing of tables without a primary key
-        if (!$have_primary && $s_wt['edit']) {
-            $s_wt['edit'] = false;
-            $warning .= $WARNINGS['CAN_NOT_EDIT_TABLE'];
-        }
-
-        // avoid deleting of tables without a primary key
-        if (!$have_primary && $s_wt['delete']) {
-            $s_wt['delete'] = false;
-            $warning .= $WARNINGS['CAN_NOT_DEL_TABLE'];
-        }
-    }
-
-    // for editing make sure that $s_wt[columns] contains the primary key fields
-    if ($s_wt['edit']) {
-        $add_primary = false;
-        foreach ($s_fields[$s_wt['table']] as $field) {
-            if ((isset($field['primary']) && $field['primary'] == 'Yes') &&
-                (!in_array($field['name'], $wt['columns']))
-            ) {
-                $s_wt['columns'][] = $field['name'];
-                $add_primary = true;
-            }
-        }
-        if ($add_primary) {
-            $message .= $MESSAGES['EDIT_ADD_PRIMARY'];
-        }
-    }
-
-    // get foreign key definititions
-    $s_wt['fks'] = get_foreignkeys($s_wt['table'], 'S');
-
-    // update the customize cookie
-    $s_cust['wt'][$s_login['database']] = array('table' => $s_wt['table'],
-        'start' => $s_wt['start'],
-        'order' => $s_wt['order'],
-        'dir' => $s_wt['direction'], );
-    set_customize_cookie($s_cust);
-
-    // cleanup the watchtable output buffer
-    $s_watch_buffer = '';
-}
-
-// deleting of a row is confirmed
-if (isset($_POST['confirm_yes'])) {
-    if (preg_match('/row([0-9]+)/', $_POST['confirm_subject'], $matches)
-        && isset($s_confirmations['row'][$matches[1]])
-    ) {
-        $instance = $matches[1];
-        $sql = $s_confirmations['row'][$instance]['sql'];
-        if (!empty($s_confirmations['row'][$instance]['params'])) {
-            $query = @fbird_prepare($dbhandle, $sql);
-            if ($query === false || !@fbird_execute($query, ...$s_confirmations['row'][$instance]['params'])) {
-                $fb_error = fbird_errmsg();
-            }
-            if (is_resource($query)) {
-                fbird_free_query($query);
-            }
-        } else {
-            @fbird_query($dbhandle, $sql)
-            or $fb_error = fbird_errmsg();
-        }
-        remove_confirm($instance);
-
-        // cleanup the watchtable output buffer
-        $s_watch_buffer = '';
-    }
-}
-
-// deleting a subject is canceled
-if (isset($_POST['confirm_no'])) {
-    if (preg_match('/row([0-9]+)/', $_POST['confirm_subject'], $matches)) {
-        $instance = $matches[1];
-        remove_confirm($instance);
-    }
-}
-
-if (!empty($s_wt['table'])) {
-
-    if (!empty($s_wt['fks'])) {
-        $js_stack .= js_request_fk();
-    }
-}
-
-// remove the confirm panel
 if (!function_exists('remove_confirm')) {
 function remove_confirm($instance)
 {
@@ -682,3 +455,231 @@ function watchtable_column_options($table, $show_cols, $sort_col, $bloblinks, $b
     echo "</table>\n";
 }
 }
+
+// File           inc/handle_watchtable.inc.php / FirebirdWebAdmin
+// Purpose        provides the watch table handling for sql.php and data.php
+// Author         Lutz Brueckner <irie@gmx.de>
+// Copyright      (c) 2000-2006 by Lutz Brueckner,
+//                published under the terms of the GNU General Public Licence v.2,
+//                see file LICENCE for details
+
+// initialize $s_tables[] and $s_fields[] if necessary
+$idx = get_panel_index($s_sql_panels, 'tb_watch');
+$parray = get_panel_array($_SERVER['SCRIPT_NAME']);
+if (${$parray}[$idx][2] == 'open' && $s_connected == true && $s_tables_valid == false) {
+    include './inc/get_tables.inc.php';
+    if (get_tables()) {
+        $s_tables_valid = true;
+    }
+}
+
+set_watch_table_title($s_wt['table']);
+
+//
+// the Config link on the Watch Table panel was clicked
+//
+if (isset($_GET['wcfg'])) {
+    $tb_watch_cfg_flag = true;
+}
+
+//
+// the Select button on the Watch Table panel was clicked
+//
+if (isset($_POST['tb_watch_select'])
+    && $_POST['tb_watch_table'] != ''
+    && $_POST['tb_watch_table'] != $s_wt['table']
+    && fb_validate_table_name(get_request_data('tb_watch_table'))
+) {
+    $s_wt['table'] = get_request_data('tb_watch_table');
+    $s_wt['columns'] = set_watch_all();
+    $s_wt['blob_links'] = set_watch_blinks();
+    $s_wt['blob_as'] = set_watch_blobas();
+    $s_wt['start'] = 1;
+    $s_wt['order'] = '';
+    $s_wt['direction'] = 'ASC';
+    $s_wt['delete'] = ($s_login['user'] == 'SYSDBA' || in_array('R', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
+    $s_wt['edit'] = ($s_login['user'] == 'SYSDBA' || in_array('U', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
+    $s_wt['condition'] = '';
+
+    set_watch_table_title($s_wt['table']);
+    $wt_changed = true;
+}
+
+//
+// some attributes are restored from $s_cust['wt']
+//
+if (!empty($s_wt['table']) && $s_wt['columns'] == false && is_array($s_fields[$s_wt['table']])) {
+    $s_wt['columns'] = set_watch_all();
+    $s_wt['blob_links'] = set_watch_blinks();
+    $s_wt['blob_as'] = set_watch_blobas();
+    $s_wt['delete'] = ($s_login['user'] == 'SYSDBA' || in_array('R', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
+    $s_wt['edit'] = ($s_login['user'] == 'SYSDBA' || in_array('U', $s_tables[$s_wt['table']]['privileges'])) ? true : false;
+}
+
+//
+// the Done button on Config Watch Table panel was clicked
+//
+if (isset($_POST['tb_watch_cfg_doit']) && fb_validate_table_name($s_wt['table'])) {
+    $valid_cols = table_columns($s_wt['table']);
+    if (isset($_POST['columns']) && is_array($_POST['columns']) && count($_POST['columns']) > 0) {
+        $filtered_cols = array_values(array_intersect($_POST['columns'], $valid_cols));
+        $s_wt['columns'] = !empty($filtered_cols) ? $filtered_cols : set_watch_all();
+    } else {
+        $s_wt['columns'] = set_watch_all();
+    }
+
+    if (isset($_POST['bloblinks']) && is_array($_POST['bloblinks'])) {
+        $s_wt['blob_links'] = array_values(array_intersect($_POST['bloblinks'], $valid_cols));
+    } else {
+        $s_wt['blob_links'] = array();
+    }
+
+    if (isset($_POST['blobas']) && is_array($_POST['blobas'])) {
+        $s_wt['blob_as'] = $_POST['blobas'];
+    } else {
+        $s_wt['blob_as'] = array();
+    }
+
+    if ((int) $_POST['tb_watch_rows'] != 0) {
+        $s_wt['rows'] = max(1, abs((int) $_POST['tb_watch_rows']));
+    }
+    if ((int) $_POST['tb_watch_start'] != 0) {
+        $s_wt['start'] = max(1, abs((int) $_POST['tb_watch_start']));
+    }
+    if (!empty($_POST['radiobox']) && in_array($_POST['radiobox'], $valid_cols, true)) {
+        $s_wt['order'] = $_POST['radiobox'];
+    } else {
+        $s_wt['order'] = '';
+    }
+    $s_wt['direction'] = $_POST['tb_watch_direction'] == $sql_strings['Asc'] ? 'ASC' : 'DESC';
+    $s_wt['delete'] = $_POST['tb_watch_del'] == 'Yes' ? true : false;
+    $s_wt['edit'] = $_POST['tb_watch_edit'] == 'Yes' ? true : false;
+    $s_wt['tblob_inline'] = $_POST['tb_watch_tblob_inline'] == 'Yes' ? true : false;
+    $s_wt['tblob_chars'] = abs($_POST['tb_watch_tblob_chars']);
+
+    if (isset($_POST['tb_watch_condition'])) {
+        $s_wt['condition'] = get_request_data('tb_watch_condition');
+    }
+    set_watch_table_title($s_wt['table']);
+    $wt_changed = true;
+}
+
+if (isset($wt_changed) && $s_connected == true) {
+
+    // editing/deleting from views is not supported now
+    if ($s_tables[$s_wt['table']]['is_view']) {
+        $s_wt['edit'] = false;
+        $s_wt['delete'] = false;
+        $message = $MESSAGES['NO_VIEW_SUPPORT'];
+    }
+
+    // disable the 'del' and 'edit' links if the user have no remove/update permissions
+    // for the selected table
+    if ($s_wt['delete'] && $s_login['user'] != 'SYSDBA' && !in_array('R', $s_tables[$s_wt['table']]['privileges'])) {
+        $warning = sprintf($WARNINGS['DEL_NO_PERMISSON'], $s_wt['table']);
+        $s_wt['delete'] = false;
+    }
+    if ($s_wt['edit'] && $s_login['user'] != 'SYSDBA' && !in_array('U', $s_tables[$s_wt['table']]['privileges'])) {
+        $warning = sprintf($WARNINGS['EDIT_NO_PERMISSON'], $s_wt['table']);
+        $s_wt['edit'] = false;
+    }
+
+    if ($warning == '') {
+        // for editing or deleting the table must have a primary key or an unique key
+        $have_primary = false;
+        if ($s_wt['edit'] || $s_wt['delete']) {
+            foreach ($s_fields[$s_wt['table']] as $field) {
+                if ((isset($field['primary']) && !empty($field['primary'])) ||
+                    (isset($field['unique']) && !empty($field['unique']))
+                ) {
+                    $have_primary = true;
+                    break;
+                }
+            }
+        }
+
+        // avoid editing of tables without a primary key
+        if (!$have_primary && $s_wt['edit']) {
+            $s_wt['edit'] = false;
+            $warning .= $WARNINGS['CAN_NOT_EDIT_TABLE'];
+        }
+
+        // avoid deleting of tables without a primary key
+        if (!$have_primary && $s_wt['delete']) {
+            $s_wt['delete'] = false;
+            $warning .= $WARNINGS['CAN_NOT_DEL_TABLE'];
+        }
+    }
+
+    // for editing make sure that $s_wt[columns] contains the primary key fields
+    if ($s_wt['edit']) {
+        $add_primary = false;
+        foreach ($s_fields[$s_wt['table']] as $field) {
+            if ((isset($field['primary']) && $field['primary'] == 'Yes') &&
+                (!in_array($field['name'], $wt['columns']))
+            ) {
+                $s_wt['columns'][] = $field['name'];
+                $add_primary = true;
+            }
+        }
+        if ($add_primary) {
+            $message .= $MESSAGES['EDIT_ADD_PRIMARY'];
+        }
+    }
+
+    // get foreign key definititions
+    $s_wt['fks'] = get_foreignkeys($s_wt['table'], 'S');
+
+    // update the customize cookie
+    $s_cust['wt'][$s_login['database']] = array('table' => $s_wt['table'],
+        'start' => $s_wt['start'],
+        'order' => $s_wt['order'],
+        'dir' => $s_wt['direction'], );
+    set_customize_cookie($s_cust);
+
+    // cleanup the watchtable output buffer
+    $s_watch_buffer = '';
+}
+
+// deleting of a row is confirmed
+if (isset($_POST['confirm_yes'])) {
+    if (preg_match('/row([0-9]+)/', $_POST['confirm_subject'], $matches)
+        && isset($s_confirmations['row'][$matches[1]])
+    ) {
+        $instance = $matches[1];
+        $sql = $s_confirmations['row'][$instance]['sql'];
+        if (!empty($s_confirmations['row'][$instance]['params'])) {
+            $query = @fbird_prepare($dbhandle, $sql);
+            if ($query === false || !@fbird_execute($query, ...$s_confirmations['row'][$instance]['params'])) {
+                $fb_error = fbird_errmsg();
+            }
+            if (is_resource($query)) {
+                fbird_free_query($query);
+            }
+        } else {
+            @fbird_query($dbhandle, $sql)
+            or $fb_error = fbird_errmsg();
+        }
+        remove_confirm($instance);
+
+        // cleanup the watchtable output buffer
+        $s_watch_buffer = '';
+    }
+}
+
+// deleting a subject is canceled
+if (isset($_POST['confirm_no'])) {
+    if (preg_match('/row([0-9]+)/', $_POST['confirm_subject'], $matches)) {
+        $instance = $matches[1];
+        remove_confirm($instance);
+    }
+}
+
+if (!empty($s_wt['table'])) {
+
+    if (!empty($s_wt['fks'])) {
+        $js_stack .= js_request_fk();
+    }
+}
+
+// remove the confirm panel

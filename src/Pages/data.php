@@ -1,4 +1,22 @@
 <?php
+if (!function_exists('init_enter_values')) {
+function init_enter_values($fields)
+{
+    $values = array();
+    foreach ($fields as $field) {
+        if (isset($field['default'])) {
+            $values[] = $field['dsource'];
+        } elseif (isset($field['comp'])) {
+            $values[] = $field['csource'];
+        } else {
+            $values[] = '';
+        }
+    }
+
+    return $values;
+}
+}
+
 // Purpose        working with data (import/export, type in, ...)
 // Author         Lutz Brueckner <irie@gmx.de>
 // Copyright      (c) 2000-2006 by Lutz Brueckner,
@@ -379,21 +397,3 @@ $s_page = 'Data';
 $panels = $s_data_panels;
 
 require './inc/script_end.inc.php';
-
-if (!function_exists('init_enter_values')) {
-function init_enter_values($fields)
-{
-    $values = array();
-    foreach ($fields as $field) {
-        if (isset($field['default'])) {
-            $values[] = $field['dsource'];
-        } elseif (isset($field['comp'])) {
-            $values[] = $field['csource'];
-        } else {
-            $values[] = '';
-        }
-    }
-
-    return $values;
-}
-}

@@ -1,4 +1,49 @@
 <?php
+if (!function_exists('hex_view')) {
+function hex_view($data)
+{
+    global $s_cust;
+
+    $len = strlen($data);
+    $lines = ceil($len / 16);
+    $offset = $values = $ascii = '';
+    $p = 0;
+    for ($i = 1; $i <= $lines; ++$i) {
+        $offset .= sprintf('%08x', $p);
+
+        for ($j = 0; $j < 16; ++$j) {
+            if ($p > $len - 1) {
+                break;
+            }
+            $values .= sprintf('%02x', ord($data[$p])).'&nbsp;';
+            $ascii  .= hex2ascii($data[$p]);
+            ++$p;
+        }
+
+        $offset .= "<br>\n";
+        $values .= "<br>\n";
+        $ascii  .= "<br>\n";
+    }
+
+    return "<table>\n<tr>\n"
+         ."<td>\n<table>\n<tr>\n<td bgcolor=\"".$s_cust['color']['area']."\" class=\"hex\">\n"
+         .$offset
+         ."</td>\n</tr>\n</table>\n</td>\n"
+         ."<td>\n<table>\n<tr>\n<td class=\"hex\">\n"
+         .$values
+         ."</td>\n</tr>\n</table>\n</td>\n"
+         ."<td>\n<table>\n<tr>\n<td bgcolor=\"".$s_cust['color']['area']."\" class=\"hex\">\n"
+         .$ascii
+         ."</td>\n</tr>\n</table>\n</td>\n"
+         ."</tr>\n</table>\n";
+}
+
+function hex2ascii($val)
+{
+    return (ord($val) > 31  && ord($val) < 128) ? str_replace(' ', '&nbsp;', htmlspecialchars($val)) : '.';
+}
+}
+
 // Purpose        displays the blob specified through the GET-varibles
 // Author         Lutz Brueckner <irie@gmx.de>
 // Copyright      (c) 2000, 2001, 2002, 2003, 2004, 2005 by Lutz Brueckner,
@@ -113,48 +158,3 @@ switch ($blobas) {
 
 echo "</body>\n"
    ."</html>\n";
-
-if (!function_exists('hex_view')) {
-function hex_view($data)
-{
-    global $s_cust;
-
-    $len = strlen($data);
-    $lines = ceil($len / 16);
-    $offset = $values = $ascii = '';
-    $p = 0;
-    for ($i = 1; $i <= $lines; ++$i) {
-        $offset .= sprintf('%08x', $p);
-
-        for ($j = 0; $j < 16; ++$j) {
-            if ($p > $len - 1) {
-                break;
-            }
-            $values .= sprintf('%02x', ord($data[$p])).'&nbsp;';
-            $ascii  .= hex2ascii($data[$p]);
-            ++$p;
-        }
-
-        $offset .= "<br>\n";
-        $values .= "<br>\n";
-        $ascii  .= "<br>\n";
-    }
-
-    return "<table>\n<tr>\n"
-         ."<td>\n<table>\n<tr>\n<td bgcolor=\"".$s_cust['color']['area']."\" class=\"hex\">\n"
-         .$offset
-         ."</td>\n</tr>\n</table>\n</td>\n"
-         ."<td>\n<table>\n<tr>\n<td class=\"hex\">\n"
-         .$values
-         ."</td>\n</tr>\n</table>\n</td>\n"
-         ."<td>\n<table>\n<tr>\n<td bgcolor=\"".$s_cust['color']['area']."\" class=\"hex\">\n"
-         .$ascii
-         ."</td>\n</tr>\n</table>\n</td>\n"
-         ."</tr>\n</table>\n";
-}
-
-function hex2ascii($val)
-{
-    return (ord($val) > 31  && ord($val) < 128) ? str_replace(' ', '&nbsp;', htmlspecialchars($val)) : '.';
-}
-}

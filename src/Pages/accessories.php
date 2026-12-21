@@ -1,4 +1,79 @@
 <?php
+if (!function_exists('drop_generator_pushed')) {
+function drop_generator_pushed()
+{
+    global $generators;
+
+    if (!is_array($generators)) {
+        return false;
+    }
+    foreach ($generators as $idx => $gen) {
+        if (isset($_POST['acc_gen_drop_'.$idx])) {
+            return $gen['name'];
+        }
+    }
+
+    return false;
+}
+
+//
+// return TRUE if one of the Set buttons on the generators panel was pushed
+//
+function set_generator_pushed()
+{
+    global $generators;
+
+    if (!is_array($generators)) {
+        return false;
+    }
+    foreach ($generators as $idx => $gen) {
+        if (isset($_POST['acc_gen_set_'.$idx])) {
+            return $gen['name'];
+        }
+    }
+
+    return false;
+}
+
+//
+// return the index for the generator $name in  the array $generators[]
+// or FALSE if not found
+//
+function get_generator_idx($name)
+{
+    global $generators;
+
+    if (!is_array($generators)) {
+        return false;
+    }
+    foreach ($generators as $idx => $gen) {
+        if ($gen['name'] == $name) {
+            return ($idx);
+        }
+    }
+
+    return false;
+}
+
+function drop_generator($name)
+{
+    global $generators, $dbhandle, $fb_error;
+
+    $lsql = 'DELETE FROM RDB$GENERATORS WHERE RDB$GENERATOR_NAME=?';
+    $query = @fbird_prepare($dbhandle, $lsql);
+    if ($query === false || !@fbird_execute($query, (string) $name)) {
+        $fb_error = fbird_errmsg();
+    } else {
+        // remove the dropped generator from the array
+        $idx = get_generator_idx($name);
+        array_splice($generators, $idx, 1);
+    }
+    if (is_resource($query)) {
+        fbird_free_query($query);
+    }
+}
+}
+
 // Purpose        working with generators, triggers, domains, indexes, views,
 //                stored procedures, user defined functions and exceptions
 // Author         Lutz Brueckner <irie@gmx.de>
@@ -798,77 +873,3 @@ require './inc/script_end.inc.php';
 //
 // return TRUE if one of the Drop buttons on the generators panel was pushed
 //
-if (!function_exists('drop_generator_pushed')) {
-function drop_generator_pushed()
-{
-    global $generators;
-
-    if (!is_array($generators)) {
-        return false;
-    }
-    foreach ($generators as $idx => $gen) {
-        if (isset($_POST['acc_gen_drop_'.$idx])) {
-            return $gen['name'];
-        }
-    }
-
-    return false;
-}
-
-//
-// return TRUE if one of the Set buttons on the generators panel was pushed
-//
-function set_generator_pushed()
-{
-    global $generators;
-
-    if (!is_array($generators)) {
-        return false;
-    }
-    foreach ($generators as $idx => $gen) {
-        if (isset($_POST['acc_gen_set_'.$idx])) {
-            return $gen['name'];
-        }
-    }
-
-    return false;
-}
-
-//
-// return the index for the generator $name in  the array $generators[]
-// or FALSE if not found
-//
-function get_generator_idx($name)
-{
-    global $generators;
-
-    if (!is_array($generators)) {
-        return false;
-    }
-    foreach ($generators as $idx => $gen) {
-        if ($gen['name'] == $name) {
-            return ($idx);
-        }
-    }
-
-    return false;
-}
-
-function drop_generator($name)
-{
-    global $generators, $dbhandle, $fb_error;
-
-    $lsql = 'DELETE FROM RDB$GENERATORS WHERE RDB$GENERATOR_NAME=?';
-    $query = @fbird_prepare($dbhandle, $lsql);
-    if ($query === false || !@fbird_execute($query, (string) $name)) {
-        $fb_error = fbird_errmsg();
-    } else {
-        // remove the dropped generator from the array
-        $idx = get_generator_idx($name);
-        array_splice($generators, $idx, 1);
-    }
-    if (is_resource($query)) {
-        fbird_free_query($query);
-    }
-}
-}
