@@ -5,7 +5,9 @@ parameters:
         - tests/bootstrap.php
     scanDirectories:
         - inc
+        - src
     paths:
+        - src
         - inc
         - tests/Unit
     excludePaths:

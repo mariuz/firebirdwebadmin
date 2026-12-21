@@ -534,10 +534,12 @@ class SecurityTest extends TestCase
         $this->assertStringContainsString('nonce="' . $nonce . '"', csp_nonce_attr());
         $this->assertStringContainsString('nonce="' . $nonce . '"', js_global_variables());
 
+        $csp_header = \FirebirdWebAdmin\Security\Csp::headerValue();
+        $this->assertStringContainsString("script-src 'self' 'nonce-" . $nonce . "';", $csp_header);
+        $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $csp_header);
+        $this->assertStringNotContainsString('https://', $csp_header);
+
         $root = dirname(__DIR__, 2);
-        $functions_src = file_get_contents($root . '/inc/functions.inc.php');
-        $this->assertStringContainsString("script-src 'self' 'nonce-", $functions_src);
-        $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $functions_src);
 
         $files = array_merge(
             glob($root . '/*.php'),

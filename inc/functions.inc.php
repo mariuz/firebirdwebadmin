@@ -198,22 +198,7 @@ function is_number_type($type)
 //
 function build_sql_file($sql)
 {
-
-    $sql = str_replace("\r\n", "\n", $sql);
-    $sql .= "\n";
-    $tmp_dir = rtrim(TMPPATH, '/\\');
-    $tmp_name = @tempnam($tmp_dir, 'fbwa_');
-    if ($tmp_name === false) {
-        $tmp_name = TMPPATH . bin2hex(random_bytes(16)) . '.sql';
-    }
-
-    if ($fp = fopen($tmp_name, 'wb')) {
-        @chmod($tmp_name, 0600);
-        fwrite($fp, $sql);
-        fclose($fp);
-    }
-
-    return $tmp_name;
+    return \FirebirdWebAdmin\Security\ProcessRunner::buildSqlFile((string) $sql, TMPPATH);
 }
 
 
@@ -222,15 +207,11 @@ function build_sql_file($sql)
 //
 function build_isql_exec_spec($args, $user = null, $pw = null)
 {
-    $env = array();
-    if ($user !== null && $user !== '' && !getenv('ISC_USER')) {
-        $env['ISC_USER'] = (string) $user;
-    }
-    if ($pw !== null && $pw !== '' && !getenv('ISC_PASSWORD')) {
-        $env['ISC_PASSWORD'] = (string) $pw;
-    }
-
-    return array($args, $env);
+    return \FirebirdWebAdmin\Security\ProcessRunner::buildIsqlExecSpec(
+        $args,
+        $user !== null ? (string) $user : null,
+        $pw !== null ? (string) $pw : null
+    );
 }
 
 
@@ -286,74 +267,16 @@ function isql_get_metadata($user, $pw, $db, $host)
 
 function exec_command($cmd, $parameters = array(), $stderr = false, $env = array())
 {
-    $bad_binpath_fmt = strip_tags((string) $GLOBALS['ERRORS']['BAD_BINPATH']);
-    if (!is_string($cmd) || !preg_match('/^[a-zA-Z0-9._-]+$/', $cmd)) {
-        return array(array(), sprintf($bad_binpath_fmt, BINPATH . (string) $cmd));
-    }
-
-    $is_windows = (stripos(PHP_OS_FAMILY, 'Win') === 0);
-    $exe_path = BINPATH . $cmd . ($is_windows ? '.exe' : '');
-    if (!is_file($exe_path)) {
-        if ($is_windows || !is_file(BINPATH . $cmd)) {
-            return array(array(), sprintf($bad_binpath_fmt, BINPATH . $cmd));
-        }
-        $exe_path = BINPATH . $cmd;
-    }
-
-    if (!is_array($parameters)) {
-        return array(array(), 'Invalid command arguments');
-    }
-
-    $cmd_array = array($exe_path);
-    foreach ($parameters as $arg) {
-        $cmd_array[] = (string) $arg;
-    }
-
-    if (DEBUG_COMMANDS === true) {
-        $display_cmd = htmlspecialchars(implode(' ', $cmd_array), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $GLOBALS['externcmd'] .= ($GLOBALS['externcmd'] != '') ? '<br>' . $display_cmd : $display_cmd;
-    }
-
-    if (!is_dir(BINPATH)) {
-        return array(array(), $GLOBALS['WARNINGS']['CAN_NOT_ACCESS_DIR']);
-    }
-
-    $proc_env = null;
-    if (is_array($env) && count($env) > 0) {
-        $base_env = getenv();
-        $proc_env = is_array($base_env) ? array_merge($base_env, $env) : $env;
-    }
-
-    $descriptors = array(
-        0 => array('pipe', 'r'),
-        1 => array('pipe', 'w'),
-        2 => array('pipe', 'w'),
+    return \FirebirdWebAdmin\Security\ProcessRunner::run(
+        $cmd,
+        $parameters,
+        BINPATH,
+        (bool) $stderr,
+        is_array($env) ? $env : array(),
+        (string) ($GLOBALS['ERRORS']['BAD_BINPATH'] ?? 'Unable to find the command %s !'),
+        (string) ($GLOBALS['WARNINGS']['CAN_NOT_ACCESS_DIR'] ?? 'Cannot access directory'),
+        defined('DEBUG_COMMANDS') && DEBUG_COMMANDS === true
     );
-
-    $process = @proc_open($cmd_array, $descriptors, $pipes, BINPATH, $proc_env);
-    if (!is_resource($process)) {
-        return array(array(), BINPATH . $cmd . ' could not be executed');
-    }
-
-    fclose($pipes[0]);
-    $stdout = stream_get_contents($pipes[1]);
-    fclose($pipes[1]);
-    $stderr_out = stream_get_contents($pipes[2]);
-    fclose($pipes[2]);
-
-    $retval = proc_close($process);
-
-    $combined = ($stderr && $stderr_out !== '') ? ($stdout . $stderr_out) : $stdout;
-    $out = ($combined === '' || $combined === false)
-        ? array()
-        : preg_split('/\r\n|\r|\n/', rtrim($combined, "\r\n"));
-
-    $err = '';
-    if ($retval != 0 && $retval != 1) {
-        $err = BINPATH . $cmd . ' returned error code ' . $retval;
-    }
-
-    return array($out, $err);
 }
 
 
@@ -513,101 +436,13 @@ function build_coldef($idx, $mode = 'create')
 {
     global $s_coldefs;
 
-    if (!isset($s_coldefs[$idx]['name']))
-        return '';
-
-    $q_name = fb_quote_identifier($s_coldefs[$idx]['name']);
-    if ($q_name === false) {
-        return '';
-    }
-    $sql = "\t" . $q_name . "\t";
-
-    if (isset($s_coldefs[$idx]['domain']) && $s_coldefs[$idx]['domain'] != '') {
-        $q_domain = fb_quote_identifier($s_coldefs[$idx]['domain']);
-        if ($q_domain === false) {
-            return '';
-        }
-        $sql .= $q_domain;
-    } elseif (isset($s_coldefs[$idx]['comp']) && $s_coldefs[$idx]['comp'] != '') {
-        $sql .= 'COMPUTED BY (' . $s_coldefs[$idx]['comp'] . ')';
-    } elseif (isset($s_coldefs[$idx]['type'])) {
-        $dtype = build_datatype($s_coldefs[$idx], 'column', $mode);
-        if ($dtype === '') {
-            return '';
-        }
-        $sql .= $dtype;
-    } else {
+    if (!isset($s_coldefs[$idx]) || !is_array($s_coldefs[$idx])) {
         return '';
     }
 
-    if (isset($s_coldefs[$idx]['default']) && $s_coldefs[$idx]['default'] != '') {
-        $sql .= " DEFAULT " . $s_coldefs[$idx]['default'];
-    }
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
 
-    if (isset($s_coldefs[$idx]['notnull']) && $s_coldefs[$idx]['notnull'] != '') {
-        $sql .= ' NOT null';
-    }
-
-    if (isset($s_coldefs[$idx]['unique']) && $s_coldefs[$idx]['unique'] != '') {
-        $sql .= ' UNIQUE';
-    }
-
-    if (isset($s_coldefs[$idx]['check']) && $s_coldefs[$idx]['check'] != '') {
-        $sql .= ' CHECK (' . $s_coldefs[$idx]['check'] . ')';
-    }
-
-    if ('alter' == $mode && isset($s_coldefs[$idx]['primary'])) {
-        $sql .= ' PRIMARY KEY';
-    }
-
-    $valid_fk_actions = array('NO ACTION', 'CASCADE', 'SET DEFAULT', 'SET NULL');
-
-    if (isset($s_coldefs[$idx]['fk_table']) && $s_coldefs[$idx]['fk_table'] != '') {
-        $q_fk_table = fb_quote_identifier($s_coldefs[$idx]['fk_table']);
-        if ($q_fk_table === false) {
-            return '';
-        }
-
-        if (isset($s_coldefs[$idx]['fk_name']) && $s_coldefs[$idx]['fk_name'] != '') {
-            $q_fk_name = fb_quote_identifier($s_coldefs[$idx]['fk_name']);
-            if ($q_fk_name === false) {
-                return '';
-            }
-            $sql .= ' CONSTRAINT ' . $q_fk_name;
-        }
-
-        $sql .= ' REFERENCES ' . $q_fk_table;
-
-        if (isset($s_coldefs[$idx]['fk_column']) && $s_coldefs[$idx]['fk_column'] != '') {
-            $q_fk_col = fb_quote_identifier($s_coldefs[$idx]['fk_column']);
-            if ($q_fk_col === false) {
-                return '';
-            }
-            $sql .= ' (' . $q_fk_col . ')';
-        }
-
-        if (isset($s_coldefs[$idx]['on_update']) && $s_coldefs[$idx]['on_update'] != '') {
-            $action = strtoupper(trim((string) $s_coldefs[$idx]['on_update']));
-            if (in_array($action, $valid_fk_actions, true)) {
-                $sql .= ' ON UPDATE ' . $action;
-            }
-        }
-
-        if (isset($s_coldefs[$idx]['on_delete']) && $s_coldefs[$idx]['on_delete'] != '') {
-            $action = strtoupper(trim((string) $s_coldefs[$idx]['on_delete']));
-            if (in_array($action, $valid_fk_actions, true)) {
-                $sql .= ' ON DELETE ' . $action;
-            }
-        }
-    }
-
-    if (isset($s_coldefs[$idx]['collate']) && $s_coldefs[$idx]['collate'] != '') {
-        if (fb_is_valid_identifier($s_coldefs[$idx]['collate'])) {
-            $sql .= ' COLLATE ' . $s_coldefs[$idx]['collate'];
-        }
-    }
-
-    return $sql;
+    return \FirebirdWebAdmin\Database\DdlBuilder::buildColumnDef($s_coldefs[$idx], (string) $mode, $dialect);
 }
 
 
@@ -617,64 +452,7 @@ function build_coldef($idx, $mode = 'create')
 //
 function build_datatype($defs, $type = 'column', $mode = 'create')
 {
-    $allowed_datatypes = array(
-        'SMALLINT', 'INTEGER', 'BIGINT', 'INT64', 'INT128', 'FLOAT', 'DOUBLE',
-        'DOUBLE PRECISION', 'BOOLEAN', 'DECFLOAT(16)', 'DECFLOAT(34)', 'DECIMAL',
-        'NUMERIC', 'CHAR', 'CHARACTER', 'VARCHAR', 'DATE', 'TIME',
-        'TIME WITH TIME ZONE', 'TIMESTAMP', 'TIMESTAMP WITH TIME ZONE',
-        'BLOB', 'CSTRING',
-    );
-
-    $datatype = strtoupper(trim((string) ($defs['type'] ?? '')));
-    if (!in_array($datatype, $allowed_datatypes, true)) {
-        return '';
-    }
-
-    $sql = '';
-
-    switch ($datatype) {
-        case 'CHAR':
-        case 'CHARACTER':
-        case 'VARCHAR':
-            $sql .= $datatype;
-            if (isset($defs['size']) && (int) $defs['size'] > 0) {
-                $sql .= ' (' . (int) $defs['size'] . ')';
-            }
-            if (!empty($defs['charset']) && $defs['charset'] != 'NONE' && fb_is_valid_identifier($defs['charset'])) {
-                $sql .= ' CHARACTER SET ' . $defs['charset'];
-            }
-            break;
-        case 'DECIMAL':
-        case 'NUMERIC':
-            $sql .= $datatype;
-            if (isset($defs['prec']) && (int) $defs['prec'] > 0) {
-                $sql .= ' (' . (int) $defs['prec'];
-                if (isset($defs['scale']) && (int) $defs['scale'] > 0)
-                    $sql .= ',' . (int) $defs['scale'];
-                $sql .= ')';
-            }
-            break;
-        case 'BLOB':
-            $sql .= $datatype;
-            if (isset($defs['stype']) && $defs['stype'] !== '') {
-                $stype = trim((string) $defs['stype']);
-                if (preg_match('/^-?[0-9]+$/', $stype) || in_array(strtoupper($stype), array('TEXT', 'BINARY'), true)) {
-                    $sql .= ' SUB_TYPE ' . $stype;
-                }
-            }
-            if (isset($defs['segsize']) && $defs['segsize'] !== '' && (int) $defs['segsize'] > 0)
-                $sql .= ' SEGMENT SIZE ' . (int) $defs['segsize'];
-            if (!empty($defs['charset']) && $defs['charset'] != 'NONE' && fb_is_valid_identifier($defs['charset']))
-                $sql .= ' CHARACTER SET ' . $defs['charset'];
-            break;
-        case 'DOUBLE':
-            $sql .= 'DOUBLE PRECISION';
-            break;
-        default:
-            $sql .= $datatype;
-    }
-
-    return $sql;
+    return is_array($defs) ? \FirebirdWebAdmin\Database\DdlBuilder::buildDatatype($defs) : '';
 }
 
 
@@ -812,18 +590,10 @@ function is_allowed_host($host)
 {
     global $ALLOWED_HOSTS;
 
-    if (!isset($ALLOWED_HOSTS) || !is_array($ALLOWED_HOSTS) || count($ALLOWED_HOSTS) === 0) {
-        return true;
-    }
-
-    $normalized = strtolower(trim((string) $host));
-    foreach ($ALLOWED_HOSTS as $allowed) {
-        if ($normalized === strtolower(trim((string) $allowed))) {
-            return true;
-        }
-    }
-
-    return false;
+    return \FirebirdWebAdmin\Security\PathPolicy::isAllowedHost(
+        $host,
+        (isset($ALLOWED_HOSTS) && is_array($ALLOWED_HOSTS)) ? $ALLOWED_HOSTS : array()
+    );
 }
 
 //
@@ -833,55 +603,11 @@ function is_allowed_db($filename)
 {
     global $ALLOWED_FILES, $ALLOWED_DIRS;
 
-    if (!is_string($filename) || $filename === '' || strpos($filename, "\0") !== false) {
-        return false;
-    }
-
-    $is_win = (stripos(PHP_OS_FAMILY, 'Win') === 0);
-    $cmp_func = $is_win ? 'strcasecmp' : 'strcmp';
-
-    // Resolve realpath for existing files, or parent directory realpath + basename for new files
-    $resolved = @realpath($filename);
-    if ($resolved === false) {
-        $parent = @realpath(dirname($filename));
-        $base = basename($filename);
-        if ($parent !== false && $base !== '' && $base !== '.' && $base !== '..' && !preg_match('#(^|[/\\\\])\.\.([/\\\\]|$)#', $filename)) {
-            $resolved = rtrim($parent, '/\\') . DIRECTORY_SEPARATOR . $base;
-        }
-    }
-
-    if (isset($ALLOWED_FILES) && is_array($ALLOWED_FILES) && count($ALLOWED_FILES) > 0) {
-        foreach ($ALLOWED_FILES as $file) {
-            if ($cmp_func($filename, $file) === 0) {
-                return true;
-            }
-            $allowed_real = @realpath($file);
-            if ($resolved !== false && $allowed_real !== false && $cmp_func($resolved, $allowed_real) === 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    if (isset($ALLOWED_DIRS) && is_array($ALLOWED_DIRS) && count($ALLOWED_DIRS) > 0) {
-        if (preg_match('#(^|[/\\\\])\.\.([/\\\\]|$)#', $filename)) {
-            return false;
-        }
-        $target_dir = ($resolved !== false) ? dirname($resolved) : rtrim(dirname($filename), '/\\');
-        foreach ($ALLOWED_DIRS as $dir) {
-            $allowed_dir = @realpath($dir);
-            if ($allowed_dir === false) {
-                $allowed_dir = rtrim($dir, '/\\');
-            }
-            $allowed_dir = rtrim($allowed_dir, '/\\');
-            if ($cmp_func($target_dir, $allowed_dir) === 0) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    return true;
+    return \FirebirdWebAdmin\Security\PathPolicy::isAllowedDb(
+        $filename,
+        (isset($ALLOWED_FILES) && is_array($ALLOWED_FILES)) ? $ALLOWED_FILES : array(),
+        (isset($ALLOWED_DIRS) && is_array($ALLOWED_DIRS)) ? $ALLOWED_DIRS : array()
+    );
 }
 
 
@@ -1148,11 +874,7 @@ function server_info($server_string)
 //
 function sanitize_export_filename($filename)
 {
-    $name = basename(str_replace(array("\r", "\n", "\0", '\\'), '', (string) $filename));
-    $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $name);
-    $name = ltrim($name, '.');
-
-    return ($name !== '') ? $name : 'export.dat';
+    return \FirebirdWebAdmin\Security\PathPolicy::sanitizeExportFilename($filename);
 }
 
 //
@@ -1179,11 +901,7 @@ function send_export_headers($mimetype, $filename)
 //
 function csp_nonce()
 {
-    if (empty($GLOBALS['fbwa_csp_nonce']) || !is_string($GLOBALS['fbwa_csp_nonce'])) {
-        $GLOBALS['fbwa_csp_nonce'] = base64_encode(random_bytes(16));
-    }
-
-    return $GLOBALS['fbwa_csp_nonce'];
+    return \FirebirdWebAdmin\Security\Csp::nonce();
 }
 
 //
@@ -1191,7 +909,7 @@ function csp_nonce()
 //
 function csp_nonce_attr()
 {
-    return ' nonce="' . htmlspecialchars(csp_nonce(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+    return \FirebirdWebAdmin\Security\Csp::nonceAttr();
 }
 
 function send_http_headers()
@@ -1207,7 +925,7 @@ function send_http_headers()
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'nonce-" . csp_nonce() . "'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; frame-ancestors 'self';");
+    header('Content-Security-Policy: ' . \FirebirdWebAdmin\Security\Csp::headerValue());
     if (fbwa_is_https()) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }
@@ -1221,22 +939,7 @@ function send_http_headers()
 //
 function fbwa_icon($name, $title = '')
 {
-    $safe_title = $title !== '' ? ' title="' . htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"' : '';
-    switch ($name) {
-        case 'chevron-up':
-            $path = '<path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708z"/>';
-            break;
-        case 'chevron-down':
-            $path = '<path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/>';
-            break;
-        case 'cog':
-            $path = '<path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492M5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0"/><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115z"/>';
-            break;
-        default:
-            return '';
-    }
-
-    return '<svg class="fbwa-icon" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"' . $safe_title . '>' . $path . '</svg>';
+    return \FirebirdWebAdmin\View\UiHelper::icon((string) $name, (string) $title);
 }
 
 
@@ -1437,55 +1140,7 @@ function error_handler($errno, $errmsg, $file, $line, $errstack = null)
 //
 function serialize_customize_settings($customize)
 {
-    $fk_lookups = array();
-    if (isset($customize['fk_lookups']) && is_array($customize['fk_lookups'])) {
-        foreach ($customize['fk_lookups'] as $tablename => $table_lookups) {
-            if (!is_string($tablename) || $tablename === '' || !is_array($table_lookups)) {
-                continue;
-            }
-            $clean_table = array();
-            foreach ($table_lookups as $fk_column => $lookup_column) {
-                if (!is_string($fk_column) || $fk_column === '' || !is_string($lookup_column) || $lookup_column === '') {
-                    continue;
-                }
-                $clean_table[$fk_column] = $lookup_column;
-            }
-            if (!empty($clean_table)) {
-                $fk_lookups[$tablename] = $clean_table;
-            }
-        }
-    }
-
-    $wts = array();
-    if (isset($customize['wt']) && is_array($customize['wt'])) {
-        foreach ($customize['wt'] as $database => $wt) {
-            if (!is_string($database) || $database === '' || !is_array($wt)) {
-                continue;
-            }
-            $wts[$database] = array(
-                'table' => isset($wt['table']) ? (string) $wt['table'] : '',
-                'start' => max(1, (int) ($wt['start'] ?? 1)),
-                'order' => isset($wt['order']) ? (string) $wt['order'] : '',
-                'dir' => (strtoupper((string) ($wt['dir'] ?? 'ASC')) === 'DESC') ? 'DESC' : 'ASC',
-            );
-        }
-    }
-
-    $enter = isset($customize['enter']) && is_array($customize['enter']) ? $customize['enter'] : array();
-    $payload = array(
-        'version' => get_customize_cookie_version(),
-        'language' => sanitize_language_name($customize['language'] ?? LANGUAGE),
-        'askdel' => (int) ((bool) ($customize['askdel'] ?? 1)),
-        'enter' => array(
-            'another_row' => !empty($enter['another_row']),
-            'fk_lookup' => !empty($enter['fk_lookup']),
-            'as_new' => !empty($enter['as_new']),
-        ),
-        'fk_lookups' => $fk_lookups,
-        'wt' => $wts,
-    );
-
-    return json_encode($payload, JSON_UNESCAPED_UNICODE);
+    return \FirebirdWebAdmin\Core\CustomizationCookie::serialize(is_array($customize) ? $customize : array(), LANGUAGE);
 }
 
 
@@ -1564,11 +1219,7 @@ function fbwa_start_session()
 //
 function csrf_token()
 {
-    if (empty($_SESSION['s_csrf_token']) || !is_string($_SESSION['s_csrf_token'])) {
-        $_SESSION['s_csrf_token'] = bin2hex(random_bytes(32));
-    }
-
-    return $_SESSION['s_csrf_token'];
+    return \FirebirdWebAdmin\Security\Csrf::token();
 }
 
 //
@@ -1576,7 +1227,7 @@ function csrf_token()
 //
 function csrf_field()
 {
-    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(csrf_token(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . "\">\n";
+    return \FirebirdWebAdmin\Security\Csrf::field();
 }
 
 //
@@ -1584,21 +1235,7 @@ function csrf_field()
 //
 function verify_csrf_token($token = null)
 {
-    if ($token === null) {
-        if (isset($_POST['csrf_token']) && is_string($_POST['csrf_token'])) {
-            $token = $_POST['csrf_token'];
-        } elseif (isset($_SERVER['HTTP_X_CSRF_TOKEN']) && is_string($_SERVER['HTTP_X_CSRF_TOKEN'])) {
-            $token = $_SERVER['HTTP_X_CSRF_TOKEN'];
-        } else {
-            return false;
-        }
-    }
-
-    if (!is_string($token) || $token === '' || empty($_SESSION['s_csrf_token']) || !is_string($_SESSION['s_csrf_token'])) {
-        return false;
-    }
-
-    return hash_equals($_SESSION['s_csrf_token'], $token);
+    return \FirebirdWebAdmin\Security\Csrf::verify(is_string($token) ? $token : null);
 }
 
 //
@@ -1607,27 +1244,9 @@ function verify_csrf_token($token = null)
 //
 function is_sql_command_disabled($sql_cmd, $disabled_list)
 {
-    if (!is_array($disabled_list) || empty($disabled_list) || !is_string($sql_cmd)) {
-        return false;
-    }
-
-    // Strip block comments and line comments, then normalize whitespace
-    $clean = preg_replace('/\/\*.*?\*\//s', ' ', $sql_cmd);
-    $clean = preg_replace('/--[^\r\n]*/', ' ', $clean);
-    $clean = trim(preg_replace('/\s+/', ' ', $clean));
-
-    foreach ($disabled_list as $disable) {
-        $norm_disable = trim(preg_replace('/\s+/', ' ', (string) $disable));
-        if ($norm_disable === '') {
-            continue;
-        }
-        $pattern = '/^' . preg_quote($norm_disable, '/') . '(?:\b|\s|$)/i';
-        if (preg_match($pattern, $clean) === 1) {
-            return $disable;
-        }
-    }
-
-    return false;
+    return is_array($disabled_list)
+        ? \FirebirdWebAdmin\Security\SqlGuard::findDisabledCommand($sql_cmd, $disabled_list)
+        : false;
 }
 
 
@@ -1636,71 +1255,7 @@ function is_sql_command_disabled($sql_cmd, $disabled_list)
 //
 function set_customize_settings($cookie_string)
 {
-    $defaults = get_customize_defaults();
-    if (!is_string($cookie_string) || $cookie_string === '' || strlen($cookie_string) > 32768) {
-        return $defaults;
-    }
-
-    $data = json_decode($cookie_string, true);
-    if (!is_array($data) || !isset($data['version']) || (int) $data['version'] !== get_customize_cookie_version()) {
-        return $defaults;
-    }
-
-    $customize = $defaults;
-
-    if (isset($data['language']) && is_string($data['language'])) {
-        $customize['language'] = sanitize_language_name($data['language']);
-    }
-
-    if (array_key_exists('askdel', $data)) {
-        $customize['askdel'] = (int) ((bool) $data['askdel']);
-    }
-
-    if (isset($data['enter']) && is_array($data['enter'])) {
-        $customize['enter']['another_row'] = !empty($data['enter']['another_row']);
-        $customize['enter']['fk_lookup'] = !empty($data['enter']['fk_lookup']);
-        $customize['enter']['as_new'] = !empty($data['enter']['as_new']);
-    }
-
-    $customize['fk_lookups'] = array();
-    if (isset($data['fk_lookups']) && is_array($data['fk_lookups'])) {
-        foreach ($data['fk_lookups'] as $tindex => $lookups) {
-            if (!is_string($tindex) || $tindex === '' || preg_match('/[\x00-\x1F\x7F]/', $tindex) || !is_array($lookups)) {
-                continue;
-            }
-            foreach ($lookups as $fk_col => $lookup_col) {
-                if (!is_string($fk_col) || $fk_col === '' || !is_string($lookup_col) || $lookup_col === '') {
-                    continue;
-                }
-                if (preg_match('/[\x00-\x1F\x7F]/', $fk_col) || preg_match('/[\x00-\x1F\x7F]/', $lookup_col)) {
-                    continue;
-                }
-                $customize['fk_lookups'][$tindex][$fk_col] = $lookup_col;
-            }
-        }
-    }
-
-    $customize['wt'] = array();
-    if (isset($data['wt']) && is_array($data['wt'])) {
-        foreach ($data['wt'] as $database => $wt) {
-            if (!is_string($database) || $database === '' || preg_match('/[\x00-\x1F\x7F]/', $database) || !is_array($wt)) {
-                continue;
-            }
-            $table = (isset($wt['table']) && is_string($wt['table']) && !preg_match('/[\x00-\x1F\x7F]/', $wt['table'])) ? $wt['table'] : '';
-            $order = (isset($wt['order']) && is_string($wt['order']) && !preg_match('/[\x00-\x1F\x7F]/', $wt['order'])) ? $wt['order'] : '';
-            $dir = (isset($wt['dir']) && is_string($wt['dir']) && strtoupper($wt['dir']) === 'DESC') ? 'DESC' : 'ASC';
-            $start = isset($wt['start']) ? max(1, (int) $wt['start']) : 1;
-
-            $customize['wt'][$database] = array(
-                'table' => $table,
-                'start' => $start,
-                'order' => $order,
-                'dir' => $dir,
-            );
-        }
-    }
-
-    return $customize;
+    return \FirebirdWebAdmin\Core\CustomizationCookie::parse($cookie_string, get_customize_defaults(), LANGUAGE);
 }
 
 
@@ -1710,8 +1265,7 @@ function set_customize_settings($cookie_string)
 //
 function get_customize_cookie_version()
 {
-
-    return 4;
+    return \FirebirdWebAdmin\Core\CustomizationCookie::VERSION;
 }
 
 
@@ -1720,8 +1274,7 @@ function get_customize_cookie_version()
 //
 function get_customize_cookie_name()
 {
-
-    return 'ibwa_customize2';
+    return \FirebirdWebAdmin\Core\CustomizationCookie::NAME;
 }
 
 
@@ -1766,8 +1319,7 @@ function get_customize_defaults($useragent = null)
 //
 function get_customize_languages()
 {
-    return array('Czech', 'Dutch', 'English', 'German', 'Hungarian', 'Japanese', 'Polish', 'Portuguese, Brazilian', 'Romanian',
-                    'Russian', 'Spanish');
+    return \FirebirdWebAdmin\Core\LanguageRegistry::LANGUAGES;
 }
 
 //
@@ -1775,19 +1327,7 @@ function get_customize_languages()
 //
 function get_allowed_language_files()
 {
-    return array(
-        'czech' => 'Czech.inc.php',
-        'dutch' => 'dutch.inc.php',
-        'english' => 'english.inc.php',
-        'german' => 'german.inc.php',
-        'hungarian' => 'hungarian.inc.php',
-        'japanese' => 'japanese.inc.php',
-        'polish' => 'polish.inc.php',
-        'portuguese, brazilian' => 'Portuguese, Brazilian.inc.php',
-        'romanian' => 'Romanian.inc.php',
-        'russian' => 'Russian.inc.php',
-        'spanish' => 'spanish.inc.php',
-    );
+    return \FirebirdWebAdmin\Core\LanguageRegistry::ALLOWED_FILES;
 }
 
 //
@@ -1795,40 +1335,13 @@ function get_allowed_language_files()
 //
 function sanitize_language_name($lang)
 {
-    if (!is_string($lang) || $lang === '') {
-        return LANGUAGE;
-    }
-
-    $allowed = get_allowed_language_files();
-    $key = strtolower(trim($lang));
-    if (isset($allowed[$key])) {
-        return substr($allowed[$key], 0, -8);
-    }
-
-    return LANGUAGE;
+    return \FirebirdWebAdmin\Core\LanguageRegistry::sanitize($lang, LANGUAGE);
 }
 
 // to prevent file not found, case-sensitivity errors, or path traversal
 function get_language_file($path = null, $lang = null)
 {
-    if ($path === null || $path === '') {
-        $path = '.' . DIRECTORY_SEPARATOR . 'lang';
-    }
-    $path = rtrim($path, '/\\');
-
-    if ($lang !== null && is_string($lang) && $lang !== '' && $lang !== '1') {
-        $requested = $lang;
-    } elseif (isset($_SESSION['s_cust']['language']) && is_string($_SESSION['s_cust']['language']) && $_SESSION['s_cust']['language'] !== '' && $_SESSION['s_cust']['language'] !== '1') {
-        $requested = $_SESSION['s_cust']['language'];
-    } else {
-        $requested = LANGUAGE;
-    }
-
-    $allowed = get_allowed_language_files();
-    $key = strtolower(trim($requested));
-    $filename = isset($allowed[$key]) ? $allowed[$key] : (isset($allowed[strtolower(LANGUAGE)]) ? $allowed[strtolower(LANGUAGE)] : 'english.inc.php');
-
-    return $path . DIRECTORY_SEPARATOR . $filename;
+    return \FirebirdWebAdmin\Core\LanguageRegistry::resolvePath($path, $lang, LANGUAGE);
 }
 
 
@@ -1891,11 +1404,7 @@ function identifier_quote($dialect)
 //
 function fb_is_valid_identifier($name)
 {
-    if (!is_string($name) || $name === '' || strlen($name) > 63) {
-        return false;
-    }
-
-    return preg_match('/^[A-Za-z_][A-Za-z0-9_$]*$/', $name) === 1;
+    return \FirebirdWebAdmin\Security\Identifiers::isValid($name);
 }
 
 //
@@ -1903,22 +1412,11 @@ function fb_is_valid_identifier($name)
 //
 function fb_quote_identifier($name, $dialect = null)
 {
-    if (!is_string($name) || $name === '' || strlen($name) > 63) {
-        return false;
-    }
-    if (preg_match('/[\x00-\x1F\x7F]/', $name) === 1) {
-        return false;
-    }
-
     if ($dialect === null) {
         $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
     }
 
-    if ((int) $dialect === 3) {
-        return '"' . str_replace('"', '""', $name) . '"';
-    }
-
-    return fb_is_valid_identifier($name) ? $name : false;
+    return \FirebirdWebAdmin\Security\Identifiers::quote($name, (int) $dialect);
 }
 
 //
@@ -1952,7 +1450,7 @@ function fb_validate_column_name($table, $column)
 //
 function fb_sanitize_order_dir($dir)
 {
-    return (is_string($dir) && strtoupper(trim($dir)) === 'DESC') ? 'DESC' : 'ASC';
+    return \FirebirdWebAdmin\Security\Identifiers::sanitizeOrderDir($dir);
 }
 
 //
@@ -1963,143 +1461,11 @@ function fb_sanitize_order_dir($dir)
 //
 function fb_parse_simple_where($where, $allowed_columns = array(), $dialect = null)
 {
-    if (!is_string($where)) {
-        return false;
+    if ($dialect === null) {
+        $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
     }
 
-    $expr = trim($where);
-    if ($expr === '') {
-        return false;
-    }
-
-    if (preg_match('/^WHERE\s+/i', $expr, $m)) {
-        $expr = substr($expr, strlen($m[0]));
-    }
-
-    $len = strlen($expr);
-    $pos = 0;
-    $clauses = array();
-    $params = array();
-
-    while ($pos < $len) {
-        while ($pos < $len && ctype_space($expr[$pos])) {
-            ++$pos;
-        }
-        if ($pos >= $len) {
-            return false;
-        }
-
-        // Parse column identifier (double-quoted or bare)
-        $col = '';
-        if ($expr[$pos] === '"') {
-            ++$pos;
-            $closed = false;
-            while ($pos < $len) {
-                $ch = $expr[$pos];
-                ++$pos;
-                if ($ch === '"') {
-                    if ($pos < $len && $expr[$pos] === '"') {
-                        $col .= '"';
-                        ++$pos;
-                    } else {
-                        $closed = true;
-                        break;
-                    }
-                } else {
-                    $col .= $ch;
-                }
-            }
-            if (!$closed || $col === '') {
-                return false;
-            }
-        } elseif (preg_match('/\G([A-Za-z_][A-Za-z0-9_$]*)/A', $expr, $m, 0, $pos)) {
-            $col = $m[1];
-            $pos += strlen($col);
-        } else {
-            return false;
-        }
-
-        if (!empty($allowed_columns)) {
-            if (!in_array($col, $allowed_columns, true)) {
-                return false;
-            }
-        } elseif (!fb_is_valid_identifier($col)) {
-            return false;
-        }
-
-        $quoted_col = fb_quote_identifier($col, $dialect);
-        if ($quoted_col === false) {
-            return false;
-        }
-
-        // Expect '='
-        while ($pos < $len && ctype_space($expr[$pos])) {
-            ++$pos;
-        }
-        if ($pos >= $len || $expr[$pos] !== '=') {
-            return false;
-        }
-        ++$pos;
-        while ($pos < $len && ctype_space($expr[$pos])) {
-            ++$pos;
-        }
-        if ($pos >= $len) {
-            return false;
-        }
-
-        // Parse literal value (single-quoted string or numeric literal)
-        if ($expr[$pos] === "'") {
-            ++$pos;
-            $val = '';
-            $closed = false;
-            while ($pos < $len) {
-                $ch = $expr[$pos];
-                ++$pos;
-                if ($ch === "'") {
-                    if ($pos < $len && $expr[$pos] === "'") {
-                        $val .= "'";
-                        ++$pos;
-                    } else {
-                        $closed = true;
-                        break;
-                    }
-                } else {
-                    $val .= $ch;
-                }
-            }
-            if (!$closed) {
-                return false;
-            }
-        } elseif (preg_match('/\G(-?\d+(?:\.\d+)?)/A', $expr, $m, 0, $pos)) {
-            $val = $m[1];
-            $pos += strlen($val);
-        } else {
-            return false;
-        }
-
-        $clauses[] = $quoted_col . ' = ?';
-        $params[] = $val;
-
-        while ($pos < $len && ctype_space($expr[$pos])) {
-            ++$pos;
-        }
-        if ($pos >= $len) {
-            break;
-        }
-
-        // Only allow AND between equality predicates
-        if (preg_match('/\GAND\s+/Ai', $expr, $m, 0, $pos)) {
-            $pos += strlen($m[0]);
-        } else {
-            return false;
-        }
-    }
-
-    if (empty($clauses)) {
-        return false;
-    }
-
-    return array('sql' => implode(' AND ', $clauses), 'params' => $params);
+    return \FirebirdWebAdmin\Security\WhereParser::parse($where, is_array($allowed_columns) ? $allowed_columns : array(), (int) $dialect);
 }
 
 
@@ -2114,42 +1480,12 @@ function fb_escape_string($str)
 //
 function fb_to_html_charset($str, $fb_charset = null)
 {
-    if (!is_string($str) || $str === '') {
-        return $str;
-    }
-
-    $target = !empty($GLOBALS['charset']) ? $GLOBALS['charset'] : 'UTF-8';
+    $target = !empty($GLOBALS['charset']) ? (string) $GLOBALS['charset'] : 'UTF-8';
     if ($fb_charset === null) {
-        $fb_charset = isset($GLOBALS['s_login']['charset']) ? $GLOBALS['s_login']['charset'] : '';
+        $fb_charset = isset($GLOBALS['s_login']['charset']) ? (string) $GLOBALS['s_login']['charset'] : '';
     }
 
-    $fb_key = strtoupper(trim((string) $fb_charset));
-    if ($fb_key === 'OCTETS') {
-        return $str;
-    }
-
-    $src_encoding = function_exists('firebird_charset_to_php_encoding')
-        ? firebird_charset_to_php_encoding($fb_key)
-        : null;
-
-    if ($src_encoding !== null) {
-        if (strcasecmp($src_encoding, $target) === 0 || strcasecmp($src_encoding, 'ASCII') === 0) {
-            return $str;
-        }
-        return convert_charset_string($str, $src_encoding, $target);
-    }
-
-    // For NONE or unset connection charset: preserve valid UTF-8, otherwise decode legacy Windows-1252
-    if (strcasecmp($target, 'UTF-8') === 0) {
-        $is_utf8 = function_exists('mb_check_encoding')
-            ? mb_check_encoding($str, 'UTF-8')
-            : (preg_match('//u', $str) === 1);
-        if (!$is_utf8) {
-            return convert_charset_string($str, 'Windows-1252', 'UTF-8');
-        }
-    }
-
-    return $str;
+    return \FirebirdWebAdmin\Database\Charset::toHtml($str, $fb_charset, $target);
 }
 
 //
@@ -2157,24 +1493,12 @@ function fb_to_html_charset($str, $fb_charset = null)
 //
 function html_to_fb_charset($str, $fb_charset = null)
 {
-    if (!is_string($str) || $str === '') {
-        return $str;
-    }
-
-    $source = !empty($GLOBALS['charset']) ? $GLOBALS['charset'] : 'UTF-8';
+    $source = !empty($GLOBALS['charset']) ? (string) $GLOBALS['charset'] : 'UTF-8';
     if ($fb_charset === null) {
-        $fb_charset = isset($GLOBALS['s_login']['charset']) ? $GLOBALS['s_login']['charset'] : '';
+        $fb_charset = isset($GLOBALS['s_login']['charset']) ? (string) $GLOBALS['s_login']['charset'] : '';
     }
 
-    $target_encoding = function_exists('firebird_charset_to_php_encoding')
-        ? firebird_charset_to_php_encoding($fb_charset)
-        : null;
-
-    if ($target_encoding === null || strcasecmp($target_encoding, $source) === 0 || strcasecmp($target_encoding, 'ASCII') === 0) {
-        return $str;
-    }
-
-    return convert_charset_string($str, $source, $target_encoding);
+    return \FirebirdWebAdmin\Database\Charset::fromHtml($str, $fb_charset, $source);
 }
 
 //
@@ -2182,31 +1506,7 @@ function html_to_fb_charset($str, $fb_charset = null)
 //
 function convert_charset_string($str, $from, $to)
 {
-    if (strcasecmp($from, $to) === 0) {
-        return $str;
-    }
-
-    if (function_exists('mb_convert_encoding')) {
-        $supported = array_map('strtoupper', mb_list_encodings());
-        if (in_array(strtoupper($from), $supported, true) && in_array(strtoupper($to), $supported, true)) {
-            $converted = @mb_convert_encoding($str, $to, $from);
-            if ($converted !== false) {
-                return $converted;
-            }
-        }
-    }
-
-    if (function_exists('iconv')) {
-        $converted = @iconv($from, $to . '//TRANSLIT//IGNORE', $str);
-        if ($converted === false) {
-            $converted = @iconv($from, $to . '//IGNORE', $str);
-        }
-        if ($converted !== false) {
-            return $converted;
-        }
-    }
-
-    return $str;
+    return \FirebirdWebAdmin\Database\Charset::convert((string) $str, (string) $from, (string) $to);
 }
 
 //
@@ -2214,10 +1514,12 @@ function convert_charset_string($str, $from, $to)
 //
 function fb_escape_html($str, $fb_charset = null)
 {
-    $converted = fb_to_html_charset((string) $str, $fb_charset);
-    $encoding = !empty($GLOBALS['charset']) ? $GLOBALS['charset'] : 'UTF-8';
+    $encoding = !empty($GLOBALS['charset']) ? (string) $GLOBALS['charset'] : 'UTF-8';
+    if ($fb_charset === null) {
+        $fb_charset = isset($GLOBALS['s_login']['charset']) ? (string) $GLOBALS['s_login']['charset'] : '';
+    }
 
-    return htmlspecialchars($converted, ENT_QUOTES | ENT_SUBSTITUTE, $encoding);
+    return \FirebirdWebAdmin\Database\Charset::escapeHtml($str, $fb_charset, $encoding);
 }
 
 //
@@ -2225,22 +1527,7 @@ function fb_escape_html($str, $fb_charset = null)
 //
 function is_text_blob_content($content)
 {
-    if (!is_string($content)) {
-        return false;
-    }
-    if ($content === '') {
-        return true;
-    }
-    // NUL bytes indicate binary content
-    if (strpos($content, "\0") !== false) {
-        return false;
-    }
-    // Reject non-whitespace ASCII control characters (0x01-0x08, 0x0B, 0x0C, 0x0E-0x1F)
-    if (preg_match('/[\x01-\x08\x0B\x0C\x0E-\x1F]/', $content) === 1) {
-        return false;
-    }
-
-    return true;
+    return \FirebirdWebAdmin\Database\Charset::isTextBlob($content);
 }
 
 //
@@ -2249,125 +1536,7 @@ function is_text_blob_content($content)
 //
 function split_sql_statements($sql_script)
 {
-    $statements = array();
-    $term = ';';
-    $buffer = '';
-    $len = strlen($sql_script);
-    $i = 0;
-
-    while ($i < $len) {
-        // When at the start of a statement (or only comments so far), skip leading whitespace
-        if ($buffer === '' || is_sql_comments_only($buffer)) {
-            while ($i < $len && ctype_space($sql_script[$i])) {
-                ++$i;
-            }
-            if ($i >= $len) {
-                break;
-            }
-
-            // Check for SET TERM <new_term> <old_term> directive at statement start
-            $remaining = substr($sql_script, $i);
-            $term_quoted = preg_quote($term, '/');
-            if (preg_match('/^SET\s+TERM\s+(\S+)\s+' . $term_quoted . '/i', $remaining, $matches)
-                || preg_match('/^SET\s+TERM\s+(\S+?)' . $term_quoted . '/i', $remaining, $matches)) {
-                $term = $matches[1];
-                $buffer = '';
-                $i += strlen($matches[0]);
-                continue;
-            }
-        }
-
-        $ch = $sql_script[$i];
-        $next = ($i + 1 < $len) ? $sql_script[$i + 1] : '';
-
-        // Single-line comment: -- ... \n
-        if ($ch === '-' && $next === '-') {
-            $newline = strpos($sql_script, "\n", $i);
-            if ($newline === false) {
-                $buffer .= substr($sql_script, $i);
-                $i = $len;
-            } else {
-                $buffer .= substr($sql_script, $i, $newline - $i + 1);
-                $i = $newline + 1;
-            }
-            continue;
-        }
-
-        // Block comment: /* ... */
-        if ($ch === '/' && $next === '*') {
-            $end_comment = strpos($sql_script, '*/', $i + 2);
-            if ($end_comment === false) {
-                $buffer .= substr($sql_script, $i);
-                $i = $len;
-            } else {
-                $buffer .= substr($sql_script, $i, $end_comment - $i + 2);
-                $i = $end_comment + 2;
-            }
-            continue;
-        }
-
-        // Single-quoted string literal ('...') with '' escaping
-        if ($ch === "'") {
-            $buffer .= $ch;
-            ++$i;
-            while ($i < $len) {
-                $c = $sql_script[$i];
-                $buffer .= $c;
-                ++$i;
-                if ($c === "'") {
-                    if ($i < $len && $sql_script[$i] === "'") {
-                        $buffer .= "'";
-                        ++$i;
-                    } else {
-                        break;
-                    }
-                }
-            }
-            continue;
-        }
-
-        // Double-quoted identifier ("...") with "" escaping
-        if ($ch === '"') {
-            $buffer .= $ch;
-            ++$i;
-            while ($i < $len) {
-                $c = $sql_script[$i];
-                $buffer .= $c;
-                ++$i;
-                if ($c === '"') {
-                    if ($i < $len && $sql_script[$i] === '"') {
-                        $buffer .= '"';
-                        ++$i;
-                    } else {
-                        break;
-                    }
-                }
-            }
-            continue;
-        }
-
-        // Check for current statement terminator
-        $term_len = strlen($term);
-        if ($term_len > 0 && substr($sql_script, $i, $term_len) === $term) {
-            $stmt = trim($buffer);
-            if ($stmt !== '' && !is_sql_comments_only($stmt)) {
-                $statements[] = $stmt;
-            }
-            $buffer = '';
-            $i += $term_len;
-            continue;
-        }
-
-        $buffer .= $ch;
-        ++$i;
-    }
-
-    $stmt = trim($buffer);
-    if ($stmt !== '' && !is_sql_comments_only($stmt)) {
-        $statements[] = $stmt;
-    }
-
-    return $statements;
+    return \FirebirdWebAdmin\Database\SqlSplitter::split((string) $sql_script);
 }
 
 //
@@ -2375,10 +1544,7 @@ function split_sql_statements($sql_script)
 //
 function is_sql_comments_only($sql)
 {
-    $stripped = preg_replace('/\/\*.*?\*\//s', '', $sql);
-    $stripped = preg_replace('/--[^\r\n]*/', '', $stripped);
-
-    return trim($stripped) === '';
+    return \FirebirdWebAdmin\Database\SqlSplitter::isCommentsOnly((string) $sql);
 }
 
 

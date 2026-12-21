@@ -21,6 +21,7 @@ services:
       - "127.0.0.1:8080:80"
     volumes:
       - .:/var/www/html
+      - /var/www/html/vendor
     depends_on:
       - firebird
     healthcheck:

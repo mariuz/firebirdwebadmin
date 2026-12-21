@@ -418,17 +418,7 @@ function export_csv_data($export)
 //
 function sanitize_csv_formula($value)
 {
-    $str = (string) $value;
-    if ($str === '' || is_numeric($str)) {
-        return $str;
-    }
-
-    $first = $str[0];
-    if ($first === '=' || $first === '+' || $first === '-' || $first === '@' || $first === "\t" || $first === "\r") {
-        return "'" . $str;
-    }
-
-    return $str;
+    return \FirebirdWebAdmin\Database\CsvSanitizer::sanitizeFormula($value);
 }
 
 //

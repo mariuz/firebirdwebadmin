@@ -20,11 +20,8 @@ if (!defined('IBASE_FETCH_BLOBS')) {
     define('IBASE_FETCH_BLOBS', 1);
 }
 
-// Load Composer autoloader if present
-$autoload = __DIR__ . '/../vendor/autoload.php';
-if (file_exists($autoload)) {
-    require_once $autoload;
-}
+// Load Composer or fallback PSR-4 autoloader for FirebirdWebAdmin\
+require_once __DIR__ . '/../src/autoload.php';
 
 // Load project files manually in correct order after constants are defined
 require_once __DIR__ . '/../inc/configuration.inc.php';

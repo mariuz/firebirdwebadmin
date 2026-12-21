@@ -1,0 +1,7 @@
+{% for alert in alerts|default([]) %}
+<div class="alert alert-{{ alert.type|default('info') }} alert-dismissible fade show" role="alert">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    <strong>{{ alert.title }}:</strong>
+    <div>{{ alert.body|nl2br }}</div>
+</div>
+{% endfor %}

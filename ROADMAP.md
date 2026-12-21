@@ -126,3 +126,20 @@ Add automated PHP static analysis, optimize CI workflow concurrency, document th
 - [x] **Optimize CI Concurrency & Polish Screenshot/Error Output**
   - Add `concurrency` groups with `cancel-in-progress: true` to `phpunit.yml`, `playwright.yml`, and `codeql.yml` so rapid pushes never pile up stale queued runs.
   - Strip legacy `<b>` tags from `BAD_BINPATH` in `exec_command()` so HTML-escaped error banners render cleanly, and wait for Bootstrap 5 modal fade-in completion before capturing `02-settings-modal.png`.
+
+---
+
+## Phase 7 — v4.0 Micro-Framework Rearchitecture (Slim 4 + Twig 3 + PSR-4 `src/`)
+
+Staged strangler-fig migration from procedural PHP + global session soup to a clean, modular Slim 4 + Twig 3 application while keeping all CI tests green at every stage.
+
+- [x] **Stage 1 — Foundation, PSR-4 `src/` Core & Twig Base Layout**
+  - Add `slim/slim`, `slim/psr7`, and `twig/twig` to `composer.json` with PSR-4 `FirebirdWebAdmin\` autoloading (`src/`), update Docker/Compose to bundle Composer runtime dependencies, and block direct HTTP access to `src/` & `templates/` in `.htaccess`.
+  - Extract `inc/functions.inc.php` monolith responsibilities into cohesive classes: `src/Security/` (`Csrf`, `Csp`, `Identifiers`, `WhereParser`, `SqlGuard`, `ProcessRunner`, `PathPolicy`), `src/Database/` (`Charset`, `SqlSplitter`, `DdlBuilder`, `CsvSanitizer`), `src/Core/` (`CustomizationCookie`, `LanguageRegistry`), and `src/View/` (`TwigFactory`, `UiHelper`).
+  - Introduce Slim 4 bootstrap (`src/AppFactory.php`), PSR-15 security headers & CSRF middleware (`src/Middleware/`), and Bootstrap 5 Twig 3 base templates (`templates/layout.html.twig`, `templates/partials/*.html.twig`), delegating legacy `inc/` helpers to `src/` (-834 LOC from `inc/functions.inc.php`).
+  - Expand PHPStan (`phpstan.neon`) and PHPUnit (`tests/Unit/ArchitectureTest.php`) to analyze and test `src/` directly.
+- [ ] **Stage 2 — Slim 4 Front-Controller, Session Service & Page Controllers**
+  - Replace `localize_session_vars()` / `globalize_session_vars()` with typed `SessionStore` and `FirebirdConnection` services.
+  - Port the 14 root scripts (`database.php`, `sql.php`, `tables.php`, `data.php`, `accessories.php`, `user.php`, `admin.php`, `settings.php`, `logout.php`, `toggle_fold_panel.php`, `watchtable.php`, `showblob.php`, `showimage.php`, `iframe_content.php`) and AJAX RPCs to Slim 4 controllers under `src/Controller/`.
+- [ ] **Stage 3 — Full Twig Template Migration & Legacy Cleanup (`v4.0.0`)**
+  - Migrate all remaining `panels/*.php` templates to Twig 3 (`templates/panels/`), remove legacy procedural `inc/*.inc.php` shims and `views/*.php`, raise PHPStan level, and tag `v4.0.0`.

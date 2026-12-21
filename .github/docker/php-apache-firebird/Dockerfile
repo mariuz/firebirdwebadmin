@@ -6,6 +6,7 @@ ARG PHP_FIREBIRD_VERSION=v6.1.1
 RUN apt-get update && apt-get install -y \
     firebird-dev \
     git \
+    unzip \
     autoconf \
     build-essential \
     && git clone --branch ${PHP_FIREBIRD_VERSION} --depth 1 https://github.com/FirebirdSQL/php-firebird.git /tmp/php-firebird \
@@ -20,6 +21,12 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /tmp/php-firebird \
     && apt-get purge -y --auto-remove git autoconf build-essential \
     && rm -rf /var/lib/apt/lists/*
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /var/www/html
+COPY composer.json /var/www/html/composer.json
+COPY src/ /var/www/html/src/
+RUN composer install --no-dev --prefer-dist --no-progress --no-interaction --optimize-autoloader
 
 RUN { \
     echo 'error_reporting = E_ALL'; \

@@ -14,6 +14,8 @@
 
 define('VERSION', '3.7.0');
 
+require_once dirname(__DIR__) . '/src/autoload.php';
+
 define('BINPATH', '/usr/sbin/');           // path to the interbase tools (isql, etc.)
 
 define('TMPPATH', '/tmp/');                        // write temporary files here,

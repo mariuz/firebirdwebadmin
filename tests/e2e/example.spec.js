@@ -163,12 +163,16 @@ test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF prote
     const removedJquery = await request.get('/assets/lib/jquery/jquery-3.7.1.min.js');
     expect(removedJquery.status()).toBe(404);
 
-    // Internal files and templates must be blocked from direct HTTP access
-    const blockedDebug = await request.get('/inc/display_variable.php');
-    expect(blockedDebug.status()).toBe(403);
-
-    const blockedPanel = await request.get('/panels/db_login.php');
-    expect(blockedPanel.status()).toBe(403);
+    // Internal files, PSR-4 source, Twig templates, and legacy panels must be blocked from direct HTTP access
+    for (const blockedPath of [
+        '/inc/display_variable.php',
+        '/panels/db_login.php',
+        '/src/AppFactory.php',
+        '/templates/layout.html.twig',
+    ]) {
+        const res = await request.get(blockedPath);
+        expect(res.status()).toBe(403);
+    }
 
     // XHR RPC server rejects GET and missing CSRF token on POST
     const blockedXhrGet = await request.get('/inc/xml_http_request_server.php?f=sql_buffer&p0=0');

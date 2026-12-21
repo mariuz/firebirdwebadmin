@@ -1,0 +1,37 @@
+<nav class="navbar navbar-expand-lg navbar-light bg-light border-bottom fixed-top">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-semibold" href="database.php">FirebirdWebAdmin</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div id="navbar" class="collapse navbar-collapse">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                {% for item in nav_items|default([]) %}
+                <li class="nav-item">
+                    <a class="nav-link menu-link{% if active_page == item.key %} active fw-semibold{% endif %}"{% if active_page == item.key %} aria-current="page"{% endif %} href="{{ item.href }}">{{ item.label }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+
+            {% if connected %}
+            <ul class="navbar-nav ms-auto navbar-right">
+                <li class="nav-item dropdown">
+                    <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown" role="button" aria-expanded="false">{{ login.user }}</a>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        {% if login.role is not empty %}
+                        <li><h6 class="dropdown-header">{{ labels.role|default('Role') }}:</h6></li>
+                        <li><span class="dropdown-item-text">{{ login.role }}</span></li>
+                        {% endif %}
+                        <li><h6 class="dropdown-header">{{ labels.host|default('Host') }}:</h6></li>
+                        <li><span class="dropdown-item-text">{{ login.host }}</span></li>
+                        <li><h6 class="dropdown-header">{{ labels.database|default('Database') }}:</h6></li>
+                        <li><span class="dropdown-item-text">{{ login.database }}</span></li>
+                        <li><hr class="dropdown-divider"></li>
+                        <li><a class="dropdown-item" href="logout.php?csrf={{ csrf_token()|url_encode }}">{{ labels.logout|default('Logout') }}</a></li>
+                    </ul>
+                </li>
+            </ul>
+            {% endif %}
+        </div>
+    </div>
+</nav>

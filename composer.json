@@ -4,7 +4,10 @@
     "type": "project",
     "license": "GPL-2.0-only",
     "require": {
-        "php": ">=8.3"
+        "php": ">=8.3",
+        "slim/slim": "^4.14",
+        "slim/psr7": "^1.7",
+        "twig/twig": "^3.14"
     },
     "suggest": {
         "ext-interbase": "Required Firebird PHP driver (FirebirdSQL/php-firebird >= 6.1)",
@@ -16,5 +19,8 @@
         "phpstan/phpstan": "^2.1"
     },
     "autoload": {
+        "psr-4": {
+            "FirebirdWebAdmin\\": "src/"
+        }
     }
 }
