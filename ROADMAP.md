@@ -99,5 +99,14 @@ Strengthen remaining defense-in-depth boundaries, structured serialization, DDL 
   - Replaced all inline `onClick`/`onChange` attributes and `javascript:` URIs across `inc/`, `panels/`, and `showblob.php` with `data-action` attributes and central event delegation in `js/miscellaneous.js`.
   - Removed legacy `with`/`eval` from `js_checkColConstraint()` and fixed `panels/tb_show.php` form CSRF token rendering.
   - Added per-request cryptographic CSP nonces (`csp_nonce()`, `csp_nonce_attr()`) and dropped `'unsafe-inline'` from CSP `script-src`, verified by both PHPUnit and Playwright E2E regression tests.
-- [ ] **Future UI Modernization (P5)**
-  - Evaluate bundling frontend assets locally and upgrading Bootstrap 3 → 5.
+---
+
+## Phase 5 — Self-Hosted Assets & UI Modernization (P4)
+
+Eliminate external CDN runtime dependencies for air-gapped/intranet deployments and modernize the frontend stack.
+
+- [x] **Bundle Frontend Assets Locally & Enforce Pure `'self'` CSP (`CWE-829`)**
+  - Bundled SHA-384 verified Bootstrap 3.4.1 (CSS, JS, and Glyphicons fonts), jQuery 3.7.1, and CodeMirror 5.52.0 locally under `assets/lib/` so FirebirdWebAdmin works 100% offline with zero third-party runtime CDN requests.
+  - Tightened `Content-Security-Policy` to pure `'self'` + per-request script nonces (zero external hosts in `script-src`, `style-src`, or `font-src`), and configured CodeQL to ignore vendored files under `assets/lib`.
+- [ ] **Upgrade Bootstrap 3 → 5 & Modernize Panel Layouts**
+  - Migrate `.panel`, `.navbar-default`, `.form-horizontal`, `.glyphicon`, and `data-toggle`/`data-target` markup across `views/` and `panels/` to Bootstrap 5 (removing jQuery dependency).

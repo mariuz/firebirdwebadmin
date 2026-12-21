@@ -88,8 +88,19 @@ test('security headers, template guards, and CSRF protection are enforced', asyn
     const csp = headers['content-security-policy'];
     expect(csp).toContain("default-src 'self'");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+'/);
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+';/);
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
+    expect(csp).not.toContain('https://');
+
+    // Bundled self-hosted frontend assets are served locally with HTTP 200
+    for (const asset of [
+        '/assets/lib/bootstrap/css/bootstrap.min.css',
+        '/assets/lib/jquery/jquery-3.7.1.min.js',
+        '/assets/lib/codemirror/codemirror.min.js',
+    ]) {
+        const assetRes = await request.get(asset);
+        expect(assetRes.status()).toBe(200);
+    }
 
     // Internal files and templates must be blocked from direct HTTP access
     const blockedDebug = await request.get('/inc/display_variable.php');

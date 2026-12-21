@@ -312,8 +312,8 @@ class SecurityTest extends TestCase
 
         $head = html_head('Test </title><script>alert(1)</script>');
         $this->assertStringNotContainsString('</title><script>', $head);
-        $this->assertStringContainsString('https://cdn.jsdelivr.net/npm/bootstrap@3.4.1/', $head);
-        $this->assertStringContainsString('https://code.jquery.com/jquery-3.7.1.min.js', $head);
+        $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $head);
+        $this->assertStringContainsString('./assets/lib/jquery/jquery-3.7.1.min.js', $head);
     }
 
     public function testSanitizeExportFilenamePreventsHeaderAndPathInjection()
@@ -445,23 +445,38 @@ class SecurityTest extends TestCase
         $this->assertEquals('"NULL";', csv_value(null, false, 'nonnum', '"', '"', 'NULL', ';'));
     }
 
-    public function testExternalCdnAssetsUseVerifiedSriIntegrityHashes()
+    public function testFrontendAssetsAreSelfHostedWithStrictSelfCsp()
     {
         $root = dirname(__DIR__, 2);
         $sources = [
             'views/header.php' => file_get_contents($root . '/views/header.php'),
             'views/footer.php' => file_get_contents($root . '/views/footer.php'),
-            'html_head()' => html_head('SRI Check'),
+            'html_head()' => html_head('Self-hosted Asset Check'),
         ];
 
+        $forbidden_cdns = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'code.jquery.com', 'oss.maxcdn.com'];
         foreach ($sources as $label => $html) {
-            $this->assertStringNotContainsString('oss.maxcdn.com', $html, "Legacy IE8 shim found in $label");
-            preg_match_all('/<(?:script|link)\b[^>]+https:\/\/[^>]+>/i', $html, $matches);
-            $this->assertNotEmpty($matches[0], "Expected CDN asset tags in $label");
-            foreach ($matches[0] as $tag) {
-                $this->assertStringContainsString('integrity="sha384-', $tag, "Missing SRI integrity on tag in $label: $tag");
-                $this->assertStringContainsString('crossorigin="anonymous"', $tag, "Missing crossorigin on tag in $label: $tag");
+            foreach ($forbidden_cdns as $cdn) {
+                $this->assertStringNotContainsString($cdn, $html, "External CDN $cdn still referenced in $label");
             }
+
+            preg_match_all('/(?:src|href)="(\.\/assets\/lib\/[^"]+)"/i', $html, $matches);
+            $this->assertNotEmpty($matches[1], "Expected local assets/lib/ references in $label");
+            foreach ($matches[1] as $rel_path) {
+                $full = $root . '/' . ltrim($rel_path, './');
+                $this->assertFileExists($full, "Missing bundled asset $rel_path referenced in $label");
+            }
+        }
+
+        // Verify Bootstrap Glyphicons fonts are bundled alongside bootstrap.min.css
+        foreach (['eot', 'svg', 'ttf', 'woff', 'woff2'] as $ext) {
+            $this->assertFileExists($root . '/assets/lib/bootstrap/fonts/glyphicons-halflings-regular.' . $ext);
+        }
+
+        // Verify CSP allows zero external CDN hosts
+        $functions_src = file_get_contents($root . '/inc/functions.inc.php');
+        foreach ($forbidden_cdns as $cdn) {
+            $this->assertStringNotContainsString($cdn, $functions_src, "External CDN $cdn still in inc/functions.inc.php");
         }
     }
 
