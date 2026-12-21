@@ -48,3 +48,6 @@ $GLOBALS['menu_strings'] = $menu_strings;
 $GLOBALS['button_strings'] = $button_strings;
 $GLOBALS['ptitle_strings'] = $ptitle_strings;
 $GLOBALS['sql_strings'] = $sql_strings;
+$GLOBALS['adm_strings'] = $adm_strings;
+$GLOBALS['usr_strings'] = $usr_strings;
+$GLOBALS['HIDE_PANELS'] = isset($HIDE_PANELS) && is_array($HIDE_PANELS) ? $HIDE_PANELS : [];

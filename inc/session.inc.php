@@ -225,7 +225,7 @@ function initialize_session()
                                    'overwrite' => 'no',
                                    'pagesize' => '8192',
                                    'buffers' => '',
-                                   'amode' => $adm_strings['ReadWrite'],
+                                   'amode' => isset($adm_strings['ReadWrite']) ? $adm_strings['ReadWrite'] : 'Read/Write',
                                    'inactive' => '',
                                    'oneattime' => '',
                                    'useall' => '',
@@ -300,9 +300,12 @@ function initialize_session()
     }
 
     // take care for the $HIDE_PANELS config setting
+    $hide_panels = (isset($GLOBALS['HIDE_PANELS']) && is_array($GLOBALS['HIDE_PANELS']))
+        ? $GLOBALS['HIDE_PANELS']
+        : array();
     foreach (array('database', 'tables', 'accessories', 'sql', 'data', 'users', 'admin') as $topic) {
         foreach ($session_vars['s_'.$topic.'_panels'] as $pidx => $parray) {
-            if (in_array($parray[0], $GLOBALS['HIDE_PANELS'])) {
+            if (in_array($parray[0], $hide_panels, true)) {
                 unset($session_vars['s_'.$topic.'_panels'][$pidx]);
             }
         }

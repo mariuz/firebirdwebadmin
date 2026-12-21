@@ -14,6 +14,9 @@ final class SettingsController
     {
         $root = dirname(__DIR__, 2);
         require_once $root . '/inc/configuration.inc.php';
+        if (isset($HIDE_PANELS) && is_array($HIDE_PANELS)) {
+            $GLOBALS['HIDE_PANELS'] = $HIDE_PANELS;
+        }
         require_once $root . '/inc/functions.inc.php';
         require_once $root . '/inc/session.inc.php';
 
@@ -27,6 +30,9 @@ final class SettingsController
         }
         if (isset($usr_strings)) {
             $GLOBALS['usr_strings'] = $usr_strings;
+        }
+        if (isset($adm_strings)) {
+            $GLOBALS['adm_strings'] = $adm_strings;
         }
 
         if (!isset($_SESSION['s_init'])) {
@@ -53,8 +59,17 @@ final class SettingsController
         if ($settingsChanged) {
             if (($oldSettings['language'] ?? '') !== ($GLOBALS['s_cust']['language'] ?? '')) {
                 include LanguageRegistry::resolvePath($root . '/lang', $GLOBALS['s_cust']['language'], $defaultLang);
+                if (isset($ptitle_strings)) {
+                    $GLOBALS['ptitle_strings'] = $ptitle_strings;
+                }
+                if (isset($usr_strings)) {
+                    $GLOBALS['usr_strings'] = $usr_strings;
+                }
+                if (isset($adm_strings)) {
+                    $GLOBALS['adm_strings'] = $adm_strings;
+                }
                 if (function_exists('fix_language')) {
-                    fix_language($GLOBALS['s_cust']['language']);
+                    fix_language();
                 }
             }
 
