@@ -139,8 +139,7 @@ function modify_index($iname)
             if (DEBUG) {
                 add_debug('lsql', __FILE__, __LINE__);
             }
-            if (!@fbird_query($trans, $lsql)) {
-                fbird_rollback($trans);
+            if (!@fbird_query($dbhandle, $lsql)) {
                 $fb_error = fbird_errmsg();
             }
 

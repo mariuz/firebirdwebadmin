@@ -113,23 +113,9 @@ function debug_die($var)
 // display content and structure of $var
 function debug_var($var)
 {
-    @include_once 'Var_Dump.php';
-    if (class_exists('Var_Dump')) {
-        Var_Dump::displayInit(array('display_mode' => 'HTML4_Text'),
-                              array('mode' => 'normal',
-                                    'offset' => 3,
-                                    'before_type' => '<font color="#006600">',
-                                    'after_type' => '</font>',
-                                    'before_value' => '<font color="#000088">',
-                                    'after_value' => '</font>',
-                                    )
-                              );
-        Var_Dump::display($var);
-    } else {
-        echo "<pre>\n";
-        echo htmlspecialchars(print_r($var, true), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        echo "</pre>\n";
-    }
+    echo "<pre>\n";
+    echo htmlspecialchars(print_r($var, true), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    echo "</pre>\n";
 }
 
 ?>

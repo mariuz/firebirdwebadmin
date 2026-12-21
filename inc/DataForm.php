@@ -51,6 +51,11 @@ class DataForm
     protected $job = '';
 
     /*
+     * string, SQL WHERE condition used when editing a row
+     */
+    protected $condition = '';
+
+    /*
      * string, action value for the form tag
      */
     protected $formaction = '';

@@ -1019,6 +1019,7 @@ function get_table_fields($name)
 //
 function get_table_count($tablename)
 {
+    global $fb_error;
 
     $quoted_table = fb_quote_identifier($tablename);
     if ($quoted_table === false) {
