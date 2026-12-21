@@ -91,8 +91,7 @@ final class ProcessRunner
 
         $procEnv = null;
         if ($env !== []) {
-            $baseEnv = getenv();
-            $procEnv = is_array($baseEnv) ? array_merge($baseEnv, $env) : $env;
+            $procEnv = array_merge(getenv(), $env);
         }
 
         $descriptors = [

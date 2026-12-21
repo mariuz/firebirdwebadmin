@@ -56,7 +56,7 @@ final class SessionManager
 
         if (PHP_SAPI !== 'cli' && ini_get('session.use_cookies')) {
             $sessionName = session_name();
-            if (is_string($sessionName) && $sessionName !== '') {
+            if (is_string($sessionName)) {
                 $params = session_get_cookie_params();
                 setcookie($sessionName, '', [
                     'expires' => time() - 42000,
@@ -64,7 +64,7 @@ final class SessionManager
                     'domain' => $params['domain'],
                     'secure' => (bool) $params['secure'],
                     'httponly' => (bool) $params['httponly'],
-                    'samesite' => isset($params['samesite']) && $params['samesite'] !== '' ? $params['samesite'] : 'Lax',
+                    'samesite' => $params['samesite'],
                 ]);
             }
         }

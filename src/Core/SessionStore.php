@@ -456,7 +456,7 @@ final class SessionStore
      */
     public static function hydrateGlobals(): void
     {
-        if (!isset($_SESSION) || !is_array($_SESSION)) {
+        if (!isset($_SESSION)) {
             return;
         }
 

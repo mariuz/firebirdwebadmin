@@ -12,3 +12,12 @@ parameters:
         analyse:
             - src/Pages
             - src/autoload.php
+    dynamicConstantNames:
+        - PROTOCOL
+        - DEBUG
+        - DEBUG_HTML
+        - DEBUG_COMMANDS
+        - DEBUG_FILES
+        - LANGUAGE
+        - SYSDBA_GET_ALL
+        - BACKUP_DIR

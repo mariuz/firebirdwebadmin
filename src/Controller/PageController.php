@@ -139,7 +139,7 @@ final class PageController
             }
             throw $e;
         } finally {
-            if (is_string($prevCwd) && $prevCwd !== '' && getcwd() !== $prevCwd) {
+            if (is_string($prevCwd) && getcwd() !== $prevCwd) {
                 chdir($prevCwd);
             }
             if ($prevScriptName !== null) {

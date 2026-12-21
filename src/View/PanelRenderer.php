@@ -292,7 +292,7 @@ final class PanelRenderer
                     ];
                 }
 
-                if ($connected && $sEnterName !== '' && class_exists(\DataFormEnter::class)) {
+                if ($connected && class_exists(\DataFormEnter::class)) {
                     $sFields = is_array($vars['s_fields'] ?? null) ? $vars['s_fields'] : [];
                     $sEnterValues = is_array($vars['s_enter_values'] ?? null) ? $vars['s_enter_values'] : [];
                     $df = new \DataFormEnter($sEnterName, $sFields[$sEnterName] ?? [], $sEnterValues);
