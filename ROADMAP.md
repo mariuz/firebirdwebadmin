@@ -138,8 +138,9 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extract `inc/functions.inc.php` monolith responsibilities into cohesive classes: `src/Security/` (`Csrf`, `Csp`, `Identifiers`, `WhereParser`, `SqlGuard`, `ProcessRunner`, `PathPolicy`), `src/Database/` (`Charset`, `SqlSplitter`, `DdlBuilder`, `CsvSanitizer`), `src/Core/` (`CustomizationCookie`, `LanguageRegistry`), and `src/View/` (`TwigFactory`, `UiHelper`).
   - Introduce Slim 4 bootstrap (`src/AppFactory.php`), PSR-15 security headers & CSRF middleware (`src/Middleware/`), and Bootstrap 5 Twig 3 base templates (`templates/layout.html.twig`, `templates/partials/*.html.twig`), delegating legacy `inc/` helpers to `src/` (-834 LOC from `inc/functions.inc.php`).
   - Expand PHPStan (`phpstan.neon`) and PHPUnit (`tests/Unit/ArchitectureTest.php`) to analyze and test `src/` directly.
-- [ ] **Stage 2 — Slim 4 Front-Controller, Session Service & Page Controllers**
-  - Replace `localize_session_vars()` / `globalize_session_vars()` with typed `SessionStore` and `FirebirdConnection` services.
-  - Port the 14 root scripts (`database.php`, `sql.php`, `tables.php`, `data.php`, `accessories.php`, `user.php`, `admin.php`, `settings.php`, `logout.php`, `toggle_fold_panel.php`, `watchtable.php`, `showblob.php`, `showimage.php`, `iframe_content.php`) and AJAX RPCs to Slim 4 controllers under `src/Controller/`.
-- [ ] **Stage 3 — Full Twig Template Migration & Legacy Cleanup (`v4.0.0`)**
-  - Migrate all remaining `panels/*.php` templates to Twig 3 (`templates/panels/`), remove legacy procedural `inc/*.inc.php` shims and `views/*.php`, raise PHPStan level, and tag `v4.0.0`.
+- [x] **Stage 2 — Live Twig 3 Page Shell, Core Services & Slim 4 Action Controllers**
+  - Added typed `SessionManager`, `RedirectValidator`, `FirebirdConnection`, `SessionMiddleware`, and `PageRenderer` services under `src/`.
+  - Switched all 7 main pages (`inc/script_end.inc.php`) to render live through Twig 3 (`templates/page.html.twig`, `templates/layout.html.twig`, `templates/partials/{navbar,alerts,footer,settings_modal}.html.twig`) and removed obsolete PHP `views/` and `panels/info.php`.
+  - Converted `index.php` (replacing static `index.html`), `logout.php`, `settings.php`, and `toggle_fold_panel.php` into 3-line Slim 4 front-controller entrypoints backed by `HealthController`, `AuthController`, `SettingsController`, and `PanelController`, plus `.htaccess` extensionless Slim 4 routing (`/health`, `/logout`, `/settings`, `/panel/toggle`).
+- [ ] **Stage 3 — Page Controllers, Remaining Twig Panels & Legacy Removal (`v4.0.0`)**
+  - Port remaining procedural page handlers (`database.php`, `sql.php`, `tables.php`, `data.php`, `accessories.php`, `user.php`, `admin.php`) and `panels/*.php` to Slim 4 controllers + Twig 3 templates, eliminate `localize_session_vars()`/`globalize_session_vars()`, raise PHPStan level, and tag `v4.0.0`.

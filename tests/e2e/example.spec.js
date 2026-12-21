@@ -131,12 +131,20 @@ test('end-to-end Firebird workflow across pages, SQL editor, export, and logout'
 });
 
 test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF protection are enforced', async ({ page, request }) => {
-    // Static landing page receives Apache baseline security headers
-    const staticResponse = await request.get('/');
-    expect(staticResponse.headers()['x-content-type-options']).toBe('nosniff');
-    expect(staticResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
+    // Slim 4 front-controller / and /health emit security headers
+    const homeResponse = await request.get('/', { maxRedirects: 0 });
+    expect(homeResponse.status()).toBe(302);
+    expect(homeResponse.headers()['location']).toBe('database.php');
+    expect(homeResponse.headers()['x-content-type-options']).toBe('nosniff');
+    expect(homeResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
 
-    // Dynamic PHP pages emit full security headers including strict pure-self nonce-based CSP
+    const healthResponse = await request.get('/health');
+    expect(healthResponse.status()).toBe(200);
+    expect(healthResponse.headers()['x-content-type-options']).toBe('nosniff');
+    const healthJson = await healthResponse.json();
+    expect(healthJson.status).toBe('ok');
+
+    // Dynamic PHP + Twig 3 pages emit full security headers including strict pure-self nonce-based CSP
     const response = await page.goto('/database.php');
     expect(response).not.toBeNull();
     const headers = response.headers();

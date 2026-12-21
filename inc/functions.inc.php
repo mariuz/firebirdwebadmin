@@ -564,23 +564,18 @@ function db_connect()
 {
     global $s_login;
 
-    $db_path = ($s_login['host'] == '') ? $s_login['database'] : $s_login['host'] . ':' . $s_login['database'];
-
-    $dbh = fbird_connect(
-        (string) $db_path,
+    $dbh = \FirebirdWebAdmin\Database\FirebirdConnection::connect(
+        (string) ($s_login['database'] ?? ''),
         (string) ($s_login['user'] ?? ''),
         (string) ($s_login['password'] ?? ''),
         (string) ($s_login['charset'] ?? ''),
         (int) ($s_login['cache'] ?? 0),
         (int) ($s_login['dialect'] ?? 0),
-        (string) ($s_login['role'] ?? '')
+        (string) ($s_login['role'] ?? ''),
+        (string) ($s_login['host'] ?? '')
     );
 
-    if ($dbh) {
-        return $dbh;
-    }
-
-    return false;
+    return $dbh ?: false;
 }
 
 //
@@ -1175,17 +1170,7 @@ function set_customize_cookie($customize)
 //
 function fbwa_is_https()
 {
-    if (defined('PROTOCOL') && strtolower(PROTOCOL) === 'https') {
-        return true;
-    }
-    if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
-        return true;
-    }
-    if (isset($_SERVER['SERVER_PORT']) && (int) $_SERVER['SERVER_PORT'] === 443) {
-        return true;
-    }
-
-    return false;
+    return \FirebirdWebAdmin\Core\SessionManager::isHttps();
 }
 
 //
@@ -1193,25 +1178,7 @@ function fbwa_is_https()
 //
 function fbwa_start_session()
 {
-    if (session_status() === PHP_SESSION_ACTIVE) {
-        return;
-    }
-
-    if (PHP_SAPI !== 'cli') {
-        @ini_set('session.use_only_cookies', '1');
-        @ini_set('session.use_strict_mode', '1');
-        @ini_set('session.use_trans_sid', '0');
-
-        session_set_cookie_params(array(
-            'lifetime' => 0,
-            'path' => '/',
-            'secure' => fbwa_is_https(),
-            'httponly' => true,
-            'samesite' => 'Lax',
-        ));
-    }
-
-    session_start();
+    \FirebirdWebAdmin\Core\SessionManager::start();
 }
 
 //

@@ -3,16 +3,20 @@
 use FirebirdWebAdmin\AppFactory;
 use FirebirdWebAdmin\Core\CustomizationCookie;
 use FirebirdWebAdmin\Core\LanguageRegistry;
+use FirebirdWebAdmin\Core\SessionManager;
 use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
+use FirebirdWebAdmin\Database\FirebirdConnection;
 use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Security\Csp;
 use FirebirdWebAdmin\Security\Csrf;
 use FirebirdWebAdmin\Security\Identifiers;
 use FirebirdWebAdmin\Security\PathPolicy;
+use FirebirdWebAdmin\Security\RedirectValidator;
 use FirebirdWebAdmin\Security\SqlGuard;
 use FirebirdWebAdmin\Security\WhereParser;
+use FirebirdWebAdmin\View\PageRenderer;
 use FirebirdWebAdmin\View\TwigFactory;
 use FirebirdWebAdmin\View\UiHelper;
 use PHPUnit\Framework\TestCase;
@@ -48,6 +52,25 @@ class ArchitectureTest extends TestCase
         $this->assertEquals('DROP TABLE', SqlGuard::findDisabledCommand('/* c */ DROP TABLE X', ['DROP TABLE']));
         $this->assertTrue(PathPolicy::isAllowedHost('localhost', ['localhost']));
         $this->assertEquals('report.csv', PathPolicy::sanitizeExportFilename('../report.csv'));
+
+        $this->assertEquals('/sql.php', RedirectValidator::safeTarget('/sql.php', 'localhost:8080'));
+        $this->assertEquals('http://localhost:8080/data.php', RedirectValidator::safeTarget('http://localhost:8080/data.php', 'localhost:8080'));
+        $this->assertEquals('database.php', RedirectValidator::safeTarget('//evil.example/steal', 'localhost:8080'));
+        $this->assertEquals('database.php', RedirectValidator::safeTarget('https://evil.example/phish', 'localhost:8080'));
+        $this->assertEquals('database.php', RedirectValidator::safeTarget("javascript:alert(1)", 'localhost:8080'));
+
+        $this->assertEquals('firebird:/data/test.fdb', FirebirdConnection::buildDsn('/data/test.fdb', 'firebird'));
+        $this->assertEquals('/data/test.fdb', FirebirdConnection::buildDsn('/data/test.fdb', ''));
+        $this->assertFalse(SessionManager::isHttps());
+
+        $alerts = PageRenderer::buildAlerts([
+            'info_strings' => ['Error' => 'Error', 'Message' => 'Message'],
+            'error' => 'Boom',
+            'message' => 'Saved',
+        ]);
+        $this->assertCount(2, $alerts);
+        $this->assertEquals('danger', $alerts[0]['type']);
+        $this->assertEquals('info', $alerts[1]['type']);
     }
 
     public function testDatabaseCoreAndViewClassesWorkDirectly()
@@ -123,5 +146,59 @@ class ArchitectureTest extends TestCase
         $validPostResp = $app->handle($validPostReq);
         $this->assertEquals(405, $validPostResp->getStatusCode());
         $this->assertEquals('nosniff', $validPostResp->getHeaderLine('X-Content-Type-Options'));
+
+        // Verify GET / redirects to database.php with security headers
+        $homeReq = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', '/');
+        $homeResp = $app->handle($homeReq);
+        $this->assertEquals(302, $homeResp->getStatusCode());
+        $this->assertEquals('database.php', $homeResp->getHeaderLine('Location'));
+        $this->assertEquals('nosniff', $homeResp->getHeaderLine('X-Content-Type-Options'));
+
+        // Verify AuthController rejects GET /logout.php without valid CSRF, then logs out with valid CSRF
+        $badLogoutReq = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', '/logout.php');
+        $this->assertEquals(403, $app->handle($badLogoutReq)->getStatusCode());
+
+        $tok = Csrf::token();
+        $_SESSION['s_connected'] = true;
+        $goodLogoutReq = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('GET', '/logout.php')
+            ->withQueryParams(['csrf' => $tok]);
+        $goodLogoutResp = $app->handle($goodLogoutReq);
+        $this->assertEquals(302, $goodLogoutResp->getStatusCode());
+        $this->assertEquals('database.php', $goodLogoutResp->getHeaderLine('Location'));
+        $this->assertSame([], $_SESSION);
+
+        // Verify SettingsController updates language and rejects open-redirect Referer
+        $_SESSION = [];
+        $settingsTok = Csrf::token();
+        $settingsReq = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('POST', '/settings.php')
+            ->withHeader('Host', 'localhost:8080')
+            ->withHeader('Referer', 'https://evil.example/redirect')
+            ->withParsedBody([
+                'csrf_token' => $settingsTok,
+                'usr_cust_save' => 'Save',
+                'usr_cust_language' => 'Czech',
+                'usr_cust_askdel' => 'Yes',
+            ]);
+        $settingsResp = $app->handle($settingsReq);
+        $this->assertEquals(302, $settingsResp->getStatusCode());
+        $this->assertEquals('database.php', $settingsResp->getHeaderLine('Location'));
+        $this->assertEquals('Czech', $_SESSION['s_cust']['language']);
+
+        // Verify PanelController toggles panel open/close in session
+        $_SESSION['s_page'] = 'SQL';
+        $_SESSION['s_referer'] = '/sql.php';
+        $_SESSION['s_sql_panels'] = [
+            0 => ['sql_enter', 'Enter', 'open'],
+            1 => ['sql_output', 'Output', 'close'],
+        ];
+        $toggleReq = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('GET', '/toggle_fold_panel.php')
+            ->withQueryParams(['p' => '1', 'd' => 'open']);
+        $toggleResp = $app->handle($toggleReq);
+        $this->assertEquals(302, $toggleResp->getStatusCode());
+        $this->assertEquals('/sql.php', $toggleResp->getHeaderLine('Location'));
+        $this->assertEquals('open', $_SESSION['s_sql_panels'][1][2]);
     }
 }

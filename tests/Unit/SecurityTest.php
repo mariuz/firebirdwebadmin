@@ -331,7 +331,7 @@ class SecurityTest extends TestCase
     public function testDirectAccessGuardsPresentInPanelsAndViews()
     {
         $root = dirname(__DIR__, 2);
-        $templates = array_merge(glob($root . '/panels/*.php'), glob($root . '/views/*.php'));
+        $templates = glob($root . '/panels/*.php');
         $this->assertNotEmpty($templates);
 
         foreach ($templates as $file) {
@@ -452,8 +452,7 @@ class SecurityTest extends TestCase
     {
         $root = dirname(__DIR__, 2);
         $sources = [
-            'views/header.php' => file_get_contents($root . '/views/header.php'),
-            'views/footer.php' => file_get_contents($root . '/views/footer.php'),
+            'templates/layout.html.twig' => file_get_contents($root . '/templates/layout.html.twig'),
             'html_head()' => html_head('Self-hosted Asset Check'),
         ];
 
@@ -500,7 +499,8 @@ class SecurityTest extends TestCase
 
         $root = dirname(__DIR__, 2);
         $files = array_merge(
-            glob($root . '/views/*.php'),
+            glob($root . '/templates/*.twig'),
+            glob($root . '/templates/partials/*.twig'),
             glob($root . '/panels/*.php'),
             glob($root . '/inc/*.php'),
             glob($root . '/js/*.js')
@@ -545,7 +545,8 @@ class SecurityTest extends TestCase
             glob($root . '/*.php'),
             glob($root . '/inc/*.php'),
             glob($root . '/panels/*.php'),
-            glob($root . '/views/*.php')
+            glob($root . '/templates/*.twig'),
+            glob($root . '/templates/partials/*.twig')
         );
         foreach ($files as $file) {
             $src = file_get_contents($file);

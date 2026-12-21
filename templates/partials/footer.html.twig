@@ -1,13 +1,23 @@
 <footer class="footer">
     <div class="container">
-        <p class="text-muted">
-            {{ year|default('2026') }} -
-            <a href="https://github.com/mariuz/firebirdwebadmin">FirebirdWebAdmin</a>
-            {{ version|default('') }}
-            <button type="button" class="btn btn-outline-secondary btn-sm margin-left-10px" data-bs-toggle="modal" data-bs-target="#userSettings">
-                {{ fbwa_icon('cog') }}
-                {{ labels.settings|default('Customizing') }}
-            </button>
-        </p>
+        <table>
+            <tr>
+                <td>
+                    <p class="text-muted">
+                        {{ year|default('2026') }}
+                        -
+                        <a href="https://github.com/mariuz/firebirdwebadmin">FirebirdWebAdmin</a>
+                        {{ version|default('') }}
+                        <button type="button" class="btn btn-outline-secondary btn-sm margin-left-10px" data-bs-toggle="modal" data-bs-target="#userSettings">
+                            {{ fbwa_icon('cog') }}
+                            {{ labels.settings|default('Customizing') }}
+                        </button>
+                    </p>
+                </td>
+                {% if debug_footer_html|default('') is not empty %}
+                {{ debug_footer_html|raw }}
+                {% endif %}
+            </tr>
+        </table>
     </div>
 </footer>

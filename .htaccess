@@ -13,6 +13,12 @@ Options -Indexes
     # Block direct access to inc/ except the AJAX RPC endpoint
     RewriteCond %{REQUEST_URI} !/inc/xml_http_request_server\.php$
     RewriteRule ^inc/ - [F,L]
+
+    # Route extensionless Slim 4 endpoints (e.g. /health, /logout, /settings, /panel/toggle) through index.php
+    RewriteCond %{REQUEST_URI} !^/(assets|js|docs)/
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [QSA,L]
 </IfModule>
 
 <IfModule mod_headers.c>

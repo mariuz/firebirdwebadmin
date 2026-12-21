@@ -1,0 +1,45 @@
+{% if settings_modal is defined and settings_modal %}
+<!-- User Settings Modal (top-level child of body so backdrop z-index works cleanly) -->
+<div class="modal fade" id="userSettings" tabindex="-1" aria-labelledby="userSettingsLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form method="post" action="settings.php" name="usr_cust_save">
+                {{ csrf_field() }}
+                <div class="modal-header">
+                    <h5 class="modal-title" id="userSettingsLabel">{{ settings_modal.title }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    {% if settings_modal.cookies_missing %}
+                    <div class="alert alert-danger" role="alert">{{ settings_modal.cookies_needed_html|raw }}</div>
+                    {% else %}
+                    <div class="mb-3">
+                        <h6>{{ settings_modal.appearance_label }}</h6>
+                    </div>
+                    <div class="row mb-3">
+                        <label for="usr_cust_language" class="col-sm-4 col-form-label">{{ settings_modal.language_label }}</label>
+                        <div class="col-sm-6">
+                            {{ settings_modal.language_select_html|raw }}
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <h6>{{ settings_modal.attitude_label }}</h6>
+                    </div>
+                    <div class="row mb-3">
+                        <label for="usr_cust_askdel" class="col-sm-4 col-form-label">{{ settings_modal.askdel_label }}</label>
+                        <div class="col-sm-6">
+                            {{ settings_modal.askdel_select_html|raw }}
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="modal-footer">
+                    <input type="submit" class="btn btn-primary" name="usr_cust_save" value="{{ settings_modal.save_label }}">
+                    <input type="submit" class="btn btn-outline-secondary" name="usr_cust_defaults" value="{{ settings_modal.defaults_label }}">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ settings_modal.close_label }}</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endif %}
