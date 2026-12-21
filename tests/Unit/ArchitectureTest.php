@@ -4,6 +4,7 @@ use FirebirdWebAdmin\AppFactory;
 use FirebirdWebAdmin\Core\CustomizationCookie;
 use FirebirdWebAdmin\Core\LanguageRegistry;
 use FirebirdWebAdmin\Core\SessionManager;
+use FirebirdWebAdmin\Core\SessionStore;
 use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
@@ -17,6 +18,7 @@ use FirebirdWebAdmin\Security\RedirectValidator;
 use FirebirdWebAdmin\Security\SqlGuard;
 use FirebirdWebAdmin\Security\WhereParser;
 use FirebirdWebAdmin\View\PageRenderer;
+use FirebirdWebAdmin\View\PanelRenderer;
 use FirebirdWebAdmin\View\TwigFactory;
 use FirebirdWebAdmin\View\UiHelper;
 use PHPUnit\Framework\TestCase;
@@ -97,6 +99,31 @@ class ArchitectureTest extends TestCase
         $this->assertSame(0, $parsed['askdel']);
 
         $this->assertStringContainsString('<svg class="fbwa-icon"', UiHelper::icon('cog'));
+
+        // Verify SessionStore defaults, HIDE_PANELS filtering, and global sync
+        $defaults = SessionStore::defaults($GLOBALS['ptitle_strings'], $GLOBALS['adm_strings'], ['db_delete']);
+        $this->assertTrue($defaults['s_init']);
+        $this->assertFalse($defaults['s_connected']);
+        $dbPanelNames = array_column($defaults['s_database_panels'], 0);
+        $this->assertContains('db_login', $dbPanelNames);
+        $this->assertNotContains('db_delete', $dbPanelNames);
+
+        SessionStore::initialize($GLOBALS['ptitle_strings'], $GLOBALS['adm_strings'], []);
+        $this->assertTrue($_SESSION['s_init']);
+        $this->assertTrue($GLOBALS['s_init']);
+        $GLOBALS['s_page'] = 'SQL';
+        SessionStore::persistGlobals();
+        $this->assertEquals('SQL', $_SESSION['s_page']);
+
+        SessionStore::cleanupConnectionState();
+        $this->assertSame([], $GLOBALS['s_tables']);
+        $this->assertSame('', $GLOBALS['s_user_name']);
+
+        // Verify PanelRenderer lists all migrated Twig panels
+        $this->assertTrue(PanelRenderer::supports('db_login'));
+        $this->assertTrue(PanelRenderer::supports('sql_enter'));
+        $this->assertTrue(PanelRenderer::supports('confirm'));
+        $this->assertFalse(PanelRenderer::supports('nonexistent_panel'));
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()
@@ -200,5 +227,30 @@ class ArchitectureTest extends TestCase
         $this->assertEquals(302, $toggleResp->getStatusCode());
         $this->assertEquals('/sql.php', $toggleResp->getHeaderLine('Location'));
         $this->assertEquals('open', $_SESSION['s_sql_panels'][1][2]);
+
+        // Verify Slim 4 PageController dispatches all 7 main pages (extensionless & legacy .php) via Twig 3
+        $_SESSION = [];
+        foreach (['/database', '/database.php', '/sql', '/tables', '/data', '/accessories', '/users', '/admin'] as $route) {
+            $pageReq = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', $route);
+            $pageResp = $app->handle($pageReq);
+            $this->assertEquals(200, $pageResp->getStatusCode(), "Expected 200 on $route");
+            $this->assertEquals('nosniff', $pageResp->getHeaderLine('X-Content-Type-Options'));
+            $this->assertStringContainsString("script-src 'self' 'nonce-", $pageResp->getHeaderLine('Content-Security-Policy'));
+            $body = (string) $pageResp->getBody();
+            $this->assertStringContainsString('FirebirdWebAdmin', $body);
+            $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $body);
+        }
+
+        // Verify POST to Slim-routed page without CSRF is blocked by CsrfMiddleware
+        $csrfBlockReq = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('POST', '/database');
+        $this->assertEquals(403, $app->handle($csrfBlockReq)->getStatusCode());
+
+        // Verify unauthenticated auxiliary blob endpoints return 403 cleanly
+        foreach (['/showblob.php', '/showimage.php'] as $auxRoute) {
+            $auxReq = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', $auxRoute);
+            $auxResp = $app->handle($auxReq);
+            $this->assertEquals(403, $auxResp->getStatusCode(), "Expected 403 on $auxRoute when disconnected");
+            $this->assertEquals('nosniff', $auxResp->getHeaderLine('X-Content-Type-Options'));
+        }
     }
 }

@@ -1,0 +1,36 @@
+<form method="post" action="{{ action_url }}" name="db_create_form">
+    {{ csrf_field() }}
+    <table class="table table-bordered">
+        <tr>
+            <td>
+                <label for="db_create_database">{{ labels.NewDB }}</label><br>
+                <input type="text" class="form-control" size="35" maxlength="255" id="db_create_database" name="db_create_database" value="{{ create_db }}">
+            </td>
+            <td>
+                <label for="db_create_host">{{ labels.Host }}</label><br>
+                <input type="text" class="form-control" size="35" maxlength="255" id="db_create_host" name="db_create_host" value="{{ create_host }}">
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <label for="db_create_user">{{ labels.Username }}</label><br>
+                <input type="text" class="form-control" size="35" maxlength="32" id="db_create_user" name="db_create_user" value="{{ create_user }}">
+            </td>
+            <td>
+                <label for="db_create_password">{{ labels.Password }}</label><br>
+                <input type="password" class="form-control" size="35" maxlength="32" id="db_create_password" name="db_create_password" value="{{ password_stars }}">
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <label for="db_create_pagesize">{{ labels.PageSize }}</label><br>
+                {{ pagesize_select_html|raw }}
+            </td>
+            <td>
+                <label for="db_create_charset">{{ labels.Charset }}</label><br>
+                {{ charset_select_html|raw }}
+            </td>
+        </tr>
+    </table>
+    <input type="submit" class="btn btn-primary" name="db_create_doit" value="{{ buttons.Create }}">
+</form>

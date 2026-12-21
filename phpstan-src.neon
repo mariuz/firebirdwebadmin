@@ -1,0 +1,14 @@
+parameters:
+    level: 5
+    bootstrapFiles:
+        - tests/stubs/firebird.php
+        - tests/bootstrap.php
+    scanDirectories:
+        - inc
+        - src
+    paths:
+        - src
+    excludePaths:
+        analyse:
+            - src/Pages
+            - src/autoload.php

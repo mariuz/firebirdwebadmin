@@ -171,12 +171,22 @@ test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF prote
     const removedJquery = await request.get('/assets/lib/jquery/jquery-3.7.1.min.js');
     expect(removedJquery.status()).toBe(404);
 
+    // Clean extensionless Slim 4 routes work alongside legacy .php URLs with full CSP & security headers
+    for (const cleanRoute of ['/database', '/sql', '/tables', '/data', '/accessories', '/users', '/admin']) {
+        const cleanRes = await request.get(cleanRoute);
+        expect(cleanRes.status()).toBe(200);
+        expect(cleanRes.headers()['x-content-type-options']).toBe('nosniff');
+        expect(cleanRes.headers()['content-security-policy']).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+';/);
+    }
+
     // Internal files, PSR-4 source, Twig templates, and legacy panels must be blocked from direct HTTP access
     for (const blockedPath of [
         '/inc/display_variable.php',
         '/panels/db_login.php',
         '/src/AppFactory.php',
+        '/src/Pages/database.php',
         '/templates/layout.html.twig',
+        '/templates/panels/db_login.html.twig',
     ]) {
         const res = await request.get(blockedPath);
         expect(res.status()).toBe(403);

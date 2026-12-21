@@ -1,0 +1,20 @@
+<form method="post" action="{{ action_url }}" name="confirm_{{ subject }}{{ instance }}">
+    {{ csrf_field() }}
+    <input type="hidden" name="confirm_subject" value="{{ subject }}{{ instance }}">
+    <table>
+        <tr>
+            <td>
+                <b>{{ question|raw }}</b><br>
+            </td>
+        </tr>
+        <tr>
+            <td>&nbsp;</td>
+        </tr>
+        <tr>
+            <td>
+                <input type="submit" name="confirm_no" value="{{ no_label }}" class="btn btn-outline-secondary">
+                <input type="submit" name="confirm_yes" value="{{ yes_label }}" class="btn btn-danger margin-left-10px">
+            </td>
+        </tr>
+    </table>
+</form>

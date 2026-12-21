@@ -55,15 +55,18 @@ final class SessionManager
         $_SESSION = [];
 
         if (PHP_SAPI !== 'cli' && ini_get('session.use_cookies')) {
-            $params = session_get_cookie_params();
-            setcookie(session_name(), '', [
-                'expires' => time() - 42000,
-                'path' => $params['path'],
-                'domain' => $params['domain'],
-                'secure' => (bool) $params['secure'],
-                'httponly' => (bool) $params['httponly'],
-                'samesite' => isset($params['samesite']) && $params['samesite'] !== '' ? $params['samesite'] : 'Lax',
-            ]);
+            $sessionName = session_name();
+            if (is_string($sessionName) && $sessionName !== '') {
+                $params = session_get_cookie_params();
+                setcookie($sessionName, '', [
+                    'expires' => time() - 42000,
+                    'path' => $params['path'],
+                    'domain' => $params['domain'],
+                    'secure' => (bool) $params['secure'],
+                    'httponly' => (bool) $params['httponly'],
+                    'samesite' => isset($params['samesite']) && $params['samesite'] !== '' ? $params['samesite'] : 'Lax',
+                ]);
+            }
         }
 
         if (session_status() === PHP_SESSION_ACTIVE) {

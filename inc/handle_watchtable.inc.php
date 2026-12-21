@@ -226,6 +226,7 @@ if (!empty($s_wt['table'])) {
 }
 
 // remove the confirm panel
+if (!function_exists('remove_confirm')) {
 function remove_confirm($instance)
 {
     global $s_confirmations, $s_delete_idx;
@@ -679,4 +680,5 @@ function watchtable_column_options($table, $show_cols, $sort_col, $bloblinks, $b
         echo "</tr>\n";
     }
     echo "</table>\n";
+}
 }

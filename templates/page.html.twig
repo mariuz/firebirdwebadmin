@@ -1,9 +1,17 @@
 {% extends 'layout.html.twig' %}
 
 {% block content %}
-{{ panels_html|raw }}
+    {% if panels is defined %}
+        {% for panel in panels %}
+            {% include 'partials/panel.html.twig' with { panel: panel } only %}
+        {% endfor %}
+    {% elseif panels_html is defined %}
+        {{ panels_html|raw }}
+    {% endif %}
 {% endblock %}
 
-{% block scripts %}
-{{ footer_scripts_html|raw }}
+{% block footer_scripts %}
+    {% if footer_scripts_html is defined and footer_scripts_html is not empty %}
+        {{ footer_scripts_html|raw }}
+    {% endif %}
 {% endblock %}

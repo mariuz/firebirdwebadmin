@@ -1,0 +1,9 @@
+{% if connected %}
+    <div class="if">
+        <iframe src="{{ iframe_url }}" width="98%" height="{{ iframe_height }}" name="db_meta_iframe"></iframe>
+    </div>
+    <form method="post" action="{{ action_url }}" name="db_meta_form">
+        {{ csrf_field() }}
+        <input type="submit" class="btn btn-success" name="db_meta_save" value="{{ save_label }}">
+    </form>
+{% endif %}

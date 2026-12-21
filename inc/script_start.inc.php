@@ -5,7 +5,7 @@
 //                published under the terms of the GNU General Public Licence v.2,
 //                see file LICENCE for details
 
-require './inc/configuration.inc.php';
+require_once './inc/configuration.inc.php';
 
 ini_set('log_errors', 'On');
 if (defined('DEBUG') && DEBUG) {
@@ -13,22 +13,24 @@ if (defined('DEBUG') && DEBUG) {
     $start_time = @microtime();
 }
 
-require './inc/functions.inc.php';
+require_once './inc/functions.inc.php';
 
 fbwa_start_session();
-set_error_handler('error_handler');
-
-require get_language_file('./lang/');
-require './inc/session.inc.php';
-require './inc/firebird.inc.php';
-require './inc/panel_elements.inc.php';
-require './inc/javascript.inc.php';
-
-if (DEBUG || DEBUG_HTML) {
-    include './inc/debug_funcs.inc.php';
+if (empty($GLOBALS['fbwa_slim_request']) || PHP_SAPI !== 'cli') {
+    set_error_handler('error_handler');
 }
 
-if (!extension_loaded('interbase') && !extension_loaded('firebird')) {
+require get_language_file('./lang/');
+require_once './inc/session.inc.php';
+require_once './inc/firebird.inc.php';
+require_once './inc/panel_elements.inc.php';
+require_once './inc/javascript.inc.php';
+
+if (DEBUG || DEBUG_HTML) {
+    require_once './inc/debug_funcs.inc.php';
+}
+
+if (!extension_loaded('interbase') && !extension_loaded('firebird') && !function_exists('fbird_connect') && PHP_SAPI !== 'cli') {
     die($ERRORS['NO_IBASE_MODULE']);
 }
 
@@ -48,14 +50,16 @@ if (!isset($no_session_referer) || $no_session_referer !== true) {
 
 // Ensure CSRF token exists and validate it on all state-changing POST requests
 csrf_token();
-if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST') {
-    if (!verify_csrf_token()) {
-        http_response_code(403);
-        die('Invalid or missing CSRF token');
+if (empty($GLOBALS['fbwa_slim_request'])) {
+    if (isset($_SERVER['REQUEST_METHOD']) && strtoupper($_SERVER['REQUEST_METHOD']) === 'POST') {
+        if (!verify_csrf_token()) {
+            http_response_code(403);
+            die('Invalid or missing CSRF token');
+        }
     }
-}
 
-send_http_headers();
+    send_http_headers();
+}
 
 // warnings and messages are collected in this strings, the output happens in panels/info.php
 $message = '';
@@ -93,8 +97,12 @@ if ($s_connected == true && !isset($_GET['unconnected'])) {
 
 // determine server family and version
 list($family, $version) = server_info($s_login['server']);
-define('SERVER_FAMILY', $family);
-define('SERVER_VERSION', $version);
+if (!defined('SERVER_FAMILY')) {
+    define('SERVER_FAMILY', $family);
+}
+if (!defined('SERVER_VERSION')) {
+    define('SERVER_VERSION', $version);
+}
 
 if ($s_binpath != BINPATH) {
 

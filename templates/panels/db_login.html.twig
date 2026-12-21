@@ -1,0 +1,51 @@
+<form method="post" action="{{ action_url }}" name="db_login_form">
+    {{ csrf_field() }}
+    <table class="table table-bordered">
+        <tr>
+            <td colspan="2">
+                <label for="db_login_database">{{ labels.Database }}</label><br>
+                {{ database_field_html|raw }}
+            </td>
+            <td colspan="3">
+                <label for="db_login_host">{{ labels.Host }}</label><br>
+                {{ host_field_html|raw }}
+            </td>
+        </tr>
+        <tr>
+            <td colspan="2">
+                <label for="db_login_user">{{ labels.Username }}</label><br>
+                {{ user_field_html|raw }}
+            </td>
+            <td colspan="3">
+                <label for="db_login_password">{{ labels.Password }}</label><br>
+                {{ password_field_html|raw }}
+            </td>
+        </tr>
+        <tr>
+            <td>
+                <label for="db_login_role">{{ labels.Role }}</label><br>
+                {{ role_field_html|raw }}
+            </td>
+            <td>
+                <label for="db_login_cache">{{ labels.Cache }}</label><br>
+                {{ cache_field_html|raw }}
+            </td>
+            <td>
+                <label for="db_login_charset">{{ labels.Charset }}</label><br>
+                {{ charset_field_html|raw }}
+            </td>
+            <td>
+                <label for="db_login_dialect">{{ labels.Dialect }}</label><br>
+                {{ dialect_field_html|raw }}
+            </td>
+            <td>
+                <label for="db_login_server">{{ labels.Server }}</label><br>
+                {{ server_field_html|raw }}
+            </td>
+        </tr>
+    </table>
+    <input class="btn btn-success" type="submit" name="db_login_doit" value="{{ buttons.Login }}">
+    {% if connected %}
+        <input class="btn btn-warning" type="submit" name="db_logout_doit" value="{{ buttons.Logout }}">
+    {% endif %}
+</form>

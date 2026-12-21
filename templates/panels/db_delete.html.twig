@@ -1,0 +1,34 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% else %}
+    <form method="post" action="{{ action_url }}" name="db_delete_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <td>
+                    <label for="db_delete_database">{{ labels.DelDB }}</label><br>
+                    {% if database_select_html is not empty %}
+                        {{ database_select_html|raw }}
+                    {% else %}
+                        <input type="text" class="form-control" size="35" maxlength="255" id="db_delete_database" name="db_delete_database" value="{{ delete_db.database }}">
+                    {% endif %}
+                </td>
+                <td>
+                    <label for="db_delete_host">{{ labels.Host }}</label><br>
+                    <input type="text" class="form-control" size="35" maxlength="255" id="db_delete_host" name="db_delete_host" value="{{ delete_db.host }}">
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label for="db_delete_user">{{ labels.Username }}</label><br>
+                    <input type="text" class="form-control" size="35" maxlength="32" id="db_delete_user" name="db_delete_user" value="{{ delete_db.user }}">
+                </td>
+                <td>
+                    <label for="db_delete_password">{{ labels.Password }}</label><br>
+                    <input type="password" class="form-control" size="35" maxlength="32" id="db_delete_password" name="db_delete_password" value="{{ password_stars }}">
+                </td>
+            </tr>
+        </table>
+        <input type="submit" class="btn btn-danger" name="db_delete_doit" value="{{ buttons.Delete }}">
+    </form>
+{% endif %}

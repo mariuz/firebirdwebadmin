@@ -1,0 +1,18 @@
+{% if connected and show_table_selector %}
+    <form method="post" action="{{ action_url }}" name="dt_enter_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <td colspan="2">
+                    <b>{{ select_table_label }}</b><br>
+                    {{ table_select_html|raw }}
+                </td>
+                <td valign="bottom">
+                    <input type="submit" class="btn btn-outline-secondary" name="dt_enter_select" value="{{ select_label }}">
+                </td>
+            </tr>
+        </table>
+    </form>
+{% elseif connected and form_html is not empty %}
+    {{ form_html|raw }}
+{% endif %}

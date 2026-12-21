@@ -5,6 +5,7 @@ namespace FirebirdWebAdmin;
 
 use FirebirdWebAdmin\Controller\AuthController;
 use FirebirdWebAdmin\Controller\HealthController;
+use FirebirdWebAdmin\Controller\PageController;
 use FirebirdWebAdmin\Controller\PanelController;
 use FirebirdWebAdmin\Controller\SettingsController;
 use FirebirdWebAdmin\Middleware\CsrfMiddleware;
@@ -34,6 +35,7 @@ final class AppFactory
             TwigFactory::create();
         }
 
+        // Core health, auth, settings, and panel action routes
         $app->get('/', [HealthController::class, 'home']);
         $app->get('/index.php', [HealthController::class, 'home']);
         $app->get('/health', [HealthController::class, 'status']);
@@ -46,6 +48,41 @@ final class AppFactory
 
         $app->get('/panel/toggle', [PanelController::class, 'toggle']);
         $app->get('/toggle_fold_panel.php', [PanelController::class, 'toggle']);
+
+        // Main application pages (both clean extensionless routes and legacy .php URLs)
+        $app->map(['GET', 'POST'], '/database', [PageController::class, 'database']);
+        $app->map(['GET', 'POST'], '/database.php', [PageController::class, 'database']);
+
+        $app->map(['GET', 'POST'], '/sql', [PageController::class, 'sql']);
+        $app->map(['GET', 'POST'], '/sql.php', [PageController::class, 'sql']);
+
+        $app->map(['GET', 'POST'], '/tables', [PageController::class, 'tables']);
+        $app->map(['GET', 'POST'], '/tables.php', [PageController::class, 'tables']);
+
+        $app->map(['GET', 'POST'], '/data', [PageController::class, 'data']);
+        $app->map(['GET', 'POST'], '/data.php', [PageController::class, 'data']);
+
+        $app->map(['GET', 'POST'], '/accessories', [PageController::class, 'accessories']);
+        $app->map(['GET', 'POST'], '/accessories.php', [PageController::class, 'accessories']);
+
+        $app->map(['GET', 'POST'], '/users', [PageController::class, 'user']);
+        $app->map(['GET', 'POST'], '/user.php', [PageController::class, 'user']);
+
+        $app->map(['GET', 'POST'], '/admin', [PageController::class, 'admin']);
+        $app->map(['GET', 'POST'], '/admin.php', [PageController::class, 'admin']);
+
+        // Auxiliary page & binary endpoints
+        $app->map(['GET', 'POST'], '/watchtable', [PageController::class, 'watchtable']);
+        $app->map(['GET', 'POST'], '/watchtable.php', [PageController::class, 'watchtable']);
+
+        $app->map(['GET', 'POST'], '/showblob', [PageController::class, 'showblob']);
+        $app->map(['GET', 'POST'], '/showblob.php', [PageController::class, 'showblob']);
+
+        $app->get('/showimage', [PageController::class, 'showimage']);
+        $app->get('/showimage.php', [PageController::class, 'showimage']);
+
+        $app->get('/iframe_content', [PageController::class, 'iframeContent']);
+        $app->get('/iframe_content.php', [PageController::class, 'iframeContent']);
 
         return $app;
     }

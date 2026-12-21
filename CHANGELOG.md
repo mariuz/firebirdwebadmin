@@ -1,5 +1,13 @@
 # ChangeLog
 
+## Version 4.0.0 (21.12.2026)
+
+* [architecture:] Rearchitected FirebirdWebAdmin onto **Slim 4** + **Twig 3** + PSR-4 `FirebirdWebAdmin\` (`src/`), converting all 15 root PHP entrypoints into uniform 6-line Slim 4 front-controller entrypoints supporting both clean extensionless routes (`/health`, `/database`, `/sql`, `/tables`, `/data`, `/accessories`, `/users`, `/admin`, `/logout`, `/settings`, `/panel/toggle`) and legacy `.php` URLs.
+* [architecture:] Extracted monolith logic from `inc/functions.inc.php` (-834 LOC) and `inc/session.inc.php` (-430 LOC) into cohesive PSR-4 classes across `src/Security/` (`Csrf`, `Csp`, `Identifiers`, `WhereParser`, `SqlGuard`, `PathPolicy`, `ProcessRunner`, `RedirectValidator`), `src/Database/` (`Charset`, `SqlSplitter`, `DdlBuilder`, `CsvSanitizer`, `FirebirdConnection`), `src/Core/` (`CustomizationCookie`, `LanguageRegistry`, `SessionManager`, `SessionStore`), `src/Middleware/` (`SecurityHeadersMiddleware`, `CsrfMiddleware`, `SessionMiddleware`), `src/Controller/` (`HealthController`, `AuthController`, `SettingsController`, `PanelController`, `PageController`), and `src/View/` (`TwigFactory`, `PageRenderer`, `PanelRenderer`, `UiHelper`).
+* [architecture:] Migrated the entire page shell (`templates/layout.html.twig`, `templates/page.html.twig`, `templates/partials/{navbar,alerts,footer,settings_modal,panel}.html.twig`) and 11 core panels (`templates/panels/{confirm,db_login,db_create,db_delete,db_meta,sql_enter,adm_server,adm_dbstat,tb_delete,dt_enter,dt_edit}.html.twig`) to auto-escaped Twig 3 templates, deleting obsolete `views/`, `index.html`, `panels/info.php`, and 10 legacy PHP panels.
+* [enhancement:] Added PHPStan static analysis in CI (`phpstan.neon` + strict `level: 5` in `phpstan-src.neon`), added `docs/screenshots/` to `README.md`, optimized CI workflow concurrency, updated Docker/Compose to bundle Composer runtime dependencies, and blocked direct HTTP access to `src/` and `templates/` in `.htaccess`.
+* [testing:] Expanded PHPUnit (`ArchitectureTest`, `SecurityTest`) and Playwright E2E coverage across Slim 4 controllers, middleware, extensionless routes, Twig 3 rendering, and security regressions.
+
 ## Version 3.7.0 (21.12.2026)
 
 * [security:] Bundled all frontend assets locally under `assets/lib/` and locked down `Content-Security-Policy` to pure `'self'` + per-request script nonces with zero external CDN runtime dependencies (`CWE-829`), making FirebirdWebAdmin 100% air-gapped/offline ready.

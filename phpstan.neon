@@ -12,6 +12,7 @@ parameters:
         - tests/Unit
     excludePaths:
         analyse:
+            - src/Pages
             - inc/display_variable.php
             - inc/get_tables.inc.php
             - inc/handle_editdata.inc.php

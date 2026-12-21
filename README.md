@@ -67,14 +67,21 @@
 1. **Download:** Clone this repository or download the source code.
    ```bash
    git clone https://github.com/mariuz/firebirdwebadmin.git
+   cd firebirdwebadmin
+   composer install --no-dev --optimize-autoloader
    ```
-2. **Web Server Setup:** Place the directory in your web server's document root (e.g., `/var/www/html/`).
+2. **Web Server Setup:** Place the directory in your web server's document root (e.g., `/var/www/html/`), or run directly with Docker (`docker compose up -d`).
 3. **Configuration:**
    * Open `inc/configuration.inc.php`.
    * Configure the `BINPATH` to point to your Firebird binaries (e.g., `/usr/bin/`).
    * Set `TMPPATH` to a directory writable by the web server.
    * Adjust default connection settings if necessary.
-4. **Access:** Navigate to the directory in your browser (e.g., `http://localhost/firebirdwebadmin/`).
+4. **Access:** Navigate to the directory in your browser (e.g., `http://localhost/firebirdwebadmin/` or `/database`).
+
+### Architecture (v4.0+)
+* **Front Controller & Routing:** Slim 4 (`index.php` + `src/AppFactory.php` + `src/Controller/`) with PSR-15 middleware for strict security headers, per-request CSP nonces, CSRF protection, and session lifecycle.
+* **Templating:** Twig 3 (`templates/layout.html.twig`, `templates/partials/`, `templates/panels/`) with automatic HTML escaping and self-hosted Bootstrap 5.3.3 + CodeMirror assets under `assets/lib/`.
+* **PSR-4 Core (`src/`):** Cohesive `FirebirdWebAdmin\` namespaces (`Security`, `Database`, `Core`, `View`, `Middleware`, `Controller`) statically analyzed with PHPStan (level 5 on `src/`).
 
 ---
 

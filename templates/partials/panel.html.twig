@@ -1,0 +1,33 @@
+<div id="p{{ panel.nr }}">
+    <a name="{{ panel.name }}"></a>
+    {% if panel.is_open %}
+        <table width="100%" class="table">
+            <tr class="panel">
+                <td rowspan="2" width="25" align="center" valign="top">
+                    <a href="#" data-action="close-panel" data-panel-idx="{{ panel.nr }}">{{ fbwa_icon('chevron-up', panel.close_label) }}</a>
+                </td>
+                <td width="100%">
+                    <a class="ptitle" href="#" data-action="close-panel" data-panel-idx="{{ panel.nr }}">{{ panel.title|raw }}</a>
+                </td>
+                <td></td>
+            </tr>
+            <tr>
+                <td colspan="2">
+                    {{ panel.body_html|raw }}
+                </td>
+            </tr>
+        </table>
+    {% else %}
+        <table class="table table-hover" width="100%" cellpadding="5" cellspacing="0" border="0">
+            <tr class="panel">
+                <td width="25" align="center">
+                    <a href="{{ panel.open_url }}">{{ fbwa_icon('chevron-down', panel.open_label) }}</a>
+                </td>
+                <td width="100%">
+                    <a class="ptitle" href="{{ panel.open_url }}">{{ panel.title|raw }}</a>
+                </td>
+                <td width="65"></td>
+            </tr>
+        </table>
+    {% endif %}
+</div>

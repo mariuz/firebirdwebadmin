@@ -1,0 +1,12 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif connected %}
+    <form method="post" action="{{ action_url }}" name="tb_delete_form" class="form-inline">
+        {{ csrf_field() }}
+        <div class="mb-3">
+            <label for="tb_delete_name">{{ select_table_label }}</label>
+            {{ table_select_html|raw }}
+        </div>
+        <input type="submit" class="btn btn-danger" name="tb_delete_doit" value="{{ delete_label }}">
+    </form>
+{% endif %}

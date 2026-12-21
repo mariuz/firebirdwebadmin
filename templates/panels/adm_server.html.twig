@@ -1,0 +1,28 @@
+{% if connected and has_output %}
+    <form method="post" action="{{ action_url }}" name="adm_server_form">
+        {{ csrf_field() }}
+        <div style="padding:3px 0px 6px;">{{ server_info }}</div>
+        <table class="table table-bordered">
+            <tr>
+                <th>LOCK HEADER BLOCK</th>
+            </tr>
+            <tr>
+                <td>{{ lock_header|nl2br }}</td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <tr>
+                <th>&nbsp;</th>
+                <th>last sec</th>
+                <th>average</th>
+            </tr>
+            {% for row in rows %}
+                <tr>
+                    <td>{{ row.name }}</td>
+                    <td align="right">{{ row.last }}</td>
+                    <td align="right">{{ row.avg }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    </form>
+{% endif %}

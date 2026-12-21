@@ -10,6 +10,7 @@
 // set the session variables $s_tables[], $s_fields[]
 // for the database $dbhandle
 //
+if (!function_exists('get_tables')) {
 function get_tables()
 {
     global $dbhandle, $fb_error, $s_tables, $s_fields, $s_foreigns, $s_primaries, $s_uniques, $s_login;
@@ -247,4 +248,5 @@ function get_tables()
     }
 
     return true;
+}
 }

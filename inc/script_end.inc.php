@@ -7,44 +7,58 @@
 //                see file LICENCE for details
 
 $title = build_title($menu_strings[$s_page]);
+$twigEnv = \FirebirdWebAdmin\View\TwigFactory::create();
 
-// Render all active page panels into a buffer so Twig can assemble the full Bootstrap 5 layout
-ob_start();
+// Build structured panel descriptors, rendering migrated panels via Twig 3
+$rendered_panels = [];
+$hide_panels = (isset($HIDE_PANELS) && is_array($HIDE_PANELS)) ? $HIDE_PANELS : [];
+
 foreach ($panels as $nr => $panel) {
     // Respect the $HIDE_PANELS configuration
     if (
-        in_array($panel[0], $HIDE_PANELS)
+        in_array($panel[0], $hide_panels, true)
         && ($s_login['user'] != 'SYSDBA' || SYSDBA_GET_ALL == false || $s_connected == false)
     ) {
         continue;
     }
 
-    echo '<div id="p' . $nr . "\">\n"
-       . '<a name="' . $panel[0] . '"></a>' . "\n";
+    $is_open = ($panel[2] == 'open' || ($panel[0] == 'info' && critical_error()));
+    $body_html = '';
 
-    if ($panel[2] == 'open' || ($panel[0] == 'info' && critical_error())) {
-        echo get_open_panel_start($panel[1], $nr);
-
+    if ($is_open) {
         if (preg_match('/dt_(edit|delete)([0-9]+)/', $panel[0], $matches)) {
             $instance = $matches[2];
-            if ($matches[1] == 'edit') {
-                include './panels/dt_edit.php';
+            if ($matches[1] === 'edit') {
+                $rendered = \FirebirdWebAdmin\View\PanelRenderer::render('dt_edit', get_defined_vars(), $twigEnv);
+                $body_html = $rendered['html'];
+                $js_stack .= $rendered['js'];
             } else {
                 $subject = 'row';
-                include './panels/confirm.php';
+                $rendered = \FirebirdWebAdmin\View\PanelRenderer::render('confirm', get_defined_vars(), $twigEnv);
+                $body_html = $rendered['html'];
             }
+        } elseif (\FirebirdWebAdmin\View\PanelRenderer::supports($panel[0])) {
+            $rendered = \FirebirdWebAdmin\View\PanelRenderer::render($panel[0], get_defined_vars(), $twigEnv);
+            $body_html = $rendered['html'];
+            $js_stack .= $rendered['js'];
         } else {
+            ob_start();
             include './panels/' . $panel[0] . '.php';
+            $body_html = (string) ob_get_clean();
         }
-
-        echo get_open_panel_end();
-    } else {
-        echo get_closed_panel($panel[1], $nr);
     }
 
-    echo "</div>\n";
+    $rendered_panels[] = [
+        'nr' => (int) $nr,
+        'name' => (string) $panel[0],
+        'title' => (string) $panel[1],
+        'is_open' => $is_open,
+        'open_url' => url_session('toggle_fold_panel.php?p=' . $nr . '&d=open', false),
+        'open_label' => (string) ($ptitle_strings['Open'] ?? 'Open'),
+        'close_label' => (string) ($ptitle_strings['Close'] ?? 'Close'),
+        'body_html' => $body_html,
+    ];
 }
-$panels_html = (string) ob_get_clean();
 
 // Close the database connection once panel rendering finishes
 if (isset($dbhandle)) {
@@ -97,7 +111,7 @@ echo \FirebirdWebAdmin\View\PageRenderer::render([
         'externcmd' => $externcmd ?? '',
         'debug' => $debug ?? [],
     ]),
-    'panels_html' => $panels_html,
+    'panels' => $rendered_panels,
     'debug_footer_html' => $debug_footer_html,
     'footer_scripts_html' => $footer_scripts_html,
     'settings_modal' => [
@@ -118,7 +132,7 @@ echo \FirebirdWebAdmin\View\PageRenderer::render([
         'defaults_label' => $button_strings['Defaults'] ?? 'Defaults',
         'close_label' => $ptitle_strings['Close'] ?? 'Close',
     ],
-]);
+], $twigEnv);
 
 if (DEBUG_HTML) {
     $fname = TMPPATH . substr_replace(basename($_SERVER['SCRIPT_NAME']), 'html', -3);
@@ -130,10 +144,12 @@ globalize_session_vars();
 //
 // check the global error-variables
 //
-function critical_error()
-{
-    return !empty($GLOBALS['error'])
-        || !empty($GLOBALS['fb_error'])
-        || !empty($GLOBALS['php_error'])
-        || !empty($GLOBALS['externcmd']);
+if (!function_exists('critical_error')) {
+    function critical_error()
+    {
+        return !empty($GLOBALS['error'])
+            || !empty($GLOBALS['fb_error'])
+            || !empty($GLOBALS['php_error'])
+            || !empty($GLOBALS['externcmd']);
+    }
 }

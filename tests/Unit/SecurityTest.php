@@ -501,8 +501,10 @@ class SecurityTest extends TestCase
         $files = array_merge(
             glob($root . '/templates/*.twig'),
             glob($root . '/templates/partials/*.twig'),
+            glob($root . '/templates/panels/*.twig'),
             glob($root . '/panels/*.php'),
             glob($root . '/inc/*.php'),
+            glob($root . '/src/Pages/*.php'),
             glob($root . '/js/*.js')
         );
         foreach ($files as $file) {
@@ -544,9 +546,11 @@ class SecurityTest extends TestCase
         $files = array_merge(
             glob($root . '/*.php'),
             glob($root . '/inc/*.php'),
+            glob($root . '/src/Pages/*.php'),
             glob($root . '/panels/*.php'),
             glob($root . '/templates/*.twig'),
-            glob($root . '/templates/partials/*.twig')
+            glob($root . '/templates/partials/*.twig'),
+            glob($root . '/templates/panels/*.twig')
         );
         foreach ($files as $file) {
             $src = file_get_contents($file);
