@@ -1,0 +1,56 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'add' %}
+    <form method="post" action="{{ action_url }}" name="create_exc_form">
+        {{ csrf_field() }}
+        <h4>{{ labels.CreateExc }}</h4>
+        <div class="mb-3">
+            <label for="def_exc_name">{{ labels.Name }}</label>
+            <input type="text" size="20" maxlength="31" name="def_exc_name" id="def_exc_name" value="{{ exc_name }}" class="form-control">
+        </div>
+        <div class="mb-3">
+            <label for="def_exc_msg">{{ labels.Message }}</label>
+            <input type="text" size="78" maxlength="78" name="def_exc_msg" id="def_exc_msg" value="{{ exc_msg }}" class="form-control">
+        </div>
+        <input type="submit" name="acc_exc_create_doit" value="{{ buttons.Create }}" class="btn btn-success">
+        <input type="reset" name="acc_exc_create_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_exc_create_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'mod' %}
+    <form method="post" action="{{ action_url }}" name="modify_exc_form">
+        {{ csrf_field() }}
+        <h4>{{ mod_title }}</h4>
+        <div class="mb-3">
+            <label for="def_exc_msg">{{ labels.Message }}</label>
+            <input type="text" size="78" maxlength="78" name="def_exc_msg" id="def_exc_msg" value="{{ exc_msg }}" class="form-control">
+        </div>
+        <input type="submit" name="acc_exc_mod_doit" value="{{ buttons.Save }}" class="btn btn-success">
+        <input type="reset" name="acc_exc_mod_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_exc_mod_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'list' %}
+    <form method="post" action="{{ action_url }}" name="acc_exc_form">
+        {{ csrf_field() }}
+        {% if exc_table_html is not empty %}
+            {{ exc_table_html|raw }}
+        {% endif %}
+        <input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_exc_reload" value="{{ buttons.Reload }}">
+        <br><br>
+        <table>
+            <tr>
+                <td align="left" colspan="2"><label>{{ labels.CreateExc }}</label></td>
+                <td><input type="submit" name="acc_exc_create" value="{{ buttons.Create }}" class="btn btn-primary"></td>
+            </tr>
+            <tr>
+                <td><label for="acc_exc_mod_name">{{ labels.SelExcMod }}</label></td>
+                <td>{{ mod_select_html|raw }}</td>
+                <td align="left"><input type="submit" name="acc_exc_mod" value="{{ buttons.Modify }}" class="btn btn-success"></td>
+            </tr>
+            <tr>
+                <td><label for="acc_exc_del_name">{{ labels.SelExcDel }}</label></td>
+                <td>{{ del_select_html|raw }}</td>
+                <td align="left"><input type="submit" name="acc_exc_del" value="{{ buttons.Delete }}" class="btn btn-danger"></td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

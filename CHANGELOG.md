@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Version 4.2.0 (21.12.2026)
+
+* [architecture:] Completed **100% Twig 3 panel migration** across all 35 application panels by migrating the remaining 16 panels (`tb_show`, `tb_showselectable`, `tb_dropfields`, `tb_droptables`, `tb_modify`, `usr_user`, `usr_role`, `adm_backup`, `adm_restore`, `adm_gfix`, `acc_index`, `acc_domain`, `acc_exc`, `acc_trigger`, `acc_proc`, `acc_view`) to auto-escaped Twig 3 templates under `templates/panels/` via modular `AdminUserTablePanelRenderer` and `AccessoriesPanelRenderer` classes.
+* [architecture:] Retired and deleted the legacy `panels/` directory completely and removed the legacy PHP panel include fallback from `inc/script_end.inc.php`.
+* [bugfix:] Fixed several long-standing legacy template bugs uncovered during migration: `$s_gfix['_shutdown']` typo in `adm_gfix`, misspelled `btn-deafult` class in `acc_view`, stray `</row>` tag in `tb_showselectable`, unclosed `input-group` in `tb_dropfields`, Bootstrap 3 `input-group-addon` → Bootstrap 5 `input-group-text` in `adm_backup`/`adm_restore`, and `user_definition()` `$modify` flag placement in `usr_user`.
+* [testing:] Added Twig 3 compilation verification across all 35 panel templates in `ArchitectureTest` and verified complete retirement of legacy `panels/` and `views/` directories in `SecurityTest`.
+
 ## Version 4.1.0 (21.12.2026)
 
 * [architecture:] Migrated the XHR RPC server (`inc/xml_http_request_server.php`) to Slim 4 `RpcController` (`src/Controller/RpcController.php`, `src/Pages/rpc_handlers.php`) supporting both `/rpc` and legacy `/inc/xml_http_request_server.php` behind PSR-15 security headers & CSRF middleware, completing 100% Slim 4 coverage across all HTTP endpoints.

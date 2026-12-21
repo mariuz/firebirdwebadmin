@@ -26,15 +26,31 @@ final class PanelRenderer
         'sql_output',
         'adm_server',
         'adm_dbstat',
-        'tb_delete',
+        'adm_backup',
+        'adm_restore',
+        'adm_gfix',
+        'tb_show',
+        'tb_showselectable',
+        'tb_dropfields',
+        'tb_droptables',
         'tb_create',
+        'tb_modify',
+        'tb_delete',
         'tb_watch',
         'dt_enter',
         'dt_edit',
         'dt_import',
         'dt_export',
-        'acc_udf',
+        'usr_user',
+        'usr_role',
+        'acc_index',
         'acc_gen',
+        'acc_trigger',
+        'acc_proc',
+        'acc_domain',
+        'acc_view',
+        'acc_exc',
+        'acc_udf',
     ];
 
     public static function supports(string $panelName): bool
@@ -699,14 +715,31 @@ final class PanelRenderer
                 ];
         }
 
+        $delegated = AdminUserTablePanelRenderer::render($panelName, $vars, $env, $actionUrl)
+            ?? AccessoriesPanelRenderer::render($panelName, $vars, $env, $actionUrl);
+        if ($delegated !== null) {
+            return $delegated;
+        }
+
         return ['html' => '', 'js' => ''];
+    }
+
+    /**
+     * Capture output from legacy echo-based helper functions.
+     */
+    public static function capture(callable $fn): string
+    {
+        ob_start();
+        $fn();
+
+        return (string) ob_get_clean();
     }
 
     /**
      * @param array<string, mixed> $vars
      * @return array<string, mixed>
      */
-    private static function buildConfirmContext(string $subject, string $instance, array $vars): array
+    public static function buildConfirmContext(string $subject, string $instance, array $vars): array
     {
         $sConfirmations = is_array($vars['s_confirmations'] ?? null) ? $vars['s_confirmations'] : [];
         $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];

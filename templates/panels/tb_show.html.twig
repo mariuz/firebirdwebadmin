@@ -1,0 +1,28 @@
+{% if dropfields_html is not empty %}
+    {{ dropfields_html|raw }}
+{% endif %}
+{% if connected %}
+    <form method="post" action="{{ action_url }}#tb_show_selectableform" name="tb_show_selectableform">
+        {{ csrf_field() }}
+        <input type="submit" name="btn_viewselectable" value="{{ buttons.OpenSelectableMode }}" class="btn btn-outline-secondary btn-sm">
+    </form>
+    {% for item in table_items %}
+        <div id="t_{{ item.name }}" class="det">
+            {{ item.html|raw }}
+        </div>
+    {% endfor %}
+    <br>
+    <form method="post" action="{{ action_url }}#tb_show" name="tb_show_form">
+        {{ csrf_field() }}
+        <label>{{ counts_cb_html|raw }} {{ labels.DispCounts }}</label>
+        <label>{{ cnames_cb_html|raw }} {{ labels.DispCNames }}</label>
+        <label>{{ def_cb_html|raw }} {{ labels.DispDef }}</label>
+        <label>{{ comp_cb_html|raw }} {{ labels.DispComp }}</label>
+        <label>{{ comments_cb_html|raw }} {{ labels.DispComm }}</label><br>
+        <input type="submit" name="tb_show_reload" value="{{ buttons.Reload }}" class="btn btn-outline-secondary btn-sm">
+        {% if table_count > 1 %}
+            <input type="submit" name="tb_table_open" value="{{ buttons.OpenAll }}" class="btn btn-outline-secondary btn-sm">
+            <input type="submit" name="tb_table_close" value="{{ buttons.CloseAll }}" class="btn btn-outline-secondary btn-sm">
+        {% endif %}
+    </form>
+{% endif %}

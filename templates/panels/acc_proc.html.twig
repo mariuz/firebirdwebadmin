@@ -1,0 +1,52 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'add' %}
+    <form method="post" action="{{ action_url }}" name="create_proc_form">
+        {{ csrf_field() }}
+        {{ proc_def_html|raw }}
+        <input type="submit" name="acc_proc_create_doit" value="{{ buttons.Create }}" class="btn btn-success">
+        <input type="reset" name="acc_proc_create_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_proc_create_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'mod' %}
+    <form method="post" action="{{ action_url }}" name="modify_proc_form">
+        {{ csrf_field() }}
+        {{ proc_def_html|raw }}
+        <input type="submit" name="acc_proc_mod_doit" value="{{ buttons.Save }}" class="btn btn-success">
+        <input type="reset" name="acc_proc_mod_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_proc_mod_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'list' %}
+    {% for item in proc_items %}
+        <div id="p_{{ item.name }}" class="det">
+            {{ item.html|raw }}
+        </div>
+    {% endfor %}
+    <form method="post" action="{{ action_url }}" name="acc_proc_form">
+        {{ csrf_field() }}
+        {% if proc_count > 0 %}
+            <input type="submit" name="acc_proc_reload" value="{{ buttons.Reload }}" class="btn btn-outline-secondary btn-sm">
+            {% if proc_count > 1 %}
+                <input type="submit" name="acc_proc_open" value="{{ buttons.OpenAll }}" class="btn btn-outline-secondary btn-sm">
+                <input type="submit" name="acc_proc_close" value="{{ buttons.CloseAll }}" class="btn btn-outline-secondary btn-sm">
+            {% endif %}
+            <br><br>
+        {% endif %}
+        <table>
+            <tr>
+                <th colspan="2" align="left">{{ labels.CreateProc }}</th>
+                <td><input type="submit" name="acc_proc_create" class="btn btn-primary" value="{{ buttons.Create }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelProcMod }}</b></td>
+                <td>{{ mod_select_html|raw }}</td>
+                <td align="left"><input type="submit" name="acc_proc_mod" class="btn btn-success" value="{{ buttons.Modify }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelProcDel }}</b></td>
+                <td>{{ del_select_html|raw }}</td>
+                <td align="left"><input type="submit" name="acc_proc_del" class="btn btn-danger" value="{{ buttons.Delete }}"></td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

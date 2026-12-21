@@ -12,7 +12,7 @@
 // i.e define('BINPATH', 'c:/firebird/bin/');
 //
 
-define('VERSION', '4.1.0');
+define('VERSION', '4.2.0');
 
 require_once dirname(__DIR__) . '/src/autoload.php';
 

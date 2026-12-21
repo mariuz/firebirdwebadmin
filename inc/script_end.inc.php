@@ -51,10 +51,6 @@ foreach ($panels as $nr => $panel) {
             $rendered = \FirebirdWebAdmin\View\PanelRenderer::render($panel[0], get_defined_vars(), $twigEnv);
             $body_html = $rendered['html'];
             $js_stack .= $rendered['js'];
-        } else {
-            ob_start();
-            include './panels/' . $panel[0] . '.php';
-            $body_html = (string) ob_get_clean();
         }
     }
 

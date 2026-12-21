@@ -618,8 +618,9 @@ $panels = $s_tables_panels;
 
 // Input extra panel
 // Open selectable tables
-if (isset($_POST['btn_viewselectable'])) {  
-    require "./panels/tb_showselectable.php";
+if (isset($_POST['btn_viewselectable'])) {
+    $renderedSelectable = \FirebirdWebAdmin\View\PanelRenderer::render('tb_showselectable', get_defined_vars());
+    echo $renderedSelectable['html'];
 }
 
 require './inc/script_end.inc.php';

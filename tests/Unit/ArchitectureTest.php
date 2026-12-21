@@ -119,18 +119,12 @@ class ArchitectureTest extends TestCase
         $this->assertSame([], $GLOBALS['s_tables']);
         $this->assertSame('', $GLOBALS['s_user_name']);
 
-        // Verify PanelRenderer lists all migrated Twig panels
-        $this->assertTrue(PanelRenderer::supports('db_login'));
-        $this->assertTrue(PanelRenderer::supports('db_systable'));
-        $this->assertTrue(PanelRenderer::supports('sql_enter'));
-        $this->assertTrue(PanelRenderer::supports('sql_output'));
-        $this->assertTrue(PanelRenderer::supports('dt_export'));
-        $this->assertTrue(PanelRenderer::supports('dt_import'));
-        $this->assertTrue(PanelRenderer::supports('tb_watch'));
-        $this->assertTrue(PanelRenderer::supports('tb_create'));
-        $this->assertTrue(PanelRenderer::supports('acc_gen'));
-        $this->assertTrue(PanelRenderer::supports('acc_udf'));
-        $this->assertTrue(PanelRenderer::supports('confirm'));
+        // Verify PanelRenderer lists all 35 migrated Twig panels and legacy panels/ is gone
+        $this->assertCount(35, PanelRenderer::TWIG_PANELS);
+        foreach (PanelRenderer::TWIG_PANELS as $panelName) {
+            $this->assertTrue(PanelRenderer::supports($panelName), "Expected PanelRenderer to support $panelName");
+            $this->assertFileExists(dirname(__DIR__, 2) . '/templates/panels/' . $panelName . '.html.twig');
+        }
         $this->assertFalse(PanelRenderer::supports('nonexistent_panel'));
     }
 
@@ -159,6 +153,12 @@ class ArchitectureTest extends TestCase
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringContainsString('&lt;b&gt;escaped&lt;/b&gt;', $html);
         $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $html);
+
+        // Compile all 35 Twig panel templates to guarantee valid Twig syntax across the entire app
+        foreach (PanelRenderer::TWIG_PANELS as $panelName) {
+            $tpl = $twig->load('panels/' . $panelName . '.html.twig');
+            $this->assertNotNull($tpl);
+        }
 
         $app = AppFactory::create($twig);
         $request = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', '/health');

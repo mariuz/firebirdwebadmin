@@ -155,5 +155,5 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 - [x] **Slim 4 XHR RPC Controller & Database/SQL/Data 100% Twig 3 (`v4.1.0`)**
   - Migrated `inc/xml_http_request_server.php` to `FirebirdWebAdmin\Controller\RpcController` (`/rpc` + legacy `/inc/xml_http_request_server.php`), bringing 100% of HTTP endpoints under Slim 4 PSR-15 middleware.
   - Migrated `sql_output`, `db_systable`, `dt_import`, `dt_export`, `tb_watch`, `tb_create`, `acc_udf`, and `acc_gen` to Twig 3 (`templates/panels/`), completing 100% Twig 3 coverage for the Database, SQL, and Data pages.
-- [ ] **Remaining Panels Migration (Tables, Accessories, Users, Admin Maintenance)**
-  - Migrate the remaining 15 legacy panels (`tb_show`, `tb_modify`, `tb_dropfields`, `tb_droptables`, `tb_showselectable`, `acc_index`, `acc_domain`, `acc_trigger`, `acc_proc`, `acc_view`, `acc_exc`, `usr_user`, `usr_role`, `adm_backup`, `adm_restore`, `adm_gfix`) to Twig 3 and remove the `panels/` directory completely.
+- [x] **Remaining Panels Migration & Legacy `panels/` Retirement (`v4.2.0`)**
+  - Migrated all remaining 16 legacy panels (`tb_show`, `tb_modify`, `tb_dropfields`, `tb_droptables`, `tb_showselectable`, `acc_index`, `acc_domain`, `acc_trigger`, `acc_proc`, `acc_view`, `acc_exc`, `usr_user`, `usr_role`, `adm_backup`, `adm_restore`, `adm_gfix`) to Twig 3 (`templates/panels/`) via `AdminUserTablePanelRenderer` and `AccessoriesPanelRenderer`, deleted the `panels/` directory completely (35/35 panels now Twig 3), and verified all 35 templates compile cleanly in PHPUnit.

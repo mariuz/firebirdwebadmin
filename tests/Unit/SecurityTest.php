@@ -331,17 +331,16 @@ class SecurityTest extends TestCase
     public function testDirectAccessGuardsPresentInPanelsAndViews()
     {
         $root = dirname(__DIR__, 2);
-        $templates = glob($root . '/panels/*.php');
-        $this->assertNotEmpty($templates);
+        // Legacy PHP panels/ and views/ directories are fully retired in favor of Twig 3 templates/
+        $this->assertDirectoryDoesNotExist($root . '/panels');
+        $this->assertDirectoryDoesNotExist($root . '/views');
 
-        foreach ($templates as $file) {
-            $content = file_get_contents($file);
-            $this->assertStringContainsString(
-                "defined('VERSION')",
-                $content,
-                'Missing direct-access guard in ' . basename($file)
-            );
-        }
+        $twigPanels = glob($root . '/templates/panels/*.html.twig');
+        $this->assertCount(count(\FirebirdWebAdmin\View\PanelRenderer::TWIG_PANELS), $twigPanels);
+
+        $htaccess = file_get_contents($root . '/.htaccess');
+        $this->assertStringContainsString('templates', $htaccess);
+        $this->assertStringContainsString('src', $htaccess);
     }
 
     public function testBuildDatatypeAndColdefValidateIdentifiersAndActions()
@@ -502,7 +501,6 @@ class SecurityTest extends TestCase
             glob($root . '/templates/*.twig'),
             glob($root . '/templates/partials/*.twig'),
             glob($root . '/templates/panels/*.twig'),
-            glob($root . '/panels/*.php'),
             glob($root . '/inc/*.php'),
             glob($root . '/src/Pages/*.php'),
             glob($root . '/js/*.js')
@@ -547,7 +545,6 @@ class SecurityTest extends TestCase
             glob($root . '/*.php'),
             glob($root . '/inc/*.php'),
             glob($root . '/src/Pages/*.php'),
-            glob($root . '/panels/*.php'),
             glob($root . '/templates/*.twig'),
             glob($root . '/templates/partials/*.twig'),
             glob($root . '/templates/panels/*.twig')

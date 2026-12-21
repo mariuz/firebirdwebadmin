@@ -1,0 +1,72 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'add' %}
+    <form method="post" action="{{ action_url }}" name="usr_user_form">
+        {{ csrf_field() }}
+        {{ user_def_html|raw }}
+        <input type="submit" name="usr_user_create_doit" value="{{ buttons.Create }}" class="btn btn-primary">
+        <input type="reset" name="usr_user_reset" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="usr_user_create_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'mod' %}
+    <form method="post" action="{{ action_url }}" name="usr_user_form">
+        {{ csrf_field() }}
+        {{ user_def_html|raw }}
+        <input type="submit" name="usr_user_mod_doit" value="{{ buttons.Modify }}" class="btn btn-success">
+        <input type="reset" name="usr_user_mod_reset" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="usr_user_mod_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'list' %}
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr align="left">
+                <th>{{ labels.UName }}</th>
+                <th>{{ labels.FName }}</th>
+                <th>{{ labels.MName }}</th>
+                <th>{{ labels.LName }}</th>
+            </tr>
+        </thead>
+        {% for user in users %}
+            <tr>
+                <td>{{ user.uname is same as('') ? '&nbsp;'|raw : user.uname }}</td>
+                <td>{{ user.fname is same as('') ? '&nbsp;'|raw : user.fname }}</td>
+                <td>{{ user.mname is same as('') ? '&nbsp;'|raw : user.mname }}</td>
+                <td>{{ user.lname is same as('') ? '&nbsp;'|raw : user.lname }}</td>
+            </tr>
+        {% endfor %}
+    </table>
+    <form method="post" action="{{ action_url }}" name="usr_user_form">
+        {{ csrf_field() }}
+        {% if sysdba_pw_html is not empty %}
+            {{ sysdba_pw_html|raw }}
+        {% endif %}
+        <table class="table table-bordered">
+            <tr>
+                <th align="left">{{ labels.CreateUsr }}</th>
+                <td><input type="submit" class="btn btn-primary" name="usr_user_create" value="{{ buttons.Create }}"></td>
+            </tr>
+            <tr>
+                <td>
+                    <label for="usr_user_mname">{{ labels.USelMod }}</label>
+                    <select class="form-control" id="usr_user_mname" name="usr_user_mname">
+                        {{ user_options_all_html|raw }}
+                    </select>
+                </td>
+                <td align="left">
+                    <input type="submit" class="btn btn-success" name="usr_user_mod" value="{{ buttons.Modify }}">
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label for="usr_user_dname">{{ labels.USelDel }}</label>
+                    <select class="form-control" id="usr_user_dname" name="usr_user_dname">
+                        {{ user_options_no_sysdba_html|raw }}
+                    </select>
+                </td>
+                <td align="left">
+                    <input type="submit" class="btn btn-danger" name="usr_user_del" value="{{ buttons.Delete }}">
+                </td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

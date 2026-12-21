@@ -1,0 +1,108 @@
+{% if connected %}
+    <form method="post" action="{{ action_url }}" name="adm_restore" class="form-inline">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <th align="left">{{ labels.RSource }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_re_source">{{ labels.FDName }}</label>
+                        <div class="input-group">
+                            {% if backup_dir is not empty %}
+                                <span class="input-group-text">{{ backup_dir }}</span>
+                            {% endif %}
+                            {{ source_field_html|raw }}
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <tr>
+                <th align="left">{{ labels.RTarget }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_re_target">{{ labels.TargetDB }}</label>
+                        {{ target_field_html|raw }}
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_re_overwrite" value="0"{% if not restore.overwrite %} checked{% endif %}>&nbsp;
+                        {{ labels.NewFile }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_re_overwrite" value="1"{% if restore.overwrite %} checked{% endif %}>&nbsp;
+                        {{ labels.RestFile }}
+                    </label>
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <tr>
+                <th colspan="2" align="left">{{ labels.Options }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_re_inactive" value="1"{% if restore.inactive %} checked{% endif %}>
+                        {{ labels.IdxInact }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_re_novalidity" value="1"{% if restore.novalidity %} checked{% endif %}>
+                        {{ labels.NoValidity }}
+                    </label>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_re_oneattime" value="1"{% if restore.oneattime %} checked{% endif %}>
+                        {{ labels.OneAtTime }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_re_kill" value="1"{% if restore.kill %} checked{% endif %}>
+                        {{ labels.KillShad }}
+                    </label>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_re_useall" value="1"{% if restore.useall %} checked{% endif %}>
+                        {{ labels.UseAll }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_re_verbose" value="1"{% if restore.verbose %} checked{% endif %}>
+                        {{ labels.Verbose }}
+                    </label>
+                </td>
+            </tr>
+        </table>
+        <label class="radio-inline">
+            <input type="checkbox" name="adm_re_connect" value="1"{% if restore.connect %} checked{% endif %}>
+            {{ labels.ConnAfter }}
+        </label>
+        {% if iframe_url is not empty %}
+            <br>
+            <div class="if">
+                <iframe src="{{ iframe_url }}" width="98%" height="{{ iframe_height }}" name="adm_restore_iframe"></iframe>
+            </div>
+            <br>
+        {% endif %}
+        <br><br>
+        <input type="submit" class="btn btn-outline-secondary" name="adm_restore_doit" value="{{ buttons.Restore }}">
+    </form>
+{% endif %}

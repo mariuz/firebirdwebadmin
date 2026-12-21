@@ -1,0 +1,54 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'add' %}
+    <form method="post" action="{{ action_url }}" name="acc_view_form">
+        {{ csrf_field() }}
+        {{ view_def_html|raw }}
+        <input type="submit" name="acc_view_create_doit" value="{{ buttons.Create }}" class="btn btn-primary">
+        <input type="reset" name="acc_view_create_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_view_create_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'mod' %}
+    <form method="post" action="{{ action_url }}" name="acc_modview_form">
+        {{ csrf_field() }}
+        {{ view_def_html|raw }}
+        <input type="submit" name="acc_modview_doit" value="{{ buttons.Modify }}" class="btn btn-primary">
+        <input type="reset" name="acc_view_mod_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_modview_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'list' %}
+    {% for item in view_items %}
+        <div id="v_{{ item.name }}" class="det">
+            {{ item.html|raw }}
+        </div>
+    {% endfor %}
+    <form method="post" action="{{ action_url }}" name="acc_view_form">
+        {{ csrf_field() }}
+        {% if view_count > 0 %}
+            <input type="checkbox" name="acc_show_counts" value="yes"{% if show_counts %} checked{% endif %}>
+            {{ disp_counts_label }}<br>
+            <input type="submit" name="acc_show_reload" class="btn btn-outline-secondary btn-sm" value="{{ buttons.Reload }}">&nbsp;&nbsp;&nbsp;
+            {% if view_count > 1 %}
+                <input type="submit" name="acc_view_open" value="{{ buttons.OpenAll }}" class="btn btn-outline-secondary">
+                <input type="submit" name="acc_view_close" value="{{ buttons.CloseAll }}" class="btn btn-outline-secondary">
+            {% endif %}
+            <br><br>
+        {% endif %}
+        <table>
+            <tr>
+                <th colspan="2" align="left">{{ labels.CreateView }}</th>
+                <td><input type="submit" name="acc_view_create" class="btn btn-primary" value="{{ buttons.Create }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelViewMod }}</b></td>
+                <td>{{ mod_select_html|raw }}</td>
+                <td align="left"><input type="submit" name="acc_view_mod" class="btn btn-success" value="{{ buttons.Modify }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelViewDel }}</b></td>
+                <td>{{ del_select_html|raw }}</td>
+                <td align="left"><input type="submit" name="acc_view_del" class="btn btn-danger" value="{{ buttons.Delete }}"></td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

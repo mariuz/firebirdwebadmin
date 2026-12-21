@@ -1,0 +1,95 @@
+{% if connected %}
+    <form method="post" action="{{ action_url }}" name="adm_backup" class="form-inline">
+        {{ csrf_field() }}
+        {% if sysdba_pw_html is not empty %}
+            {{ sysdba_pw_html|raw }}
+        {% endif %}
+        <table class="table table-bordered">
+            <tr>
+                <th align="left">{{ labels.BTarget }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_bu_target">{{ labels.FDName }}</label>
+                        <div class="input-group">
+                            {% if backup_dir is not empty %}
+                                <span class="input-group-text">{{ backup_dir }}</span>
+                            {% endif %}
+                            {{ target_field_html|raw }}
+                        </div>
+                    </div>
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <tr>
+                <th colspan="2" align="left">{{ labels.Options }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_mdonly" value="1"{% if backup.mdonly %} checked{% endif %}>
+                        {{ labels.BMDOnly }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_nogc" value="1"{% if backup.nogc %} checked{% endif %}>
+                        {{ labels.BNoGC }}
+                    </label>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_mdoldstyle" value="1"{% if backup.mdoldstyle %} checked{% endif %}>
+                        {{ labels.BMDOStyle }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_ignorecs" value="1"{% if backup.ignorecs %} checked{% endif %}>
+                        {{ labels.BIgnoreCS }}
+                    </label>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_transport" value="1"{% if backup.transport %} checked{% endif %}>
+                        {{ labels.BTransport }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_ignorelt" value="1"{% if backup.ignorelt %} checked{% endif %}>
+                        {{ labels.BIgnoreLT }}
+                    </label>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_convert" value="1"{% if backup.convert %} checked{% endif %}>
+                        {{ labels.BConvert }}
+                    </label>
+                </td>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_bu_verbose" value="1"{% if backup.verbose %} checked{% endif %}>
+                        {{ labels.Verbose }}
+                    </label>
+                </td>
+            </tr>
+        </table>
+        {% if iframe_url is not empty %}
+            <br>
+            <div class="if">
+                <iframe src="{{ iframe_url }}" width="98%" height="{{ iframe_height }}" name="adm_backup_iframe"></iframe>
+            </div>
+            <br>
+        {% endif %}
+        <input type="submit" class="btn btn-outline-secondary" name="adm_backup_doit" value="{{ buttons.Backup }}">
+    </form>
+{% endif %}

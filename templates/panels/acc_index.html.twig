@@ -1,0 +1,53 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'add' %}
+    <form method="post" action="{{ action_url }}" name="acc_index_form">
+        {{ csrf_field() }}
+        {{ index_def_html|raw }}
+        <input type="submit" class="btn btn-success bgrp" name="acc_ind_create_doit" value="{{ buttons.Create }}">
+        <input type="reset" class="btn btn-outline-secondary bgrp" name="acc_ind_create_clear" value="{{ buttons.Reset }}">
+        <input type="submit" class="btn btn-danger bgrp" name="acc_ind_create_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% elseif mode == 'mod' %}
+    <form method="post" action="{{ action_url }}" name="acc_indmod_form">
+        {{ csrf_field() }}
+        {{ index_def_html|raw }}
+        <input type="submit" class="btn btn-danger bgrp" name="acc_modind_doit" value="{{ buttons.Modify }}">
+        <input type="submit" class="btn btn-outline-secondary bgrp" name="acc_modind_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% elseif mode == 'list' %}
+    {% if index_table_html is not empty %}
+        {{ index_table_html|raw }}
+    {% endif %}
+    <form method="post" action="{{ action_url }}" name="acc_index_form">
+        {{ csrf_field() }}
+        <table>
+            <tr>
+                <th colspan="2" align="left">{{ labels.CreateIdx }}</th>
+                <td><input type="submit" class="btn btn-success" name="acc_index_create" value="{{ buttons.Create }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelIdxMod }}</b></td>
+                <td>
+                    <select class="form-control" name="acc_index_mname">
+                        {{ index_options_html|raw }}
+                    </select>
+                </td>
+                <td align="left">
+                    <input type="submit" class="btn btn-primary" name="acc_index_mod" value="{{ buttons.Modify }}">
+                </td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelIdxDel }}</b></td>
+                <td>
+                    <select class="form-control" name="acc_index_dname">
+                        {{ index_options_html|raw }}
+                    </select>
+                </td>
+                <td align="left">
+                    <input type="submit" class="btn btn-danger" name="acc_index_del" value="{{ buttons.Delete }}">
+                </td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

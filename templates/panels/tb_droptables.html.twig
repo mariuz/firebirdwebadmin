@@ -1,0 +1,20 @@
+{% if show_form %}
+    <form method="post" action="{{ action_url }}" name="tb_droptables">
+        {{ csrf_field() }}
+        <h4>{{ title }}</h4>
+        <table class="table table-bordered">
+            <input type="hidden" name="tb_table_name" value="{{ drop_tables_value }}">
+            {% for table in tables %}
+                <div class="input-group mb-1">
+                    <input name="tb_checked_tables[]" value="{{ table }}" class="form-control" readonly>
+                </div>
+            {% endfor %}
+        </table>
+        <p>{{ sql_command_label }}</p>
+        <pre>{% for table in tables %}DROP TABLE {{ table }};
+{% endfor %}</pre>
+        {{ confirm_message|raw }}
+        <input type="submit" class="btn btn-success bgrp" name="tb_droptables_doit" value="{{ buttons.Yes }}">
+        <input type="submit" class="btn btn-danger bgrp" name="tb_droptables_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% endif %}

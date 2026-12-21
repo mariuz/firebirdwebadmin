@@ -1,0 +1,63 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'select_table' %}
+    <form method="post" action="{{ action_url }}" name="tb_modify_form" class="form-inline">
+        {{ csrf_field() }}
+        <div class="mb-3">
+            <label for="tb_modify_name">{{ labels.SelTbMod }}</label>
+            {{ table_select_html|raw }}
+        </div>
+        <input type="submit" class="btn btn-success" name="tb_modify_doit" value="{{ buttons.Modify }}">
+    </form>
+{% elseif mode == 'add_col' %}
+    {{ constraint_js_html|raw }}
+    <form method="post" action="{{ action_url }}" name="tb_modadd_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            {{ coldef_html|raw }}
+        </table>
+        <input type="submit" class="btn btn-success bgrp" name="tb_modadd_doit" value="{{ buttons.Add }}">
+        <input type="reset" class="btn btn-outline-secondary bgrp" name="tb_modadd_clear" value="{{ buttons.Reset }}">
+        <input type="submit" class="btn btn-danger bgrp" name="tb_modadd_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% elseif mode == 'mod_col' %}
+    <form method="post" action="{{ action_url }}" name="tb_modcol_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            {{ datatype_html|raw }}
+            {{ constraint_html|raw }}
+        </table>
+        <input type="submit" class="btn btn-success bgrp" name="tb_modcol_doit" value="{{ buttons.Save }}">
+        <input type="reset" class="btn btn-outline-secondary bgrp" name="tb_modcol_clear" value="{{ buttons.Reset }}">
+        <input type="submit" class="btn btn-danger bgrp" name="tb_modcol_cancel" value="{{ buttons.Cancel }}">
+    </form>
+{% elseif mode == 'actions' %}
+    <form method="post" action="{{ action_url }}" name="tb_modify_form">
+        {{ csrf_field() }}
+        <table class="table table-bordered">
+            <tr>
+                <th colspan="2" align="left"><label>{{ labels.AddCol }}</label></th>
+                <td><input type="submit" class="btn btn-success" name="tb_modify_add" value="{{ buttons.Add }}"></td>
+            </tr>
+            <tr>
+                <td><label for="tb_modify_mname">{{ labels.SelColMod }}</label></td>
+                <td>
+                    <select class="form-control" id="tb_modify_mname" name="tb_modify_mname">
+                        {{ column_options_html|raw }}
+                    </select>
+                </td>
+                <td><input type="submit" class="btn btn-primary" name="tb_modify_col" value="{{ buttons.Modify }}"></td>
+            </tr>
+            <tr>
+                <td><label for="tb_modify_dname">{{ labels.SelColDel }}</label></td>
+                <td>
+                    <select class="form-control" id="tb_modify_dname" name="tb_modify_dname">
+                        {{ column_options_html|raw }}
+                    </select>
+                </td>
+                <td><input type="submit" class="btn btn-danger" name="tb_modify_del" value="{{ buttons.Delete }}"></td>
+            </tr>
+        </table>
+        <input type="submit" class="btn btn-outline-secondary" name="tb_modify_ready" value="{{ buttons.Ready }}">
+    </form>
+{% endif %}

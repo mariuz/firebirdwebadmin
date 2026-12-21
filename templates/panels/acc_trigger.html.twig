@@ -1,0 +1,52 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif mode == 'add' %}
+    <form method="post" action="{{ action_url }}" name="create_trigger_form">
+        {{ csrf_field() }}
+        {{ trigger_def_html|raw }}
+        <input type="submit" name="acc_trigger_create_doit" value="{{ buttons.Create }}" class="btn btn-primary">
+        <input type="reset" name="acc_trigger_create_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_trigger_create_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'mod' %}
+    <form method="post" action="{{ action_url }}" name="modify_trigger_form">
+        {{ csrf_field() }}
+        {{ trigger_def_html|raw }}
+        <input type="submit" name="acc_trigger_mod_doit" value="{{ buttons.Save }}" class="btn btn-primary">
+        <input type="reset" name="acc_trigger_mod_clear" value="{{ buttons.Reset }}" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_trigger_mod_cancel" value="{{ buttons.Cancel }}" class="btn btn-outline-secondary">
+    </form>
+{% elseif mode == 'list' %}
+    {% for item in trigger_items %}
+        <div id="r_{{ item.name }}" class="det">
+            {{ item.html|raw }}
+        </div>
+    {% endfor %}
+    <form method="post" action="{{ action_url }}" name="acc_trigger_form">
+        {{ csrf_field() }}
+        {% if trigger_count > 0 %}
+            <input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_trigger_reload" value="{{ buttons.Reload }}">&nbsp;&nbsp;&nbsp;
+            {% if trigger_count > 1 %}
+                <input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_trigger_open" value="{{ buttons.OpenAll }}">&nbsp;&nbsp;&nbsp;
+                <input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_trigger_close" value="{{ buttons.CloseAll }}">
+            {% endif %}
+            <br><br>
+        {% endif %}
+        <table>
+            <tr>
+                <th colspan="2" align="left">{{ labels.CreateTrig }}</th>
+                <td><input type="submit" class="btn btn-primary" name="acc_trigger_create" value="{{ buttons.Create }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelTrigMod }}</b></td>
+                <td>{{ mod_select_html|raw }}</td>
+                <td align="left"><input type="submit" class="btn btn-success" name="acc_trigger_mod" value="{{ buttons.Modify }}"></td>
+            </tr>
+            <tr>
+                <td><b>{{ labels.SelTrigDel }}</b></td>
+                <td>{{ del_select_html|raw }}</td>
+                <td align="left"><input type="submit" class="btn btn-danger" name="acc_trigger_del" value="{{ buttons.Delete }}"></td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

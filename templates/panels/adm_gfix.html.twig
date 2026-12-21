@@ -1,0 +1,131 @@
+{% if connected %}
+    <form method="post" action="{{ action_url }}" name="db_gfix_form" class="form-inline">
+        {{ csrf_field() }}
+        <input type="hidden" name="gfix_doit" value="1">
+        {% if sysdba_pw_html is not empty %}
+            {{ sysdba_pw_html|raw }}
+        {% endif %}
+        <table class="table table-bordered">
+            <tr>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_buffers">{{ labels.Buffers }}</label>
+                        {{ buffers_field_html|raw }}
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_buffers" value="{{ buttons.Set }}">
+                </td>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_sql_dialect">{{ labels.DBDialect }}</label>
+                        {{ dialect_select_html|raw }}
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_dialect" value="{{ buttons.Set }}">
+                </td>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_access_mode">{{ labels.AccessMode }}</label>
+                        {{ access_mode_select_html|raw }}
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_access_mode" value="{{ buttons.Set }}">
+                </td>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_write_mode">{{ labels.WriteMode }}</label>
+                        {{ write_mode_select_html|raw }}
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_write_mode" value="{{ buttons.Set }}">
+                </td>
+                <td>
+                    <div class="mb-3">
+                        <label for="adm_use_space">{{ labels.UseSpace }}</label>
+                        {{ use_space_select_html|raw }}
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_use_space" value="{{ buttons.Set }}">
+                </td>
+            </tr>
+        </table>
+        <br>
+        <table class="table table-bordered">
+            <tr>
+                <th align="left" colspan="2">{{ labels.Sweeping }}</th>
+            </tr>
+            <tr>
+                <td width="50%">
+                    <div class="mb-3">
+                        <label for="adm_housekeeping">{{ labels.SetInterv }}</label>
+                        <input type="text" class="form-control" size="9" maxlength="8" id="adm_housekeeping" name="adm_housekeeping" value="{{ gfix.sweep_interval }}">
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_housekeeping" value="{{ buttons.Set }}">
+                </td>
+                <td width="50%">
+                    <div class="checkbox">
+                        <label>
+                            <input type="checkbox" name="adm_sweep_ignore" value="1"{% if gfix.sweep_ignore %} checked{% endif %}> {{ labels.IgnoreChk }}
+                        </label>
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary margin-left-10px" name="adm_gfix_sweep" value="{{ buttons.SweepNow }}">
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <tr>
+                <th align="left">{{ labels.DataRepair }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_repair" value="mend"{% if gfix.repair == 'mend' %} checked{% endif %}> {{ labels.Mend }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_repair" value="validate"{% if gfix.repair == 'validate' %} checked{% endif %}> {{ labels.Validate }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_repair" value="full"{% if gfix.repair == 'full' %} checked{% endif %}> {{ labels.Full }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_repair" value="no_update"{% if gfix.repair == 'no_update' %} checked{% endif %}> {{ labels.NoUpdate }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_repair_ignore" value="1"{% if gfix.repair_ignore %} checked{% endif %}> {{ labels.IgnoreChk }}
+                    </label>
+                    <input type="submit" class="btn btn-outline-secondary margin-left-10px" name="adm_gfix_repair" value="{{ buttons.Execute }}">
+                </td>
+            </tr>
+        </table>
+        <table class="table table-bordered">
+            <tr>
+                <th align="left" colspan="7">{{ labels.Shutdown }}</th>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_shutdown" value="noconns"{% if gfix.shutdown == 'noconns' %} checked{% endif %}>&nbsp;
+                        {{ labels.NoConns }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_shutdown" value="notrans"{% if gfix.shutdown == 'notrans' %} checked{% endif %}>&nbsp;
+                        {{ labels.NoTrans }}
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="adm_shutdown" value="force"{% if gfix.shutdown == 'force' %} checked{% endif %}>&nbsp;
+                        {{ labels.Force }}
+                    </label>
+                    <div class="mb-3">
+                        <label for="adm_shut_secs" class="margin-left-10px">{{ labels.ForSeconds }}</label>
+                        {{ shut_secs_field_html|raw }}
+                    </div>
+                    <input type="submit" class="btn btn-outline-secondary margin-left-10px" name="adm_gfix_shutdown" value="{{ buttons.Execute }}">
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_rescind" value="{{ labels.Rescind }}">
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <label class="radio-inline">
+                        <input type="checkbox" name="adm_shut_reconnect" value="1"{% if gfix.reconnect %} checked{% endif %}>
+                        {{ labels.Reconnect }}&nbsp;
+                    </label>
+                </td>
+            </tr>
+        </table>
+    </form>
+{% endif %}

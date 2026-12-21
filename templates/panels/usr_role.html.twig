@@ -1,0 +1,115 @@
+{% if confirm is defined and confirm %}
+    {% include 'panels/confirm.html.twig' with confirm only %}
+{% elseif connected %}
+    {% if roles is not empty %}
+        <div class="mb-3">
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+                {{ labels.CreateRole }}
+            </button>
+            <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
+                <form method="post" action="{{ action_url }}" name="usr_role_create">
+                    {{ csrf_field() }}
+                    <div class="modal-dialog">
+                        <div class="modal-content">
+                            <div class="modal-header">
+                                <h5 class="modal-title" id="createRoleModalLabel">{{ labels.CreateRole }}</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="row mb-3">
+                                    <label for="usr_role_name" class="col-sm-3 col-form-label">{{ labels.Name }}</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" size="32" maxlength="31" id="usr_role_name" name="usr_role_name">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                                <input type="submit" class="btn btn-primary" name="usr_role_create" value="{{ buttons.Create }}">
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <br>
+        <div class="row">
+            <table class="table table-bordered table-hover">
+                <thead>
+                    <tr>
+                        <th>{{ labels.Name }}</th>
+                        <th>{{ labels.Owner }}</th>
+                        <th>{{ labels.Members }}</th>
+                        <th>&nbsp;</th>
+                    </tr>
+                </thead>
+                {% for role in roles %}
+                    <tr>
+                        <td><strong>{{ role.name }}</strong></td>
+                        <td>{{ role.owner }}</td>
+                        <td>
+                            {% if role.members is not empty %}
+                                {{ role.members|join(', ') }}
+                            {% else %}
+                                <i>none</i>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <form method="post" action="{{ action_url }}">
+                                {{ csrf_field() }}
+                                <input type="hidden" name="usr_role_dname" value="{{ role.name }}">
+                                <input type="submit" class="btn btn-danger" name="usr_role_del" value="{{ buttons.Delete }}">
+                            </form>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </table>
+        </div>
+    {% endif %}
+
+    <div class="row">
+        <form method="post" action="{{ action_url }}" name="usr_role_form">
+            {{ csrf_field() }}
+            <table class="table table-bordered">
+                <tr>
+                    <td colspan="3" align="left"><strong>{{ labels.RoleAdd }}</strong></td>
+                </tr>
+                <tr>
+                    <td>
+                        <label for="usr_role_addname">{{ labels.Role }}</label><br>
+                        <select class="form-control" id="usr_role_addname" name="usr_role_addname">
+                            {{ add_role_options_html|raw }}
+                        </select>
+                    </td>
+                    <td>
+                        <label for="usr_role_adduser">{{ labels.User }}</label><br>
+                        {{ add_user_field_html|raw }}
+                    </td>
+                    <td>
+                        <input type="submit" class="btn btn-primary" name="usr_role_add" value="{{ buttons.Add }}">
+                    </td>
+                </tr>
+            </table>
+            <table class="table table-bordered">
+                <tr>
+                    <td colspan="3" align="left"><strong>{{ labels.RoleRem }}</strong></td>
+                </tr>
+                <tr>
+                    <td>
+                        <label for="usr_role_removename">{{ labels.Role }}</label><br>
+                        <select class="form-control" id="usr_role_removename" name="usr_role_removename">
+                            {{ remove_role_options_html|raw }}
+                        </select>
+                    </td>
+                    <td>
+                        <label for="usr_role_removeuser">{{ labels.User }}</label><br>
+                        {{ remove_user_field_html|raw }}
+                    </td>
+                    <td>
+                        <input type="submit" class="btn btn-danger" name="usr_role_remove" value="{{ buttons.Remove }}">
+                    </td>
+                </tr>
+            </table>
+        </form>
+    </div>
+{% endif %}

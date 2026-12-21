@@ -1,0 +1,47 @@
+{% if connected %}
+    <a href="{{ close_url }}" class="dtitlex" title="{{ close_label }}">{{ fbwa_icon('chevron-up', close_label) }} {{ selector_title }}</a>
+    <div class="container-fluid">
+        {% if droptables_html is not empty %}
+            {{ droptables_html|raw }}
+        {% endif %}
+        {% if show_selector_form %}
+            <form method="post" action="" name="tb_droptables_form">
+                {{ csrf_field() }}
+                <input type="hidden" name="drop_tables" value="drop_tables">
+                <div class="card">
+                    <div class="card-header">{{ labels.FormTableSelector }}</div>
+                    <div class="card-body">
+                        {% if not drop_tables_posted %}
+                            <h4>{{ labels.TablesActionsTitle }}</h4>
+                            <input type="hidden" name="btn_viewselectable">
+                            <p>{{ labels.WarningManyTables }}</p>
+                            <p><input type="submit" class="btn btn-danger" name="tb_droptables" value="{{ buttons.DropSelectedTables }}"></p>
+                        {% endif %}
+                        <div class="row">
+                            <div class="col-sm">
+                                <table class="table table-bordered table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th></th>
+                                            <th>{{ labels.TbName }}</th>
+                                            <th>{{ labels.Records }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for row in table_rows %}
+                                            <tr>
+                                                <td>{{ row.checkbox_html|raw }}</td>
+                                                <td>{{ row.name }}</td>
+                                                <td></td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </form>
+        {% endif %}
+    </div>
+{% endif %}
