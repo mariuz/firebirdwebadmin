@@ -286,15 +286,16 @@ function isql_get_metadata($user, $pw, $db, $host)
 
 function exec_command($cmd, $parameters = array(), $stderr = false, $env = array())
 {
+    $bad_binpath_fmt = strip_tags((string) $GLOBALS['ERRORS']['BAD_BINPATH']);
     if (!is_string($cmd) || !preg_match('/^[a-zA-Z0-9._-]+$/', $cmd)) {
-        return array(array(), sprintf($GLOBALS['ERRORS']['BAD_BINPATH'], BINPATH . (string) $cmd));
+        return array(array(), sprintf($bad_binpath_fmt, BINPATH . (string) $cmd));
     }
 
     $is_windows = (stripos(PHP_OS_FAMILY, 'Win') === 0);
     $exe_path = BINPATH . $cmd . ($is_windows ? '.exe' : '');
     if (!is_file($exe_path)) {
         if ($is_windows || !is_file(BINPATH . $cmd)) {
-            return array(array(), sprintf($GLOBALS['ERRORS']['BAD_BINPATH'], BINPATH . $cmd));
+            return array(array(), sprintf($bad_binpath_fmt, BINPATH . $cmd));
         }
         $exe_path = BINPATH . $cmd;
     }

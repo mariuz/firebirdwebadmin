@@ -62,10 +62,12 @@ class SecurityTest extends TestCase
         list($out, $err) = exec_command('../bin/sh', ['-c', 'id']);
         $this->assertSame([], $out);
         $this->assertNotEmpty($err);
+        $this->assertStringNotContainsString('<b>', $err);
 
         list($out2, $err2) = exec_command('isql-fb;id', []);
         $this->assertSame([], $out2);
         $this->assertNotEmpty($err2);
+        $this->assertStringNotContainsString('<b>', $err2);
 
         list($out3, $err3) = exec_command('isql-fb', ' -m -x db');
         $this->assertSame([], $out3);

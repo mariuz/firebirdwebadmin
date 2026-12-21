@@ -2,11 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 
-async function captureScreenshot(page, testInfo, name) {
+async function captureScreenshot(page, testInfo, name, options = {}) {
     const dir = path.join('test-results', 'screenshots', testInfo.project.name);
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, `${name}.png`);
-    const buffer = await page.screenshot({ path: filePath, fullPage: true });
+    const buffer = await page.screenshot({ path: filePath, fullPage: true, ...options });
     await testInfo.attach(name, { body: buffer, contentType: 'image/png' });
 }
 
@@ -35,7 +35,12 @@ test('login form, footer, and Bootstrap 5 settings modal work cleanly', async ({
     // Open and close the Bootstrap 5 User Settings modal (no jQuery)
     await page.locator('button[data-bs-target="#userSettings"]').click();
     await expect(page.locator('#userSettings')).toBeVisible();
-    await captureScreenshot(page, testInfo, '02-settings-modal');
+    await expect(page.locator('#userSettings')).toHaveClass(/show/);
+    await page.waitForFunction(() => {
+        const el = document.getElementById('userSettings');
+        return el && getComputedStyle(el).opacity === '1';
+    });
+    await captureScreenshot(page, testInfo, '02-settings-modal', { fullPage: false });
 
     await page.locator('#userSettings .btn-close').click();
     await expect(page.locator('#userSettings')).toBeHidden();

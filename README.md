@@ -9,6 +9,22 @@
 
 ---
 
+## 📸 Screenshots
+
+### Database Connection & Navigation
+![FirebirdWebAdmin Database Login](docs/screenshots/database-login.png)
+
+### SQL Editor with CodeMirror & BLOB Results
+![FirebirdWebAdmin SQL Editor](docs/screenshots/sql-editor.png)
+
+### Data Export (CSV / SQL with Ignore BLOBs)
+![FirebirdWebAdmin Data Export](docs/screenshots/data-export.png)
+
+### User Management
+![FirebirdWebAdmin User Management](docs/screenshots/users-management.png)
+
+---
+
 ## 🚀 Features
 
 ### 🛠 Database & Object Management
@@ -78,9 +94,14 @@ The project uses PHPUnit for unit testing core functions.
 2. Run tests: `./vendor/bin/phpunit`
 
 ### End-to-End Tests (Playwright)
-The project uses Playwright for E2E testing.
+The project uses Playwright for E2E testing across Chromium, Firefox, and WebKit, automatically capturing full-page screenshots uploaded as CI artifacts.
 1. Install dependencies: `npm install`
 2. Run tests: `npx playwright test`
+
+### Static Analysis (PHPStan)
+Run PHP static analysis against core includes and tests:
+1. Install dependencies: `composer install`
+2. Run PHPStan: `./vendor/bin/phpstan analyse`
 
 ---
 

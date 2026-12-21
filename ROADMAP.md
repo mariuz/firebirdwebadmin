@@ -112,3 +112,17 @@ Eliminate external CDN runtime dependencies for air-gapped/intranet deployments 
   - Upgraded bundled Bootstrap to 5.3.3 (`bootstrap.min.css` + `bootstrap.bundle.min.js`) and removed jQuery completely, refactoring `js/miscellaneous.js` to vanilla DOM.
   - Migrated `views/menu.php`, `views/footer.php`, `panels/info.php`, `panels/usr_role.php`, `panels/tb_showselectable.php`, and all panels/includes from Bootstrap 3 classes (`navbar-default`, `panel-default`, `btn-default`, `btn-xs`, `form-group`, `data-toggle`/`data-dismiss`, `glyphicon-*`) to Bootstrap 5 + inline SVG icons (`fbwa_icon()`).
   - Expanded Playwright E2E coverage across all application pages with automated full-page screenshots uploaded as CI artifacts.
+
+---
+
+## Phase 6 — Code Quality, Static Analysis & CI Modernization
+
+Add automated PHP static analysis, optimize CI workflow concurrency, document the Bootstrap 5 UI with screenshots, and polish remaining edge cases.
+
+- [x] **Add Bootstrap 5 UI Screenshots to `README.md`**
+  - Added curated screenshots (`docs/screenshots/{database-login,sql-editor,data-export,users-management}.png`) and a `Screenshots` section in `README.md`.
+- [x] **Add PHPStan Static Analysis to CI**
+  - Add `phpstan/phpstan` (`dev-dependency`), `phpstan.neon`, and Firebird extension stubs (`tests/stubs/firebird.php`) and run PHPStan in `.github/workflows/phpunit.yml`.
+- [x] **Optimize CI Concurrency & Polish Screenshot/Error Output**
+  - Add `concurrency` groups with `cancel-in-progress: true` to `phpunit.yml`, `playwright.yml`, and `codeql.yml` so rapid pushes never pile up stale queued runs.
+  - Strip legacy `<b>` tags from `BAD_BINPATH` in `exec_command()` so HTML-escaped error banners render cleanly, and wait for Bootstrap 5 modal fade-in completion before capturing `02-settings-modal.png`.

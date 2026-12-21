@@ -1,0 +1,19 @@
+parameters:
+    level: 0
+    bootstrapFiles:
+        - tests/stubs/firebird.php
+        - tests/bootstrap.php
+    scanDirectories:
+        - inc
+    paths:
+        - inc
+        - tests/Unit
+    excludePaths:
+        analyse:
+            - inc/display_variable.php
+            - inc/get_tables.inc.php
+            - inc/handle_editdata.inc.php
+            - inc/kill_session.php
+            - inc/script_end.inc.php
+            - inc/script_start.inc.php
+            - inc/xml_http_request_server.php
