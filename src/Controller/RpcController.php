@@ -94,6 +94,7 @@ final class RpcController
         $funcArgs = array_values($indexedArgs);
 
         $GLOBALS['fbwa_rpc_content_type'] = 'text/plain; charset=' . self::charset();
+        http_response_code(200);
         $obLevel = ob_get_level();
         ob_start();
         try {
@@ -102,6 +103,8 @@ final class RpcController
             while (ob_get_level() > $obLevel) {
                 $output = (string) ob_get_clean() . $output;
             }
+            $code = http_response_code();
+            $finalStatus = is_int($code) && $code >= 100 ? $code : 200;
         } catch (\Throwable $e) {
             while (ob_get_level() > $obLevel) {
                 ob_end_clean();
@@ -119,7 +122,7 @@ final class RpcController
         $response->getBody()->write($output);
 
         return $response
-            ->withStatus(200)
+            ->withStatus($finalStatus)
             ->withHeader('Content-Type', $contentType);
     }
 

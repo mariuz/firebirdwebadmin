@@ -272,7 +272,7 @@ class ArchitectureTest extends TestCase
             $this->assertEquals(403, $app->handle($rpcNoCsrf)->getStatusCode(), "Expected 403 without CSRF on $rpcRoute");
         }
 
-        $_SESSION = ['s_sql_buffer' => ['SELECT 1 FROM RDB$DATABASE'], 's_sql_pointer' => 0];
+        $_SESSION = ['s_connected' => false, 's_sql_buffer' => ['SELECT 1 FROM RDB$DATABASE'], 's_sql_pointer' => 0];
         $rpcTok = Csrf::token();
         $rpcBadFn = (new \Slim\Psr7\Factory\ServerRequestFactory())
             ->createServerRequest('POST', '/rpc')
@@ -280,6 +280,13 @@ class ArchitectureTest extends TestCase
             ->withParsedBody(['f' => 'phpinfo']);
         $this->assertEquals(400, $app->handle($rpcBadFn)->getStatusCode());
 
+        $rpcUnauth = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('POST', '/rpc')
+            ->withHeader('X-CSRF-Token', $rpcTok)
+            ->withParsedBody(['f' => 'sql_buffer', 'p0' => '0']);
+        $this->assertEquals(403, $app->handle($rpcUnauth)->getStatusCode());
+
+        $_SESSION['s_connected'] = true;
         $rpcGood = (new \Slim\Psr7\Factory\ServerRequestFactory())
             ->createServerRequest('POST', '/rpc')
             ->withHeader('X-CSRF-Token', $rpcTok)
