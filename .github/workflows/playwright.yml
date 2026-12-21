@@ -76,6 +76,16 @@ jobs:
       env:
         BASE_URL: http://localhost:8080
 
+    - name: Upload Playwright screenshots and report
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: playwright-report-and-screenshots
+        path: |
+          playwright-report/
+          test-results/screenshots/
+        retention-days: 14
+
     - name: Stop services
       if: always()
       run: docker compose down

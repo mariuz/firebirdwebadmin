@@ -14,13 +14,13 @@ if ($s_connected) {
     ?>" name="db_stat_form"
           class="form-inline">
 <?php echo csrf_field(); ?>
-        <div class="form-group">
+        <div class="mb-3">
             <?php
             echo '<label for="db_stat_option">'.$adm_strings['Analyze'].'</label>';
     echo get_indexed_selectlist('db_stat_option', database_statistic_options(), $s_dbstat_option);
     ?>
         </div>
-        <input type="submit" class="btn btn-default" name="db_stat_select"
+        <input type="submit" class="btn btn-outline-secondary" name="db_stat_select"
                value="<?php echo $button_strings['Select'];
     ?>">
     </form>

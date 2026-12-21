@@ -17,7 +17,7 @@ if ($s_connected == true && $s_enter_name == ''):
                     <?php echo get_table_selectlist('dt_enter_name', array('noviews', 'insert'), null, true); ?>
                 </td>
                 <td valign="bottom">
-                    <input type="submit" class="btn btn-default" name="dt_enter_select" value="<?php echo $button_strings['Select']; ?>">
+                    <input type="submit" class="btn btn-outline-secondary" name="dt_enter_select" value="<?php echo $button_strings['Select']; ?>">
                 </td>
             </tr>
         </table>

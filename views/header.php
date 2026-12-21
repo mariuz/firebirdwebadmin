@@ -8,7 +8,6 @@
     <title><?php echo htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?></title>
 
     <link href="./assets/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="./assets/lib/bootstrap/css/bootstrap-theme.min.css">
     <link rel="stylesheet" href="./assets/lib/codemirror/codemirror.min.css">
     <link rel="stylesheet" href="./assets/lib/codemirror/addon/hint/show-hint.min.css">
 

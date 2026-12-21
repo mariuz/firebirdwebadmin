@@ -20,8 +20,8 @@ elseif (isset($proc_add_flag)):
       echo get_procedure_definition($acc_strings['CreateProc'], $s_proceduredefs['source']);
  ?>
 <input type="submit" name="acc_proc_create_doit" value="<?php echo $button_strings['Create']; ?>" class="btn btn-success">
-<input type="reset" name="acc_proc_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-<input type="submit" name="acc_proc_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+<input type="reset" name="acc_proc_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+<input type="submit" name="acc_proc_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
 </form>
 <?php
 
@@ -36,8 +36,8 @@ elseif (isset($proc_mod_flag)):
                                     );
 ?>
 <input type="submit" name="acc_proc_mod_doit" value="<?php echo $button_strings['Save']; ?>" class="btn btn-success">
-<input type="reset" name="acc_proc_mod_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-<input type="submit" name="acc_proc_mod_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+<input type="reset" name="acc_proc_mod_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+<input type="submit" name="acc_proc_mod_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
 </form>
 <?php
 
@@ -63,11 +63,11 @@ elseif ($s_connected == true):
     echo csrf_field();
 
     if (count($s_procedures) > 0) {
-        echo '<input type="submit" name="acc_proc_reload" value="'.$button_strings['Reload']."\" class=\"btn btn-default btn-xs\">\n";
+        echo '<input type="submit" name="acc_proc_reload" value="'.$button_strings['Reload']."\" class=\"btn btn-outline-secondary btn-sm\">\n";
 
         if (count($s_procedures) > 1) {
-            echo '<input type="submit" name="acc_proc_open" value="'.$button_strings['OpenAll']."\" class=\"btn btn-default btn-xs\">\n";
-            echo '<input type="submit" name="acc_proc_close" value="'.$button_strings['CloseAll']."\" class=\"btn btn-default btn-xs\">\n";
+            echo '<input type="submit" name="acc_proc_open" value="'.$button_strings['OpenAll']."\" class=\"btn btn-outline-secondary btn-sm\">\n";
+            echo '<input type="submit" name="acc_proc_close" value="'.$button_strings['CloseAll']."\" class=\"btn btn-outline-secondary btn-sm\">\n";
         }
         echo "<br><br>\n";
     }

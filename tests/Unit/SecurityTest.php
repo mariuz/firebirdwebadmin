@@ -313,7 +313,8 @@ class SecurityTest extends TestCase
         $head = html_head('Test </title><script>alert(1)</script>');
         $this->assertStringNotContainsString('</title><script>', $head);
         $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $head);
-        $this->assertStringContainsString('./assets/lib/jquery/jquery-3.7.1.min.js', $head);
+        $this->assertStringContainsString('./assets/lib/bootstrap/js/bootstrap.bundle.min.js', $head);
+        $this->assertStringNotContainsString('jquery', strtolower($head));
     }
 
     public function testSanitizeExportFilenamePreventsHeaderAndPathInjection()
@@ -459,6 +460,7 @@ class SecurityTest extends TestCase
             foreach ($forbidden_cdns as $cdn) {
                 $this->assertStringNotContainsString($cdn, $html, "External CDN $cdn still referenced in $label");
             }
+            $this->assertStringNotContainsString('jquery', strtolower($html), "jQuery still referenced in $label");
 
             preg_match_all('/(?:src|href)="(\.\/assets\/lib\/[^"]+)"/i', $html, $matches);
             $this->assertNotEmpty($matches[1], "Expected local assets/lib/ references in $label");
@@ -468,15 +470,49 @@ class SecurityTest extends TestCase
             }
         }
 
-        // Verify Bootstrap Glyphicons fonts are bundled alongside bootstrap.min.css
-        foreach (['eot', 'svg', 'ttf', 'woff', 'woff2'] as $ext) {
-            $this->assertFileExists($root . '/assets/lib/bootstrap/fonts/glyphicons-halflings-regular.' . $ext);
-        }
+        // Verify Bootstrap 5 bundle exists and legacy jQuery / BS3 theme are removed
+        $this->assertFileExists($root . '/assets/lib/bootstrap/css/bootstrap.min.css');
+        $this->assertFileExists($root . '/assets/lib/bootstrap/js/bootstrap.bundle.min.js');
+        $this->assertFalse(file_exists($root . '/assets/lib/jquery/jquery-3.7.1.min.js'));
+        $this->assertFalse(file_exists($root . '/assets/lib/bootstrap/css/bootstrap-theme.min.css'));
 
         // Verify CSP allows zero external CDN hosts
         $functions_src = file_get_contents($root . '/inc/functions.inc.php');
         foreach ($forbidden_cdns as $cdn) {
             $this->assertStringNotContainsString($cdn, $functions_src, "External CDN $cdn still in inc/functions.inc.php");
+        }
+    }
+
+    public function testBootstrap5MigrationHelpersAndZeroLegacyMarkup()
+    {
+        $this->assertStringContainsString('<svg class="fbwa-icon"', fbwa_icon('chevron-up', 'Close'));
+        $this->assertStringContainsString('<svg class="fbwa-icon"', fbwa_icon('chevron-down', 'Open'));
+        $this->assertStringContainsString('<svg class="fbwa-icon"', fbwa_icon('cog'));
+        $this->assertEquals('', fbwa_icon('unknown'));
+
+        $nav = get_tabmenu_top_fixed('Database');
+        $this->assertStringContainsString('navbar-nav', $nav);
+        $this->assertStringContainsString('nav-item', $nav);
+        $this->assertStringContainsString('nav-link', $nav);
+        $this->assertStringContainsString('aria-current="page"', $nav);
+
+        $root = dirname(__DIR__, 2);
+        $files = array_merge(
+            glob($root . '/views/*.php'),
+            glob($root . '/panels/*.php'),
+            glob($root . '/inc/*.php'),
+            glob($root . '/js/*.js')
+        );
+        foreach ($files as $file) {
+            $src = file_get_contents($file);
+            $this->assertEquals(
+                0,
+                preg_match('/\b(?:glyphicon-[a-z-]+|btn-default|btn-xs|navbar-default|navbar-fixed-top|panel-default|table-condensed|control-label|form-horizontal|form-group|data-toggle=|data-dismiss=)/', $src),
+                'Legacy Bootstrap 3 markup found in ' . basename($file)
+            );
+            if (str_ends_with($file, '.js')) {
+                $this->assertStringNotContainsString('$(', $src, 'jQuery selector call found in ' . basename($file));
+            }
         }
     }
 

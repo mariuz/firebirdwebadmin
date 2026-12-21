@@ -35,7 +35,7 @@ if ($subject == 'row') {
         <tr>
             <td>
                 <input type="submit" name="confirm_no" value="<?php echo $button_strings['No']; ?>"
-                       class="btn btn-default">
+                       class="btn btn-outline-secondary">
                 <input type="submit" name="confirm_yes" value="<?php echo $button_strings['Yes']; ?>"
                        class="btn btn-danger margin-left-10px">
             </td>

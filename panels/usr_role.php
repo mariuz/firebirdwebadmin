@@ -15,38 +15,35 @@ if (isset($s_confirmations['role'])) {
     if (!empty($roles)) {
 
         ?>
-        <div class="row">
-            <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#createRoleModal">
+        <div class="mb-3">
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
                 <?php echo $usr_strings['CreateRole']; ?>
             </button>
 
-            <div class="modal fade" id="createRoleModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
-                <form class="form-horizontal" method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
+            <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
+                <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
                       name="usr_role_create">
 <?php echo csrf_field(); ?>
 
-                    <div class="modal-dialog" role="document">
+                    <div class="modal-dialog">
                         <div class="modal-content">
                             <div class="modal-header">
-                                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span
-                                        aria-hidden="true">&times;</span></button>
-                                <h4 class="modal-title" id="myModalLabel"><?php echo $usr_strings['CreateRole']; ?></h4>
+                                <h5 class="modal-title" id="createRoleModalLabel"><?php echo $usr_strings['CreateRole']; ?></h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
                             <div class="modal-body">
-                                <div class="row">
-                                    <div class="form-group">
-                                        <label for="usr_role_name"
-                                               class="col-sm-2 control-label"><?php echo $usr_strings['Name']; ?></label>
+                                <div class="row mb-3">
+                                    <label for="usr_role_name"
+                                           class="col-sm-3 col-form-label"><?php echo $usr_strings['Name']; ?></label>
 
-                                        <div class="col-sm-9">
-                                            <input type="text" class="form-control" size="32" maxlength="31"
-                                                   id="usr_role_name" name="usr_role_name">
-                                        </div>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" size="32" maxlength="31"
+                                               id="usr_role_name" name="usr_role_name">
                                     </div>
                                 </div>
                             </div>
                             <div class="modal-footer">
-                                <button type="button" class="btn btn-default" data-dismiss="modal">Close</button>
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
                                 <input type="submit" class="btn btn-primary" name="usr_role_create"
                                        value="<?php echo $button_strings['Create']; ?>">
                             </div>
@@ -95,7 +92,7 @@ if (isset($s_confirmations['role'])) {
     } ?>
 
     <div class="row">
-        <form class="form-horizontal" method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
+        <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>"
               name="usr_role_form">
 <?php echo csrf_field(); ?>
 

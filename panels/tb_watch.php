@@ -12,10 +12,10 @@ if (!isset($tb_watch_cfg_flag) && $s_connected):
     ?>
     <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_watch_form" class="form-inline">
 <?php echo csrf_field(); ?>
-		<div class="form-group">
+		<div class="mb-3">
 		<label for="tb_watch_table"><?php echo $sql_strings['SelTable'];?></label>
 		<?php echo get_table_selectlist('tb_watch_table', array('select'), $s_wt['table'], true); ?>
-		<input type="submit" class="btn btn-default" name="tb_watch_select" value="<?php echo $button_strings['Select']; ?>">
+		<input type="submit" class="btn btn-outline-secondary" name="tb_watch_select" value="<?php echo $button_strings['Select']; ?>">
 
 		<?php
         if (isset($s_wt['table']) && $s_wt['table'] != '') {
@@ -108,7 +108,7 @@ elseif ($s_connected):
             </tr>
         </table>
         <input type="submit" class="btn btn-success" name="tb_watch_cfg_doit" value="<?php echo $button_strings['Ready']; ?>" class="bgrp">
-        <input type="submit" class="btn btn-default"  name="tb_watch_cfg_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="bgrp">
+        <input type="submit" class="btn btn-outline-secondary"  name="tb_watch_cfg_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="bgrp">
     </form>
 <?php
 endif;

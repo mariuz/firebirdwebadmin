@@ -25,7 +25,7 @@ if ($s_connected == true):
             </tr>
             <tr>
                 <td>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_bu_target"><?php echo $adm_strings['FDName']; ?></label>
 
                         <div class="input-group">
@@ -132,7 +132,7 @@ if ($s_connected == true):
             </div>
             <br/>
         <?php endif; ?>
-        <input type="submit" class="btn btn-default" name="adm_backup_doit"
+        <input type="submit" class="btn btn-outline-secondary" name="adm_backup_doit"
                value="<?php echo $button_strings['Backup']; ?>">
     </form>
 <?php endif; ?>

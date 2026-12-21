@@ -25,7 +25,7 @@ if ($s_connected):
                     <input type="file" size="30" name="dt_import_file">
                 </td>
                 <td>
-                    <input type="submit" class="btn btn-default" name="dt_import_doit" value="<?php echo $button_strings['Import']; ?>">
+                    <input type="submit" class="btn btn-outline-secondary" name="dt_import_doit" value="<?php echo $button_strings['Import']; ?>">
                 </td>
             </tr>
         </table>

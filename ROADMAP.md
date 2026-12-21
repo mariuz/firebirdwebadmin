@@ -108,5 +108,7 @@ Eliminate external CDN runtime dependencies for air-gapped/intranet deployments 
 - [x] **Bundle Frontend Assets Locally & Enforce Pure `'self'` CSP (`CWE-829`)**
   - Bundled SHA-384 verified Bootstrap 3.4.1 (CSS, JS, and Glyphicons fonts), jQuery 3.7.1, and CodeMirror 5.52.0 locally under `assets/lib/` so FirebirdWebAdmin works 100% offline with zero third-party runtime CDN requests.
   - Tightened `Content-Security-Policy` to pure `'self'` + per-request script nonces (zero external hosts in `script-src`, `style-src`, or `font-src`), and configured CodeQL to ignore vendored files under `assets/lib`.
-- [ ] **Upgrade Bootstrap 3 → 5 & Modernize Panel Layouts**
-  - Migrate `.panel`, `.navbar-default`, `.form-horizontal`, `.glyphicon`, and `data-toggle`/`data-target` markup across `views/` and `panels/` to Bootstrap 5 (removing jQuery dependency).
+- [x] **Upgrade Bootstrap 3 → 5 & Modernize Panel Layouts**
+  - Upgraded bundled Bootstrap to 5.3.3 (`bootstrap.min.css` + `bootstrap.bundle.min.js`) and removed jQuery completely, refactoring `js/miscellaneous.js` to vanilla DOM.
+  - Migrated `views/menu.php`, `views/footer.php`, `panels/info.php`, `panels/usr_role.php`, `panels/tb_showselectable.php`, and all panels/includes from Bootstrap 3 classes (`navbar-default`, `panel-default`, `btn-default`, `btn-xs`, `form-group`, `data-toggle`/`data-dismiss`, `glyphicon-*`) to Bootstrap 5 + inline SVG icons (`fbwa_icon()`).
+  - Expanded Playwright E2E coverage across all application pages with automated full-page screenshots uploaded as CI artifacts.

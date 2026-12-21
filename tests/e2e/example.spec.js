@@ -1,35 +1,68 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { test, expect } from '@playwright/test';
 
-test('has title', async ({ page }) => {
-  await page.goto('/');
+async function captureScreenshot(page, testInfo, name) {
+    const dir = path.join('test-results', 'screenshots', testInfo.project.name);
+    fs.mkdirSync(dir, { recursive: true });
+    const filePath = path.join(dir, `${name}.png`);
+    const buffer = await page.screenshot({ path: filePath, fullPage: true });
+    await testInfo.attach(name, { body: buffer, contentType: 'image/png' });
+}
 
-  // Expect a title "to contain" a substring.
-  await expect(page).toHaveTitle(/Firebird Web Admin \/ Database/);
+test('has title and Bootstrap 5 navigation', async ({ page }) => {
+    await page.goto('/database.php');
+    await expect(page).toHaveTitle(/Firebird Web Admin \/ Database/);
+    await expect(page.locator('nav.navbar')).toBeVisible();
+    await expect(page.locator('nav.navbar .navbar-brand')).toContainText('FirebirdWebAdmin');
 });
 
-test('login form is visible', async ({ page }) => {
-    await page.goto('/');
+test('login form, footer, and Bootstrap 5 settings modal work cleanly', async ({ page }, testInfo) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
 
-    // Expect the login form to be visible
+    await page.goto('/database.php');
+
     await expect(page.locator('form[name="db_login_form"]')).toBeVisible();
     await expect(page.getByLabel('Username')).toBeVisible();
     await expect(page.getByLabel('Password')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();
-});
-
-test('footer is visible', async ({ page }) => {
-    await page.goto('/');
     await expect(page.locator('footer.footer')).toBeVisible();
     await expect(page.locator('footer.footer').getByRole('link', { name: 'FirebirdWebAdmin' })).toBeVisible();
+
+    await captureScreenshot(page, testInfo, '01-login');
+
+    // Open and close the Bootstrap 5 User Settings modal (no jQuery)
+    await page.locator('button[data-bs-target="#userSettings"]').click();
+    await expect(page.locator('#userSettings')).toBeVisible();
+    await captureScreenshot(page, testInfo, '02-settings-modal');
+
+    await page.locator('#userSettings .btn-close').click();
+    await expect(page.locator('#userSettings')).toBeHidden();
+
+    expect(pageErrors).toEqual([]);
 });
 
-test('login, SET TERM execution, SQL text BLOB display, and export ignore BLOB option', async ({ page }) => {
-    await page.goto('/');
+test('end-to-end Firebird workflow across pages, SQL editor, export, and logout', async ({ page }, testInfo) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await page.goto('/database.php');
 
     await page.locator('input[name="db_login_password"]').fill('test');
     await page.getByRole('button', { name: 'Login' }).click();
 
     await expect(page.locator('body')).toContainText('You have been successfully logged in!');
+    await captureScreenshot(page, testInfo, '03-database-connected');
+
+    // Verify Tables and Accessories pages render cleanly
+    await page.goto('/tables.php');
+    await expect(page).toHaveTitle(/Tables/);
+    await captureScreenshot(page, testInfo, '04-tables');
+
+    await page.goto('/accessories.php');
+    await expect(page).toHaveTitle(/Accessories/);
+    await captureScreenshot(page, testInfo, '05-accessories');
 
     // Navigate to SQL page, open Show Output panel, and test SET TERM !! ; EXECUTE BLOCK (Issue #21)
     await page.goto('/sql.php');
@@ -47,6 +80,11 @@ test('login, SET TERM execution, SQL text BLOB display, and export ignore BLOB o
     await expect(page.locator('body')).not.toContainText('Dynamic SQL Error');
     await expect(page.locator('body')).not.toContainText('Token unknown');
 
+    // Test delegated Clear button (data-action="clear-sql-script") works under strict nonce CSP
+    await page.locator('input[name="sql_clear"]').click();
+    const clearedVal = await page.evaluate(() => (window.editor ? window.editor.getValue() : document.getElementById('sql_script').value));
+    expect(clearedVal).toBe('');
+
     // Test SELECT MON$SQL_TEXT FROM MON$STATEMENTS displays text BLOB content instead of "BLOB" (Issue #19)
     await page.evaluate(() => {
         const script = "SELECT MON$SQL_TEXT FROM MON$STATEMENTS;";
@@ -60,26 +98,39 @@ test('login, SET TERM execution, SQL text BLOB display, and export ignore BLOB o
     await page.locator('input[name="sql_run"]').click();
     await expect(page.locator('#resulttable_0')).toBeVisible();
     await expect(page.locator('#resulttable_0')).toContainText('SELECT MON$SQL_TEXT FROM MON$STATEMENTS');
+    await captureScreenshot(page, testInfo, '06-sql-results');
 
     // Navigate to Data page, open Export Data panel, and verify ignore BLOB fields checkbox exists (Issue #12)
     await page.goto('/data.php');
     await page.goto('/toggle_fold_panel.php?p=2&d=open');
     await expect(page.locator('input[name="dt_export_ignore_blobs"]')).toBeVisible();
+    await captureScreenshot(page, testInfo, '07-data-export');
 
-    // Verify Logout terminates the session
+    // Verify Users and Admin pages render cleanly
+    await page.goto('/user.php');
+    await expect(page).toHaveTitle(/Users/);
+    await captureScreenshot(page, testInfo, '08-users');
+
+    await page.goto('/admin.php');
+    await expect(page).toHaveTitle(/Admin/);
+    await captureScreenshot(page, testInfo, '09-admin');
+
+    // Verify Bootstrap 5 user dropdown and Logout terminate the session
     await page.locator('.navbar-right .dropdown-toggle').click();
     await page.locator('.navbar-right .dropdown-menu a[href*="logout.php"]').click();
     await expect(page.locator('form[name="db_login_form"]')).toBeVisible();
     await expect(page.locator('.navbar-right .dropdown-toggle')).toHaveCount(0);
+
+    expect(pageErrors).toEqual([]);
 });
 
-test('security headers, template guards, and CSRF protection are enforced', async ({ page, request }) => {
+test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF protection are enforced', async ({ page, request }) => {
     // Static landing page receives Apache baseline security headers
     const staticResponse = await request.get('/');
     expect(staticResponse.headers()['x-content-type-options']).toBe('nosniff');
     expect(staticResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
 
-    // Dynamic PHP pages emit full security headers including strict nonce-based CSP
+    // Dynamic PHP pages emit full security headers including strict pure-self nonce-based CSP
     const response = await page.goto('/database.php');
     expect(response).not.toBeNull();
     const headers = response.headers();
@@ -92,15 +143,19 @@ test('security headers, template guards, and CSRF protection are enforced', asyn
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     expect(csp).not.toContain('https://');
 
-    // Bundled self-hosted frontend assets are served locally with HTTP 200
+    // Bundled self-hosted Bootstrap 5 & CodeMirror assets are served locally with HTTP 200
     for (const asset of [
         '/assets/lib/bootstrap/css/bootstrap.min.css',
-        '/assets/lib/jquery/jquery-3.7.1.min.js',
+        '/assets/lib/bootstrap/js/bootstrap.bundle.min.js',
         '/assets/lib/codemirror/codemirror.min.js',
     ]) {
         const assetRes = await request.get(asset);
         expect(assetRes.status()).toBe(200);
     }
+
+    // Legacy jQuery asset has been completely removed
+    const removedJquery = await request.get('/assets/lib/jquery/jquery-3.7.1.min.js');
+    expect(removedJquery.status()).toBe(404);
 
     // Internal files and templates must be blocked from direct HTTP access
     const blockedDebug = await request.get('/inc/display_variable.php');

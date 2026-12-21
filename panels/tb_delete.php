@@ -14,7 +14,7 @@ if (isset($s_confirmations['table'])) {
     ?>
     <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_delete_form" class="form-inline">
 <?php echo csrf_field(); ?>
-        <div class="form-group">
+        <div class="mb-3">
             <label for="tb_delete_name"><?php echo $tb_strings['SelTbDel']; ?></label>
             <?php echo get_table_selectlist('tb_delete_name', array('owner', 'noviews'), null, true) ?>
         </div>

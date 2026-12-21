@@ -93,7 +93,7 @@ if ($s_connected === true) {
                             </td>
                             <td>&nbsp;&nbsp;</td>
                             <td>
-                                <input type="button" class="btn btn-default" name="db_refresh_select" value="<?php echo $button_strings['Set'];
+                                <input type="button" class="btn btn-outline-secondary" name="db_refresh_select" value="<?php echo $button_strings['Set'];
             ?>" data-action="refresh-systable">
                             </td>
                         </tr>

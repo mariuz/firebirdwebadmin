@@ -25,47 +25,47 @@ if ($s_connected == true):
             <tr>
                 <td>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_buffers"><?php echo $adm_strings['Buffers']; ?></label>
                         <?php echo get_textfield('adm_buffers', 6, 5, $s_gfix['buffers']); ?>
                     </div>
-                    <input type="submit" class="btn btn-default" name="adm_gfix_buffers"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_buffers"
                            value="<?php echo $button_strings['Set']; ?>">
                 </td>
                 <td>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_sql_dialect"><?php echo $adm_strings['DBDialect']; ?></label>
                         <?php echo get_selectlist('adm_sql_dialect', array(1, 3), $s_gfix['dialect'], true); ?>
                     </div>
-                    <input type="submit" class="btn btn-default" name="adm_gfix_dialect"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_dialect"
                            value="<?php echo $button_strings['Set']; ?>">
                 </td>
                 <td>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_access_mode"><?php echo $adm_strings['AccessMode']; ?></label>
                         <?php echo get_selectlist('adm_access_mode', array($adm_strings['ReadWrite'], $adm_strings['ReadOnly']), $s_gfix['access_mode'], true); ?>
                     </div>
-                    <input type="submit" class="btn btn-default" name="adm_gfix_access_mode"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_access_mode"
                            value="<?php echo $button_strings['Set']; ?>">
                 </td>
                 <td>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_write_mode"><?php echo $adm_strings['WriteMode']; ?></label>
                         <?php echo get_selectlist('adm_write_mode', array($adm_strings['Sync'], $adm_strings['Async']), $s_gfix['write_mode'], true); ?>
                     </div>
-                    <input type="submit" class="btn btn-default" name="adm_gfix_write_mode"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_write_mode"
                            value="<?php echo $button_strings['Set']; ?>">
                 </td>
                 <td>
 
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_use_space"><?php echo $adm_strings['UseSpace']; ?></label>
                         <?php echo get_selectlist('adm_use_space', array($adm_strings['SmallFull'], $adm_strings['Reserve']), $s_gfix['use_space'], true); ?>
                     </div>
-                    <input type="submit" class="btn btn-default" name="adm_gfix_use_space"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_use_space"
                            value="<?php echo $button_strings['Set']; ?>">
                 </td>
             </tr>
@@ -78,12 +78,12 @@ if ($s_connected == true):
             </tr>
             <tr>
                 <td width="50%">
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_housekeeping"><?php echo $adm_strings['SetInterv']; ?></label>
                         <input type="text" class="form-control" size="9" maxlength="8" id="adm_housekeeping"
                                name="adm_housekeeping" value="<?php echo (int) $s_gfix['sweep_interval']; ?>">
                     </div>
-                    <input type="submit" class="btn btn-default" name="adm_gfix_housekeeping"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_housekeeping"
                            value="<?php echo $button_strings['Set']; ?>">
                 </td>
                 <td width="50%">
@@ -95,7 +95,7 @@ if ($s_connected == true):
 } ?>> <?php echo $adm_strings['IgnoreChk']; ?>
                         </label>
                     </div>
-                    <input type="submit" class="btn btn-default margin-left-10px" name="adm_gfix_sweep"
+                    <input type="submit" class="btn btn-outline-secondary margin-left-10px" name="adm_gfix_sweep"
                            value="<?php echo $button_strings['SweepNow']; ?>">
                 </td>
             </tr>
@@ -137,7 +137,7 @@ if ($s_connected == true):
     echo ' checked';
 } ?>> <?php echo $adm_strings['IgnoreChk']; ?>
                     </label>
-                    <input type="submit" class="btn btn-default margin-left-10px" name="adm_gfix_repair"
+                    <input type="submit" class="btn btn-outline-secondary margin-left-10px" name="adm_gfix_repair"
                            value="<?php echo $button_strings['Execute']; ?>">
                 </td>
             </tr>
@@ -170,14 +170,14 @@ if ($s_connected == true):
 } ?>>&nbsp;
                         <?php echo $adm_strings['Force']; ?>
                     </label>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_shut_secs"
                                class="margin-left-10px"><?php echo $adm_strings['ForSeconds']; ?></label>
                         <?php echo get_textfield('adm_shut_secs', 5, 4, $s_gfix['shutdown_seconds']) ?>
                     </div>
-                    <input type="submit" class="btn btn-default margin-left-10px" name="adm_gfix_shutdown"
+                    <input type="submit" class="btn btn-outline-secondary margin-left-10px" name="adm_gfix_shutdown"
                            value="<?php echo $button_strings['Execute']; ?>">
-                    <input type="submit" class="btn btn-default" name="adm_gfix_rescind"
+                    <input type="submit" class="btn btn-outline-secondary" name="adm_gfix_rescind"
                            value="<?php echo $adm_strings['Rescind']; ?>">
                 </td>
 

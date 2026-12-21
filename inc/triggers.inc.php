@@ -185,9 +185,11 @@ function get_opened_trigger($name, $trigger, $url)
     $safe_table = htmlspecialchars((string) $trigger['table'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $safe_source = fb_escape_html($trigger['source']);
 
+    $icon_up = fbwa_icon('chevron-up', $ptitle_strings['Close']);
+
     $html = <<<EOT
         <nobr>
-          <a {$link_attrs} class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $safe_name</a>
+          <a {$link_attrs} class="dtitle">{$icon_up} $safe_name</a>
         </nobr>
         <nobr>
         <table>

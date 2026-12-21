@@ -13,9 +13,9 @@ $tcnt = 0;
 if ($s_connected == true && is_array($s_tables)):
 
     ?>
-    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>#tb_show_selectableform" name="tb_show_selectableform" class="form-horizontal">
+    <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>#tb_show_selectableform" name="tb_show_selectableform">
 <?php echo csrf_field(); ?>
-    <input type="submit" name="btn_viewselectable" value="<?php echo $button_strings['OpenSelectableMode']; ?>" class="btn btn-default btn-xs">
+    <input type="submit" name="btn_viewselectable" value="<?php echo $button_strings['OpenSelectableMode']; ?>" class="btn btn-outline-secondary btn-sm">
     </form>
     <?php
 
@@ -44,7 +44,7 @@ if ($s_connected == true && is_array($s_tables)):
         echo "      </div>\n";
     }    // foreach $s_tables
 
-    echo '<br><form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."#tb_show\" name=\"tb_show_form\" class=\"form-horizontal\">\n"
+    echo '<br><form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."#tb_show\" name=\"tb_show_form\" class=\"\">\n"
        .csrf_field()
 
        .' <label>'.get_checkbox('tb_show_counts', '1', $s_tables_counts).' '.$tb_strings['DispCounts'].'</label>'
@@ -52,10 +52,10 @@ if ($s_connected == true && is_array($s_tables)):
        .' <label>'.get_checkbox('tb_show_def', '1', $s_tables_def).' '.$tb_strings['DispDef'].'</label>'
        .' <label>'.get_checkbox('tb_show_comp', '1', $s_tables_comp).' '.$tb_strings['DispComp'].'</label>'
        .' <label>'.get_checkbox('tb_show_comments', '1', $s_tables_comment).' '.$tb_strings['DispComm']."</label><br />\n"
-       .'  <input type="submit" name="tb_show_reload" value="'.$button_strings['Reload']."\" class=\"btn btn-default btn-xs\">\n";
+       .'  <input type="submit" name="tb_show_reload" value="'.$button_strings['Reload']."\" class=\"btn btn-outline-secondary btn-sm\">\n";
         if ($tcnt > 1) {
-            echo '  <input type="submit" name="tb_table_open" value="'.$button_strings['OpenAll']."\" class=\"btn btn-default btn-xs\">\n"
-               .'  <input type="submit" name="tb_table_close" value="'.$button_strings['CloseAll']."\" class=\"btn btn-default btn-xs\">\n";
+            echo '  <input type="submit" name="tb_table_open" value="'.$button_strings['OpenAll']."\" class=\"btn btn-outline-secondary btn-sm\">\n"
+               .'  <input type="submit" name="tb_table_close" value="'.$button_strings['CloseAll']."\" class=\"btn btn-outline-secondary btn-sm\">\n";
         }
     echo "</form>\n";
 

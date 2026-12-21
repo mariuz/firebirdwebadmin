@@ -6,19 +6,19 @@
 
 function hide(id) {
     var el = document.getElementById(id);
-    if (el) $(el).hide();
+    if (el) el.style.display = 'none';
 }
 
 function display(id) {
     var el = document.getElementById(id);
-    if (el) $(el).show();
+    if (el) el.style.display = '';
 }
 
 // put the given html string into the specified div
 function setInnerHtml(html, id) {
-  if (!id) return;
-  var el = document.getElementById(id);
-  if (el) $(el).html(html);
+    if (!id) return;
+    var el = document.getElementById(id);
+    if (el) el.innerHTML = html;
 }
 
 // find and return the value of the selected element in a selectlist

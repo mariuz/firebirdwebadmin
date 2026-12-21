@@ -13,6 +13,8 @@
 # Node dependencies
 
 node_modules/
+test-results/
+playwright-report/
 
 # PHP dependencies
 vendor/

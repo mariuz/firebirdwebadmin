@@ -56,7 +56,7 @@ elseif ($s_connected && $s_create_num > 0):     // $s_create_num > 0
         </table>
         <br>
         <input type="submit" class="btn btn-success" name="tb_create_doit" value="<?php echo $button_strings['Create']; ?>" class="bgrp">
-        <input type="reset" class="btn btn-default" name="tb_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="bgrp">
+        <input type="reset" class="btn btn-outline-secondary" name="tb_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="bgrp">
         <input type="submit" class="btn btn-danger" name="tb_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="bgrp">
     </form>
 <?php

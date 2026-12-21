@@ -131,10 +131,10 @@ if ($s_connected):
             </tr>
             <tr>
                 <td>
-                    <input type="submit" class="btn btn-default" name="dt_export_doit" value="<?php echo $button_strings['Export']; ?>">
+                    <input type="submit" class="btn btn-outline-secondary" name="dt_export_doit" value="<?php echo $button_strings['Export']; ?>">
                 </td>
                 <td align="right">
-                    <input type="submit" class="btn btn-default" name="dt_export_defaults" value="<?php echo $button_strings['Defaults']; ?>">
+                    <input type="submit" class="btn btn-outline-secondary" name="dt_export_defaults" value="<?php echo $button_strings['Defaults']; ?>">
                 </td>
             </tr>
         </table>

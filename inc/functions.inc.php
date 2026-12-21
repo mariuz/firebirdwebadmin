@@ -1214,6 +1214,30 @@ function send_http_headers()
 }
 
 
+//
+// render a crisp inline SVG UI icon (replaces legacy Bootstrap 3 glyphicons)
+//
+function fbwa_icon($name, $title = '')
+{
+    $safe_title = $title !== '' ? ' title="' . htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"' : '';
+    switch ($name) {
+        case 'chevron-up':
+            $path = '<path fill-rule="evenodd" d="M7.646 4.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1-.708.708L8 5.707l-5.646 5.647a.5.5 0 0 1-.708-.708z"/>';
+            break;
+        case 'chevron-down':
+            $path = '<path fill-rule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/>';
+            break;
+        case 'cog':
+            $path = '<path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492M5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0"/><path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115z"/>';
+            break;
+        default:
+            return '';
+    }
+
+    return '<svg class="fbwa-icon" width="14" height="14" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"' . $safe_title . '>' . $path . '</svg>';
+}
+
+
 // starting sequence for all html pages
 function html_head($title)
 {
@@ -1228,9 +1252,7 @@ function html_head($title)
 	  <meta http-equiv="Content-type" content="text/html;charset=$safe_charset">
 	  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 	  <link href="./assets/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-	  <link rel="stylesheet" href="./assets/lib/bootstrap/css/bootstrap-theme.min.css">
-	  <script src="./assets/lib/jquery/jquery-3.7.1.min.js"></script>
-	  <script src="./assets/lib/bootstrap/js/bootstrap.min.js"></script>
+	  <script src="./assets/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
           <script src="./js/miscellaneous.js" type="text/javascript"></script>
 	</head>
 EOT;
@@ -1284,17 +1306,18 @@ function get_tabmenu_top_fixed($page)
         'Users' => url_session('user.php'),
         'Admin' => url_session('admin.php'));
 
-    $html = "<ul class=\"nav navbar-nav\">\n";
+    $html = "<ul class=\"navbar-nav me-auto mb-2 mb-lg-0\">\n";
 
     foreach ($menuentries as $item => $script) {
         $p_count = (isset($_SESSION['s_' . strtolower($item) . '_panels']) && is_array($_SESSION['s_' . strtolower($item) . '_panels'])) ? count($_SESSION['s_' . strtolower($item) . '_panels']) : 0;
         if ($p_count == 1) {
             continue;
         }
-        $class = ($page == $item) ? ' class="active"' : '';
+        $active_class = ($page == $item) ? ' active fw-semibold' : '';
+        $aria_current = ($page == $item) ? ' aria-current="page"' : '';
 
-        $html .= '<li' . $class . '>'
-                   . '      <a class="menu-link" href="' . $script . '">' . (isset($GLOBALS['menu_strings'][$item]) ? $GLOBALS['menu_strings'][$item] : $item) . "</a>\n"
+        $html .= '<li class="nav-item">'
+                   . '      <a class="nav-link menu-link' . $active_class . '"' . $aria_current . ' href="' . $script . '">' . (isset($GLOBALS['menu_strings'][$item]) ? $GLOBALS['menu_strings'][$item] : $item) . "</a>\n"
             . "    </li>\n";
     }
 

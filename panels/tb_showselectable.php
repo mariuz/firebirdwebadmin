@@ -16,9 +16,9 @@ if ($s_connected == true && is_array($s_tables)):
 
 ?>
    
-   <a href="<?php echo $url; ?>" class="dtitlex" title="<?php echo $ptitle_strings['Close']; ?>"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="<?php echo $ptitle_strings['Close']; ?>" title="<?php echo $ptitle_strings['Close']; ?>" ></span> <?php echo $title; ?></a>
+   <a href="<?php echo $url; ?>" class="dtitlex" title="<?php echo $ptitle_strings['Close']; ?>"><?php echo fbwa_icon('chevron-up', $ptitle_strings['Close']); ?> <?php echo $title; ?></a>
 
-   <div class="container">
+   <div class="container-fluid">
 
    <?php require 'panels/tb_droptables.php'; ?>
 
@@ -28,9 +28,9 @@ if ($s_connected == true && is_array($s_tables)):
 <?php echo csrf_field(); ?>
 
    <input type="hidden" name="drop_tables" value="drop_tables">
-   <div class="panel panel-default">
-      <div class="panel-heading"><?=$tb_strings['FormTableSelector']?></div>
-      <div class="panel-body">
+   <div class="card">
+      <div class="card-header"><?=$tb_strings['FormTableSelector']?></div>
+      <div class="card-body">
       
       <?php if (!isset($_POST['drop_tables'])){ ?>
             <h4><?=$tb_strings['TablesActionsTitle']?></h4>

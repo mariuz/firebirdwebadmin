@@ -117,9 +117,11 @@ function get_opened_view($name, $title, $url)
     $link_attrs = render_link_attrs($url);
     $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
+    $icon_up = fbwa_icon('chevron-up', $ptitle_strings['Close']);
+
     $html = <<<EOT
         <nobr>
-          <a {$link_attrs} class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $safe_title</a>
+          <a {$link_attrs} class="dtitle">{$icon_up} $safe_title</a>
         </nobr>
         <nobr>
         <table class="table">

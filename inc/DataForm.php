@@ -228,7 +228,7 @@ class DataForm
     {
         $html = '';
         foreach ($this->buttons as $button) {
-            $html .= sprintf('<input type="%s" name="%s" value="%s" class="btn btn-default">'."\n", $button['type'], $this->_name($button['name']), $button['value']);
+            $html .= sprintf('<input type="%s" name="%s" value="%s" class="btn btn-outline-secondary">'."\n", $button['type'], $this->_name($button['name']), $button['value']);
         }
 
         return $html;

@@ -628,7 +628,7 @@ function get_closed_detail($title, $url, $curl = '', $cdiv = '')
     $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $link_attrs = render_link_attrs($url);
     $html = '<a '.$link_attrs.' title="'.$ptitle_strings['Open'].'">'
-         .'  <span class="glyphicon glyphicon-chevron-down" aria-hidden="true" alt="'.$ptitle_strings['Open'].'" title="'.$ptitle_strings['Open'].'" ></span> '.$safe_title.'</a> ';
+         .'  '.fbwa_icon('chevron-down', $ptitle_strings['Open']).' '.$safe_title.'</a> ';
 
     if (!empty($curl)) {
         $comment_attrs = render_link_attrs($curl);
@@ -681,8 +681,10 @@ function get_opened_table($name, $title, $url, $curl = '', $cdiv = '')
     $comment_attrs = render_link_attrs($curl);
     $safe_cdiv = htmlspecialchars((string) $cdiv, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
+    $icon_up = fbwa_icon('chevron-up', $ptitle_strings['Close']);
+
     $html = <<<EOT
-          <a {$link_attrs} class="dtitlex" title="{$ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}" ></span> $safe_title</a>
+          <a {$link_attrs} class="dtitlex" title="{$ptitle_strings['Close']}">{$icon_up} $safe_title</a>
           <a {$comment_attrs} class="act" title="Edit table comment">[C]</a>
           <div id="$safe_cdiv" class="margin-left-20px">
           </div>
@@ -694,7 +696,7 @@ function get_opened_table($name, $title, $url, $curl = '', $cdiv = '')
             <td width="26">
             </td>
             <td>
-              <table class="table table-bordered table-hover table-condensed margin-bottom-0px">
+              <table class="table table-bordered table-hover table-sm margin-bottom-0px">
 
 EOT;
     $cols = array('Name', 'Type', 'Charset', 'Collate', 'Computed', 'Default', 'NotNull', 'Check', 'Unique', 'Primary', 'Foreign');
@@ -796,7 +798,7 @@ function get_closed_panel($title, $nr)
     return "<table class='table table-hover' width=\"100%\" cellpadding=\"5\" cellspacing=\"0\" border=\"0\">\n"
            ."  <tr class=\"panel\">\n"
            ."    <td width=\"25\" align=\"center\">\n"
-           .'      '.sprintf('<a href="%1$s"><span class="glyphicon glyphicon-chevron-down" aria-hidden="true" alt="%2$s" title="%2$s"></span></a>'."\n", $fold_url, $ptitle_strings['Open'])
+           .'      '.sprintf('<a href="%1$s">%2$s</a>'."\n", $fold_url, fbwa_icon('chevron-down', $ptitle_strings['Open']))
            .'    <td width="100%"><a class="ptitle" href="'.$fold_url.'">'.$title."</a></td>\n"
            ."    <td width=\"65\">\n"
            ."    </td>\n"
@@ -816,7 +818,7 @@ function get_open_panel_start($title, $nr)
     return '<table width="100%" class="table">'."\n"
          ."  <tr class=\"panel\">\n"
          .'    <td rowspan="2" width="25" align="center" valign="top">'."\n"
-         .'      '.sprintf('<a %1$s><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="%2$s" title="%2$s"></span></a>'."\n", $fold_attrs, $ptitle_strings['Close'])."\n"
+         .'      '.sprintf('<a %1$s>%2$s</a>'."\n", $fold_attrs, fbwa_icon('chevron-up', $ptitle_strings['Close']))."\n"
          ."    </td>\n"
          .'    <td width="100%"><a class="ptitle" '.$fold_attrs.'>'.$title."</a></td>\n"
          ."    <td>\n"

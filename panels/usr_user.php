@@ -20,9 +20,9 @@ elseif (isset($user_add_flag)):
         echo user_definition($udata, $usr_strings['CreateUsr']);
         ?>
         <input type="submit" name="usr_user_create_doit" value="<?php echo $button_strings['Create']; ?>" class="btn btn-primary">
-        <input type="reset" name="usr_user_reset" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
+        <input type="reset" name="usr_user_reset" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
         <input type="submit" name="usr_user_create_cancel" value="<?php echo $button_strings['Cancel']; ?>"
-               class="btn btn-default">
+               class="btn btn-outline-secondary">
     </form>
     <?php
 
@@ -36,8 +36,8 @@ elseif (!empty($s_user_name)):
         echo user_definition($udata, sprintf($usr_strings['ModUser'], $s_user_name, true));
         ?>
         <input type="submit" name="usr_user_mod_doit" value="<?php echo $button_strings['Modify']; ?>" class="btn btn-success">
-        <input type="reset" name="usr_user_mod_reset" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-        <input type="submit" name="usr_user_mod_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+        <input type="reset" name="usr_user_mod_reset" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+        <input type="submit" name="usr_user_mod_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
     </form>
 
     <?php

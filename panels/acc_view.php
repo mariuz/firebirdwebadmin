@@ -78,12 +78,12 @@ if (isset($s_confirmations['view'])) {
         ?>>
 <?php echo $tb_strings['DispCounts'];
         ?><br />
-<input type="submit" name="acc_show_reload" class="btn btn-default btn-xs" value="<?php echo $button_strings['Reload'];
+<input type="submit" name="acc_show_reload" class="btn btn-outline-secondary btn-sm" value="<?php echo $button_strings['Reload'];
         ?>">&nbsp;&nbsp;&nbsp;
 <?php
      if ($vcnt > 1) {
-         echo '<input type="submit" name="acc_view_open" value="'.$button_strings['OpenAll']."\" class=\"btn btn-default\">\n";
-         echo '<input type="submit" name="acc_view_close" value="'.$button_strings['CloseAll']."\" class=\"btn btn-default\">\n";
+         echo '<input type="submit" name="acc_view_open" value="'.$button_strings['OpenAll']."\" class=\"btn btn-outline-secondary\">\n";
+         echo '<input type="submit" name="acc_view_close" value="'.$button_strings['CloseAll']."\" class=\"btn btn-outline-secondary\">\n";
      }
         echo "<br><br>\n";
     }

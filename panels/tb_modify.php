@@ -17,7 +17,7 @@ elseif ($s_connected && $s_modify_name == ''):
     ?>
     <form method="post" action="<?php echo url_session($_SERVER['SCRIPT_NAME']); ?>" name="tb_modify_form" class="form-inline">
 <?php echo csrf_field(); ?>
-		<div class="form-group">
+		<div class="mb-3">
 			<label for="tb_modify_name"><?php echo $tb_strings['SelTbMod']; ?></label>
 			<?php echo get_table_selectlist('tb_modify_name', array('owner', 'noviews'), null, true) ?>
 		</div>
@@ -36,7 +36,7 @@ elseif (isset($col_add_flag)):
             ?>
         </table>
         <input type="submit" class="btn btn-success" name="tb_modadd_doit" value="<?php echo $button_strings['Add']; ?>" class="bgrp">
-        <input type="reset" class="btn btn-default" name="tb_modadd_clear" value="<?php echo $button_strings['Reset']; ?>" class="bgrp">
+        <input type="reset" class="btn btn-outline-secondary" name="tb_modadd_clear" value="<?php echo $button_strings['Reset']; ?>" class="bgrp">
         <input type="submit" class="btn btn-danger" name="tb_modadd_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="bgrp">
     </form>
 <?php
@@ -54,7 +54,7 @@ elseif (isset($col_mod_flag)):
             ?>
         </table>
         <input type="submit" class="btn btn-success" name="tb_modcol_doit" value="<?php echo $button_strings['Save']; ?>" class="bgrp">
-        <input type="reset" class="btn btn-default" name="tb_modcol_clear" value="<?php echo $button_strings['Reset']; ?>" class="bgrp">
+        <input type="reset" class="btn btn-outline-secondary" name="tb_modcol_clear" value="<?php echo $button_strings['Reset']; ?>" class="bgrp">
         <input type="submit" class="btn btn-danger" name="tb_modcol_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="bgrp">
     </form>
 
@@ -101,7 +101,7 @@ elseif ($s_connected && isset($s_modify_name)):
                 </td>
             </tr>
         </table>
-        <input type="submit" class="btn btn-default" name="tb_modify_ready" value="<?php echo $button_strings['Ready']; ?>">
+        <input type="submit" class="btn btn-outline-secondary" name="tb_modify_ready" value="<?php echo $button_strings['Ready']; ?>">
     </form>
 
 <?php

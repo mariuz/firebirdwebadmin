@@ -21,7 +21,7 @@ if ($s_connected == true):
             </tr>
             <tr>
                 <td>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_re_source"><?php echo $adm_strings['FDName']; ?></label>
 
                         <div class="input-group">
@@ -41,7 +41,7 @@ if ($s_connected == true):
             </tr>
             <tr>
                 <td>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="adm_re_target"><?php echo $adm_strings['TargetDB']; ?></label>
                         <?php echo get_textfield('adm_re_target', 50, 256, $s_restore['target']); ?>
                     </div>
@@ -155,7 +155,7 @@ if ($s_connected == true):
         ?>
         <br/>
         <br/>
-        <input type="submit" class="btn btn-default" name="adm_restore_doit"
+        <input type="submit" class="btn btn-outline-secondary" name="adm_restore_doit"
                value="<?php echo $button_strings['Restore']; ?>">
     </form>
     <?php

@@ -20,8 +20,8 @@ elseif (isset($trigger_add_flag)):
       echo get_trigger_definition($acc_strings['CreateTrig']);
  ?>
 <input type="submit" name="acc_trigger_create_doit" value="<?php echo $button_strings['Create']; ?>" class="btn btn-primary">
-<input type="reset" name="acc_trigger_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-<input type="submit" name="acc_trigger_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+<input type="reset" name="acc_trigger_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+<input type="submit" name="acc_trigger_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
 </form>
 <?php
 
@@ -34,8 +34,8 @@ elseif (isset($trigger_mod_flag)):
       echo get_trigger_definition(sprintf($acc_strings['ModTrig'], $s_triggerdefs['name']));
 ?>
 <input type="submit" name="acc_trigger_mod_doit" value="<?php echo $button_strings['Save']; ?>" class="btn btn-primary">
-<input type="reset" name="acc_trigger_mod_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-<input type="submit" name="acc_trigger_mod_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+<input type="reset" name="acc_trigger_mod_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+<input type="submit" name="acc_trigger_mod_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
 </form>
 <?php
 
@@ -62,11 +62,11 @@ elseif ($s_connected):
     echo csrf_field();
 
     if (count($s_triggers) > 0) {
-        echo '<input type="submit" class="btn btn-default btn-xs" name="acc_trigger_reload" value="'.$button_strings['Reload']."\">&nbsp;&nbsp;&nbsp;\n";
+        echo '<input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_trigger_reload" value="'.$button_strings['Reload']."\">&nbsp;&nbsp;&nbsp;\n";
 
         if (count($s_triggers) > 1) {
-            echo '<input type="submit" class="btn btn-default btn-xs" name="acc_trigger_open" value="'.$button_strings['OpenAll']."\">&nbsp;&nbsp;&nbsp;\n";
-            echo '<input type="submit"  class="btn btn-default btn-xs" name="acc_trigger_close" value="'.$button_strings['CloseAll']."\">\n";
+            echo '<input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_trigger_open" value="'.$button_strings['OpenAll']."\">&nbsp;&nbsp;&nbsp;\n";
+            echo '<input type="submit"  class="btn btn-outline-secondary btn-sm" name="acc_trigger_close" value="'.$button_strings['CloseAll']."\">\n";
         }
         echo "<br><br>\n";
     }

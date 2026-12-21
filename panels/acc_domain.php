@@ -25,8 +25,8 @@ elseif (isset($dom_add_flag)):
         ?>
         </table>
         <input type="submit" name="acc_dom_create_doit" value="<?php echo $button_strings['Create']; ?>" class="btn btn-success">
-        <input type="reset" name="acc_dom_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-        <input type="submit" name="acc_dom_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+        <input type="reset" name="acc_dom_create_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_dom_create_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
     </form>
 <?php
 
@@ -43,8 +43,8 @@ elseif (isset($dom_mod_flag)):
             ?>
         </table>
         <input type="submit" name="acc_moddom_doit" value="<?php echo $button_strings['Save']; ?>" class="btn btn-success">
-        <input type="reset" name="acc_dommod_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-default">
-        <input type="submit" name="acc_moddom_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-default">
+        <input type="reset" name="acc_dommod_clear" value="<?php echo $button_strings['Reset']; ?>" class="btn btn-outline-secondary">
+        <input type="submit" name="acc_moddom_cancel" value="<?php echo $button_strings['Cancel']; ?>" class="btn btn-outline-secondary">
     </form>
 <?php
 
@@ -58,7 +58,7 @@ elseif ($s_connected):
     echo csrf_field();
 
     if (count($s_domains) > 0) {
-        echo '<input type="submit" class="btn btn-default btn-xs" name="acc_domain_reload" value="'.$button_strings['Reload']."\">\n";
+        echo '<input type="submit" class="btn btn-outline-secondary btn-sm" name="acc_domain_reload" value="'.$button_strings['Reload']."\">\n";
         echo "<br><br>\n";
     }
     ?>

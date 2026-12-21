@@ -20,7 +20,7 @@ $js_stack .= js_giveFocus('sql_enter_form', 'sql_script');
                        value="<?php echo $button_strings['DoQuery']; ?>">
             </td>
             <td>
-                <input class="btn btn-default" type="reset" name="sql_reset"
+                <input class="btn btn-outline-secondary" type="reset" name="sql_reset"
                        value="<?php echo $button_strings['Reset']; ?>">
             </td>
             <td>
