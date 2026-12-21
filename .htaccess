@@ -15,6 +15,12 @@ Options -Indexes
     RewriteRule ^inc/ - [F,L]
 </IfModule>
 
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
 <FilesMatch "^(composer\.(json|lock)|package(-lock)?\.json|docker-compose\.yml|phpunit\.xml|playwright\.config\.js|ROADMAP\.md|CHANGELOG\.md|README\.md|LICENSE)$|\.(bak|orig|swp|sql|log)$">
     Require all denied
 </FilesMatch>

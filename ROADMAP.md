@@ -92,6 +92,8 @@ Strengthen remaining defense-in-depth boundaries, structured serialization, DDL 
 - [x] **Expand Automated Security Regression Coverage**
   - Add PHPUnit tests in `tests/Unit/SecurityTest.php` covering direct-access guards, JSON customize cookie round-trip/validation, DDL builder validation, and CSV formula neutralization.
   - Add Playwright E2E security regression tests in `tests/e2e/example.spec.js` (HTTP security headers, blocked `/inc/display_variable.php` & `/panels/db_login.php`, CSRF enforcement, and login/logout session termination).
-- [ ] **Maintain Dependencies & Further Modernization**
-  - Review and merge open Dependabot PRs (`@playwright/test`, `actions/checkout`, `actions/setup-node`, `github/codeql-action`).
-  - Bundle frontend assets locally or add verified Subresource Integrity (SRI) hashes, and migrate remaining inline event handlers to external JS so CSP can drop `'unsafe-inline'`.
+- [x] **Subresource Integrity (SRI), Static Headers & Dependency Updates**
+  - Merged Dependabot PRs #48–#51 (`@playwright/test` 1.66.0, `actions/checkout` v7, `actions/setup-node` v7, `github/codeql-action` v4).
+  - Added verified SHA-384 `integrity` hashes and `crossorigin="anonymous"` to all Bootstrap, jQuery, and CodeMirror CDN assets across `views/header.php`, `views/footer.php`, and `html_head()`, removed obsolete IE8 shims (`oss.maxcdn.com`), tightened CSP (`base-uri 'self'`, `form-action 'self'`, `object-src 'none'`), and enabled Apache `mod_headers` baseline security headers in `.htaccess` and `Dockerfile`.
+- [ ] **Future UI & CSP Modernization (P4)**
+  - Migrate remaining inline JavaScript event handlers to external JS + `data-*` attributes so CSP `script-src` can drop `'unsafe-inline'`, and evaluate bundling frontend assets locally / upgrading Bootstrap 3 → 5.

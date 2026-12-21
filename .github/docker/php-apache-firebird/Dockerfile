@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
     && make install \
     && docker-php-ext-install pdo_firebird \
     && docker-php-ext-enable interbase \
-    && a2enmod rewrite \
+    && a2enmod rewrite headers \
     && rm -rf /tmp/php-firebird \
     && apt-get purge -y --auto-remove git autoconf build-essential \
     && rm -rf /var/lib/apt/lists/*

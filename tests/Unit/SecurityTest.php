@@ -444,4 +444,24 @@ class SecurityTest extends TestCase
         $this->assertEquals('-42.5;', csv_value('-42.5', true, 'nonnum', '"', '"', 'NULL', ';'));
         $this->assertEquals('"NULL";', csv_value(null, false, 'nonnum', '"', '"', 'NULL', ';'));
     }
+
+    public function testExternalCdnAssetsUseVerifiedSriIntegrityHashes()
+    {
+        $root = dirname(__DIR__, 2);
+        $sources = [
+            'views/header.php' => file_get_contents($root . '/views/header.php'),
+            'views/footer.php' => file_get_contents($root . '/views/footer.php'),
+            'html_head()' => html_head('SRI Check'),
+        ];
+
+        foreach ($sources as $label => $html) {
+            $this->assertStringNotContainsString('oss.maxcdn.com', $html, "Legacy IE8 shim found in $label");
+            preg_match_all('/<(?:script|link)\b[^>]+https:\/\/[^>]+>/i', $html, $matches);
+            $this->assertNotEmpty($matches[0], "Expected CDN asset tags in $label");
+            foreach ($matches[0] as $tag) {
+                $this->assertStringContainsString('integrity="sha384-', $tag, "Missing SRI integrity on tag in $label: $tag");
+                $this->assertStringContainsString('crossorigin="anonymous"', $tag, "Missing crossorigin on tag in $label: $tag");
+            }
+        }
+    }
 }

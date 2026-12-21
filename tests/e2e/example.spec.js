@@ -74,12 +74,19 @@ test('login, SET TERM execution, SQL text BLOB display, and export ignore BLOB o
 });
 
 test('security headers, template guards, and CSRF protection are enforced', async ({ page, request }) => {
-    const response = await page.goto('/');
+    // Static landing page receives Apache baseline security headers
+    const staticResponse = await request.get('/');
+    expect(staticResponse.headers()['x-content-type-options']).toBe('nosniff');
+    expect(staticResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
+
+    // Dynamic PHP pages emit full security headers including CSP
+    const response = await page.goto('/database.php');
     expect(response).not.toBeNull();
     const headers = response.headers();
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-frame-options']).toBe('SAMEORIGIN');
     expect(headers['content-security-policy']).toContain("default-src 'self'");
+    expect(headers['content-security-policy']).toContain("object-src 'none'");
 
     // Internal files and templates must be blocked from direct HTTP access
     const blockedDebug = await request.get('/inc/display_variable.php');
