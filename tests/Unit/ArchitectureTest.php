@@ -110,9 +110,18 @@ class ArchitectureTest extends TestCase
         $this->assertStringContainsString("script-src 'self' 'nonce-", $response->getHeaderLine('Content-Security-Policy'));
         $this->assertStringContainsString('"status":"ok"', (string) $response->getBody());
 
-        // Verify CsrfMiddleware blocks POST without CSRF token
+        // Verify CsrfMiddleware blocks POST without CSRF token and still attaches security headers
         $postReq = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('POST', '/health');
         $postResp = $app->handle($postReq);
         $this->assertEquals(403, $postResp->getStatusCode());
+        $this->assertEquals('nosniff', $postResp->getHeaderLine('X-Content-Type-Options'));
+
+        // Verify POST with valid CSRF token passes CsrfMiddleware (and hits 405 on GET-only route)
+        $validPostReq = (new \Slim\Psr7\Factory\ServerRequestFactory())
+            ->createServerRequest('POST', '/health')
+            ->withHeader('X-CSRF-Token', Csrf::token());
+        $validPostResp = $app->handle($validPostReq);
+        $this->assertEquals(405, $validPostResp->getStatusCode());
+        $this->assertEquals('nosniff', $validPostResp->getHeaderLine('X-Content-Type-Options'));
     }
 }

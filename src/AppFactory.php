@@ -17,10 +17,13 @@ final class AppFactory
     public static function create(?Environment $twig = null): App
     {
         $app = SlimAppFactory::create();
-        $app->addBodyParsingMiddleware();
-        $app->add(new CsrfMiddleware());
-        $app->add(new SecurityHeadersMiddleware());
+        // Slim 4 executes middleware LIFO (last added = outermost):
+        // SecurityHeaders -> Error -> BodyParsing -> Csrf -> Routing -> Handler
         $app->addRoutingMiddleware();
+        $app->add(new CsrfMiddleware());
+        $app->addBodyParsingMiddleware();
+        $app->addErrorMiddleware(false, false, false);
+        $app->add(new SecurityHeadersMiddleware());
 
         $twigEnv = $twig ?? TwigFactory::create();
 
