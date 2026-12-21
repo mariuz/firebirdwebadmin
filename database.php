@@ -243,7 +243,7 @@ if (have_panel_permissions($s_login['user'], 'db_meta', true)) {
         return $a['job'] != 'metadata';
     });
 
-    $iframekey_meta = md5(uniqid('meta'));
+    $iframekey_meta = bin2hex(random_bytes(16));
     $s_iframejobs[$iframekey_meta] = array('job' => 'metadata',
                                            'timestamp' => time(), );
 

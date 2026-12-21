@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
     require_once './inc/script_start.inc.php';
  ?>
 <!-- Fixed navbar -->

@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           adm_backup.php / FirebirdWebAdmin
 // Purpose        create a backup of the current database
 // Author         Lutz Brueckner <irie@gmx.de>

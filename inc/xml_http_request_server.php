@@ -43,15 +43,29 @@ $server_functions = array('column_config_form',
                           'set_export_target',
                           'set_export_source',
                           'comment_area',
-                          'markable_watchtable_report',
                           );
 
-$func = get_request_data('f', 'GET');
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    header('Allow: POST');
+    header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+    echo 'Method Not Allowed';
+    exit;
+}
+
+if (!verify_csrf_token()) {
+    http_response_code(403);
+    header('Content-Type: text/plain;charset='.$GLOBALS['charset']);
+    echo 'Invalid CSRF token';
+    exit;
+}
+
+$func = get_request_data('f', 'POST');
 if (in_array($func, $server_functions, true)) {
     $indexed_args = array();
-    foreach ($_GET as $name => $value) {
+    foreach ($_POST as $name => $value) {
         if (preg_match('/^p([0-9]+)$/', $name, $m)) {
-            $indexed_args[(int) $m[1]] = get_request_data($name, 'GET');
+            $indexed_args[(int) $m[1]] = get_request_data($name, 'POST');
         }
     }
     ksort($indexed_args, SORT_NUMERIC);
@@ -181,7 +195,7 @@ function detail_view($type, $name, $title)
     }
 
     $url = fold_detail_url($type, 'open', $name, $title);
-    $comment_url = "javascript:requestCommentArea('".$type."', '".$name."');";
+    $comment_url = "javascript:requestCommentArea(".json_encode($type).', '.json_encode($name).");";
     $comment_div = detail_div_prefix($type).'c_'.$name;
 
     switch ($type) {
@@ -440,9 +454,14 @@ function sql_buffer($idx)
 //
 function data_export_format_options($format)
 {
+    if (empty($GLOBALS['s_connected'])) {
+        http_response_code(403);
+        return;
+    }
+
     require '../inc/export.inc.php';
 
-    if (in_array($format, array_keys(get_export_formats()))) {
+    if (in_array($format, array_keys(get_export_formats()), true)) {
         $GLOBALS['s_export']['target']['filename'] = fix_export_filename_suffix($GLOBALS['s_export']['target']['filename'], $format);
 
         $GLOBALS['s_export']['format'] = $format;
@@ -459,9 +478,14 @@ function data_export_format_options($format)
 //
 function set_export_target($target)
 {
+    if (empty($GLOBALS['s_connected'])) {
+        http_response_code(403);
+        return;
+    }
+
     require '../inc/export.inc.php';
 
-    if (in_array($target, array_keys(get_export_targets()))) {
+    if (in_array($target, array_keys(get_export_targets()), true)) {
         $GLOBALS['s_export']['target']['option'] = $target;
     }
 }
@@ -471,15 +495,26 @@ function set_export_target($target)
 //
 function set_export_source($source)
 {
+    if (empty($GLOBALS['s_connected'])) {
+        http_response_code(403);
+        return;
+    }
+
     require '../inc/export.inc.php';
 
-    if (in_array($source, array_keys(get_export_sources()))) {
+    if (in_array($source, array_keys(get_export_sources()), true)) {
         $GLOBALS['s_export']['source']['option'] = $source;
     }
 }
 
 function comment_area($type, $name)
 {
+    if (empty($GLOBALS['s_connected'])) {
+        http_response_code(403);
+        return;
+    }
+
+    $html = '';
     switch ($type) {
         case 'table':
         case 'view':
@@ -494,31 +529,4 @@ function comment_area($type, $name)
     header('Content-Type: text/html;charset='.$GLOBALS['charset']);
 
     echo $html;
-}
-
-function markable_watchtable_report($a, $b)
-{
-}
-
-// build the answer for the jsrs requests
-// TODO: this is left to be replaced with an implementation for XMLHttpRequests
-function systable($seconds)
-{
-    global $s_systable, $s_login;
-
-    list($family, $version) = server_info($s_login['server']);
-    define('SERVER_FAMILY', $family);
-    define('SERVER_VERSION', $version);
-    $s_systable['refresh'] = $seconds;
-
-    if ($seconds != 0) {
-        $systable = get_systable($s_systable);
-        $html = get_systable_html($systable, $s_systable);
-    } else {
-        $html = '';
-    }
-
-    globalize_session_vars();
-
-    return jsrsArrayToString(array($html), $delim = '~');
 }

@@ -460,5 +460,6 @@ function js_global_variables()
          .js_javascript_variable('string', 'php_session_name', session_name())
          .js_javascript_variable('string', 'php_xml_http_request_server_url', xml_http_request_server_url())
          .js_javascript_variable('string', 'php_charset', $GLOBALS['charset'])
+         .js_javascript_variable('string', 'php_csrf_token', csrf_token())
          ."</script>\n";
 }

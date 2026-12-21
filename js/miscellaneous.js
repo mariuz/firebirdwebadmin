@@ -29,13 +29,22 @@ function selectedElement(source) {
 // request and display the accociated values for a foreign key from the watchtable panel
 function requestFKValues(table, column, value) {
     const url = new URL(php_xml_http_request_server_url, window.location.href);
-    url.searchParams.append('f', 'fk_values');
+    const body = new URLSearchParams();
+    body.append('f', 'fk_values');
     const params = [table, column, value];
     params.forEach((param, i) => {
-        url.searchParams.append(`p${i}`, param);
+        body.append(`p${i}`, param);
     });
 
-    fetch(url)
+    fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-CSRF-Token': typeof php_csrf_token === 'string' ? php_csrf_token : ''
+        },
+        body: body.toString()
+    })
         .then(response => {
             if (!response.ok) {
                 throw new Error('Network response was not ok');
@@ -96,60 +105,42 @@ function detailPrefix(type) {
 // A modern fetch-based replacement for the old XMLHttpRequestClient.Request
 
 function doRequest(handler, handler_parameters, callback, callback_parameters) {
-
     const url = new URL(php_xml_http_request_server_url, window.location.href);
-
-    url.searchParams.append('f', handler);
-
+    const body = new URLSearchParams();
+    body.append('f', handler);
     handler_parameters.forEach((param, i) => {
-
-        url.searchParams.append(`p${i}`, param);
-
+        body.append(`p${i}`, param);
     });
 
-
-
-    fetch(url)
-
+    fetch(url, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+            'X-CSRF-Token': typeof php_csrf_token === 'string' ? php_csrf_token : ''
+        },
+        body: body.toString()
+    })
         .then(response => {
-
             if (!response.ok) {
-
                 throw new Error(`Network response was not ok for handler: ${handler}`);
-
             }
-
             return response.text();
-
         })
-
         .then(textResponse => {
-
             if (!callback) return;
-
             const allowedCallbacks = {
                 setInnerHtml: setInnerHtml,
                 putSqlBuffer: typeof putSqlBuffer === 'function' ? putSqlBuffer : null
             };
-
             const callbackFn = allowedCallbacks[callback];
-
             if (typeof callbackFn === 'function') {
-
                 callbackFn(textResponse, ...callback_parameters);
-
             } else {
-
                 console.error(`Callback function "${callback}" not allowed or not found.`);
-
             }
-
         })
-
         .catch(error => {
-
             console.error('There has been a problem with your fetch operation:', error);
-
         });
-
 }

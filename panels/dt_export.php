@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           dt_export.php / FirebirdWebAdmin
 // Purpose        html sequence for the export-panel in data.php
 // Author         Lutz Brueckner <irie@gmx.de>

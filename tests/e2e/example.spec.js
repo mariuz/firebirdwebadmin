@@ -65,4 +65,41 @@ test('login, SET TERM execution, SQL text BLOB display, and export ignore BLOB o
     await page.goto('/data.php');
     await page.goto('/toggle_fold_panel.php?p=2&d=open');
     await expect(page.locator('input[name="dt_export_ignore_blobs"]')).toBeVisible();
+
+    // Verify Logout terminates the session
+    await page.locator('.navbar-right .dropdown-toggle').click();
+    await page.locator('.navbar-right .dropdown-menu a[href*="logout.php"]').click();
+    await expect(page.locator('form[name="db_login_form"]')).toBeVisible();
+    await expect(page.locator('.navbar-right .dropdown-toggle')).toHaveCount(0);
+});
+
+test('security headers, template guards, and CSRF protection are enforced', async ({ page, request }) => {
+    const response = await page.goto('/');
+    expect(response).not.toBeNull();
+    const headers = response.headers();
+    expect(headers['x-content-type-options']).toBe('nosniff');
+    expect(headers['x-frame-options']).toBe('SAMEORIGIN');
+    expect(headers['content-security-policy']).toContain("default-src 'self'");
+
+    // Internal files and templates must be blocked from direct HTTP access
+    const blockedDebug = await request.get('/inc/display_variable.php');
+    expect(blockedDebug.status()).toBe(403);
+
+    const blockedPanel = await request.get('/panels/db_login.php');
+    expect(blockedPanel.status()).toBe(403);
+
+    // XHR RPC server rejects GET and missing CSRF token on POST
+    const blockedXhrGet = await request.get('/inc/xml_http_request_server.php?f=sql_buffer&p0=0');
+    expect(blockedXhrGet.status()).toBe(405);
+
+    const blockedXhrPost = await request.post('/inc/xml_http_request_server.php', {
+        form: { f: 'sql_buffer', p0: '0' },
+    });
+    expect(blockedXhrPost.status()).toBe(403);
+
+    // State-changing POST without CSRF token is rejected
+    const blockedPost = await request.post('/database.php', {
+        form: { db_login_doit: 'Login', db_login_user: 'SYSDBA', db_login_password: 'test' },
+    });
+    expect(blockedPost.status()).toBe(403);
 });

@@ -45,23 +45,42 @@ if (have_panel_permissions($s_login['user'], 'tb_create', true)) {
                                        : sprintf($WARNINGS['NAMES_ARE_KEYWORDS'], implode(', ', $rwords));
             } else {
                 // build the CREATE TABLE sql-statement
-                $sql = "CREATE TABLE $s_create_table (\n";
+                $q_table = fb_quote_identifier($s_create_table);
+                if ($q_table === false) {
+                    $error = 'Invalid table name';
+                } else {
+                    $sql = "CREATE TABLE $q_table (\n";
+                    $col_error = false;
 
-                // loop over the number of columns 
-                // and build the <col_def> parts of the query
-                for ($idx = 0; $idx < $s_create_num; ++$idx) {
-                    $sql .= build_coldef($idx);
+                    // loop over the number of columns 
+                    // and build the <col_def> parts of the query
+                    for ($idx = 0; $idx < $s_create_num; ++$idx) {
+                        $coldef = build_coldef($idx);
+                        if ($coldef === '') {
+                            $col_error = true;
+                            break;
+                        }
+                        $sql .= $coldef;
 
-                    if (isset($s_coldefs[$idx]['primary'])) {   // collect fieldnames for the PRIMARY KEY
-                        $pkeys[] = $s_coldefs[$idx]['name'];
+                        if (isset($s_coldefs[$idx]['primary'])) {   // collect fieldnames for the PRIMARY KEY
+                            $q_pk = fb_quote_identifier($s_coldefs[$idx]['name']);
+                            if ($q_pk !== false) {
+                                $pkeys[] = $q_pk;
+                            }
+                        }
+                        $sql .= ",\n";
                     }
-                    $sql .= ",\n";
+                    if ($col_error) {
+                        $sql = '';
+                        $error = 'Invalid column definition';
+                    } else {
+                        if (isset($pkeys)) {
+                            $sql .= "\tPRIMARY KEY\t(".implode(', ', $pkeys)."),\n";
+                        }
+                        $sql = substr($sql, 0, -2);      // remove the last ',\n'
+                        $sql .= "\n);";
+                    }
                 }
-                if (isset($pkeys)) {
-                    $sql .= "\tPRIMARY KEY\t(".implode(', ', $pkeys)."),\n";
-                }
-                $sql = substr($sql, 0, -2);      // remove the last ',\n'
-                $sql .= "\n);";
             }
         }
     }
@@ -79,7 +98,7 @@ if (isset($_POST['tb_create_cancel'])) {
 // script is called from the modify table form
 //
 if (isset($_POST['tb_modify_doit'])) {
-    if ($_POST['tb_modify_name'] != '') {
+    if (!empty($_POST['tb_modify_name']) && fb_validate_table_name($_POST['tb_modify_name'])) {
         $s_modify_name = $_POST['tb_modify_name'];
 
         set_panel_title('tb_modify', $ptitle_strings['tb_modify'].': '.$s_modify_name);
@@ -89,10 +108,10 @@ if (isset($_POST['tb_modify_doit'])) {
 //
 // prevent bypassing of the $HIDE_PANEL setting for the modify column actions
 //
-if ((!have_panel_permissions($s_login['user'], 'tb_modify'))
+if ((!have_panel_permissions($s_login['user'], 'tb_modify', true))
 &&  (isset($_POST['tb_modify_del'])  ||  isset($_POST['tb_modadd_doit'])  ||  isset($_POST['tb_modcol_doit']))) {
-    die('bad boy = ' . isset($_POST['tb_modify_del']) . ' / ' .
-            isset($_POST['tb_modadd_doit']) .' / '.  isset($_POST['tb_modcol_doit']));
+    http_response_code(403);
+    die('Forbidden');
 }
 
 //
@@ -126,11 +145,17 @@ if (isset($_POST['tb_modadd_doit'])) {
         // show the add-column form again
         $col_add_flag = true;
     } else {
-        $sql = "ALTER TABLE $s_modify_name ADD \n";
-        $sql .= build_coldef('add', 'alter');
-        $sql .= ';';
+        $q_table = fb_validate_table_name($s_modify_name) ? fb_quote_identifier($s_modify_name) : false;
+        $coldef = build_coldef('add', 'alter');
+        if ($q_table !== false && $coldef !== '') {
+            $sql = "ALTER TABLE $q_table ADD \n";
+            $sql .= $coldef;
+            $sql .= ';';
 
-        $add_flag = true;
+            $add_flag = true;
+        } else {
+            $error = 'Invalid table or column definition';
+        }
     }
 }
 
@@ -207,84 +232,126 @@ if (isset($_POST['tb_modify_col'])
 //
 // altering the column definitions 
 //
-if (isset($_POST['tb_modcol_doit'])) {
+if (isset($_POST['tb_modcol_doit'])
+&&  fb_validate_table_name($s_modify_name)
+&&  fb_validate_column_name($s_modify_name, $s_modify_col)) {
     $mod_flag = false;
-    $sql = 'ALTER TABLE '.$s_modify_name.' ';
+    $q_table = fb_quote_identifier($s_modify_name);
+    $q_col = fb_quote_identifier($s_modify_col);
+    $valid_fk_actions = array('NO ACTION', 'CASCADE', 'SET DEFAULT', 'SET NULL');
+    $sql = 'ALTER TABLE '.$q_table.' ';
 
     save_coldef('mod');
 
     if (!isset($s_coldefs['mod']['domain'])  ||  $s_coldefs['mod']['domain'] != 'Yes') {
         if (datatype_is_modified($s_coldefs['old'], $s_coldefs['mod'])) {
-
-            // build sql for altering datatype definition
-            $sql .= 'ALTER '.$s_modify_col.' TYPE '.build_datatype($s_coldefs['mod']).', ';
-            $mod_flag = true;
+            $dtype = build_datatype($s_coldefs['mod']);
+            if ($dtype !== '') {
+                // build sql for altering datatype definition
+                $sql .= 'ALTER '.$q_col.' TYPE '.$dtype.', ';
+                $mod_flag = true;
+            }
         }
 
         // the delete primary key checkbox is checked
         if ($s_coldefs['mod']['pk_del'] == true) {
-            $sql .= 'DROP CONSTRAINT '.$s_coldefs['old']['primary'].', ';
-            $mod_flag = true;
+            $q_c = fb_quote_identifier($s_coldefs['old']['primary']);
+            if ($q_c !== false) {
+                $sql .= 'DROP CONSTRAINT '.$q_c.', ';
+                $mod_flag = true;
+            }
         }
 
         // the delete foreign key checkbox is checked
         if ($s_coldefs['mod']['fk_del'] == true) {
-            $sql .= 'DROP CONSTRAINT '.$s_coldefs['old']['fk_name'].', ';
-            $mod_flag = true;
+            $q_c = fb_quote_identifier($s_coldefs['old']['fk_name']);
+            if ($q_c !== false) {
+                $sql .= 'DROP CONSTRAINT '.$q_c.', ';
+                $mod_flag = true;
+            }
         }
 
         // the delete unique constraint checkbox is checked
         if ($s_coldefs['mod']['uq_del'] == true) {
-            $sql .= 'DROP CONSTRAINT '.$s_coldefs['old']['unique'].', ';
-            $mod_flag = true;
+            $q_c = fb_quote_identifier($s_coldefs['old']['unique']);
+            if ($q_c !== false) {
+                $sql .= 'DROP CONSTRAINT '.$q_c.', ';
+                $mod_flag = true;
+            }
         }
 
         // delete and recreate the foreign key constraint
         elseif (column_fk_is_modified($s_coldefs['old'], $s_coldefs['mod'])) {
-            if (isset($s_coldefs['old']['fk_name'])  &&  !empty($s_coldefs['old']['fk_name'])) {
-                $sql .= 'DROP CONSTRAINT '.$s_coldefs['old']['fk_name'].', ';
+            $q_fk_col_local = fb_quote_identifier($s_coldefs['mod']['name']);
+            $q_fk_table = fb_quote_identifier($s_coldefs['mod']['fk_table']);
+            if ($q_fk_col_local !== false && $q_fk_table !== false) {
+                if (isset($s_coldefs['old']['fk_name'])  &&  !empty($s_coldefs['old']['fk_name'])) {
+                    $q_old_fk = fb_quote_identifier($s_coldefs['old']['fk_name']);
+                    if ($q_old_fk !== false) {
+                        $sql .= 'DROP CONSTRAINT '.$q_old_fk.', ';
+                    }
+                }
+                $sql .= 'ADD';
+                if (!empty($s_coldefs['mod']['fk_name'])) {
+                    $q_new_fk = fb_quote_identifier($s_coldefs['mod']['fk_name']);
+                    if ($q_new_fk !== false) {
+                        $sql .= ' CONSTRAINT '.$q_new_fk;
+                    }
+                }
+                $sql .= ' FOREIGN KEY ('.$q_fk_col_local.')'
+                       .' REFERENCES '.$q_fk_table.' ';
+                if (isset($s_coldefs['mod']['fk_column'])  &&  $s_coldefs['mod']['fk_column'] != '') {
+                    $q_fk_col_ref = fb_quote_identifier($s_coldefs['mod']['fk_column']);
+                    if ($q_fk_col_ref !== false) {
+                        $sql .= '('.$q_fk_col_ref.') ';
+                    }
+                }
+                if (isset($s_coldefs['mod']['on_update'])  &&  $s_coldefs['mod']['on_update'] != '') {
+                    $act = strtoupper(trim((string) $s_coldefs['mod']['on_update']));
+                    if (in_array($act, $valid_fk_actions, true)) {
+                        $sql .= ' ON UPDATE '.$act;
+                    }
+                }
+                if (isset($s_coldefs['mod']['on_delete'])  &&  $s_coldefs['mod']['on_delete'] != '') {
+                    $act = strtoupper(trim((string) $s_coldefs['mod']['on_delete']));
+                    if (in_array($act, $valid_fk_actions, true)) {
+                        $sql .= ' ON DELETE '.$act;
+                    }
+                }
+                $sql .= ', ';
+                $mod_flag = true;
             }
-            $sql .= 'ADD';
-            if (!empty($s_coldefs['mod']['fk_name'])) {
-                $sql .= ' CONSTRAINT '.$s_coldefs['mod']['fk_name'];
-            }
-            $sql .= ' FOREIGN KEY ('.$s_coldefs['mod']['name'].')'
-                   .' REFERENCES '.$s_coldefs['mod']['fk_table'].' ';
-            if (isset($s_coldefs['mod']['fk_column'])  &&  $s_coldefs['mod']['fk_column'] != '') {
-                $sql .= '('.$s_coldefs['mod']['fk_column'].') ';
-            }
-            if (isset($s_coldefs['mod']['on_update'])  &&  $s_coldefs['mod']['on_update'] != '') {
-                $sql .= ' ON UPDATE '.$s_coldefs['mod']['on_update'];
-            }
-            if (isset($s_coldefs['mod']['on_delete'])  &&  $s_coldefs['mod']['on_delete'] != '') {
-                $sql .= ' ON DELETE '.$s_coldefs['mod']['on_delete'].', ';
-            }
-            $mod_flag = true;
         }
     }
 
     // build sql for altering column domain
     if ((isset($s_coldefs['mod']['domain'])  &&  $s_coldefs['mod']['domain'] == 'Yes')
     && $_POST['cd_def_domainmod'] != $s_coldefs['mod']['type']) {
-        $s_coldefs['mod']['type'] = $_POST['cd_def_domainmod'];
-        $sql .= 'ALTER '.$s_modify_col.' '.$s_coldefs['mod']['type'].', ';
-        $mod_flag = true;
+        $q_dom = fb_quote_identifier($_POST['cd_def_domainmod']);
+        if ($q_dom !== false) {
+            $s_coldefs['mod']['type'] = $_POST['cd_def_domainmod'];
+            $sql .= 'ALTER '.$q_col.' '.$q_dom.', ';
+            $mod_flag = true;
+        }
     }
 
     // build sql for changing column position
-    if ($_POST['tb_modcol_pos'] != '') {
-        $sql .= 'ALTER '.$s_modify_col.' POSITION '.$_POST['tb_modcol_pos'].', ';
+    if (isset($_POST['tb_modcol_pos']) && $_POST['tb_modcol_pos'] !== '' && (int) $_POST['tb_modcol_pos'] > 0) {
+        $sql .= 'ALTER '.$q_col.' POSITION '.(int) $_POST['tb_modcol_pos'].', ';
         $mod_flag = true;
     }
 
     // build sql for renaming of the column
-    if ($_POST['cd_def_namemod'] != $s_modify_col) {
+    if (isset($_POST['cd_def_namemod']) && $_POST['cd_def_namemod'] != $s_modify_col) {
         // interbase keywords are not allowed as column names     
         if (in_array(strtoupper($s_coldefs['mod']['name']), get_reserved_words(SERVER_FAMILY, SERVER_VERSION))) {
             $warning = sprintf($WARNINGS['NAME_IS_KEYWORD'], strtoupper($s_coldefs['mod']['name']));
         } else {
-            $sql .= 'ALTER '.$s_modify_col.' TO '.$_POST['cd_def_namemod'].', ';
-            $mod_flag = true;
+            $q_new_name = fb_quote_identifier($_POST['cd_def_namemod']);
+            if ($q_new_name !== false) {
+                $sql .= 'ALTER '.$q_col.' TO '.$q_new_name.', ';
+                $mod_flag = true;
+            }
         }
     }
 

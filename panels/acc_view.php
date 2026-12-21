@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           acc_view.php / FirebirdWebAdmin
 // Purpose        html sequence for the views-panel in accessories.php
 // Author         Lutz Brueckner <irie@gmx.de>

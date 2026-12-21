@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           db_create.php / FirebirdWebAdmin
 // Purpose        html sequence for the db_create-panel in database.php
 // Author         Lutz Brueckner <irie@gmx.de>

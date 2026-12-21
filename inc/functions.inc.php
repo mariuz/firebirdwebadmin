@@ -514,14 +514,27 @@ function build_coldef($idx, $mode = 'create')
 
     if (!isset($s_coldefs[$idx]['name']))
         return '';
-    $sql = "\t" . $s_coldefs[$idx]['name'] . "\t";
+
+    $q_name = fb_quote_identifier($s_coldefs[$idx]['name']);
+    if ($q_name === false) {
+        return '';
+    }
+    $sql = "\t" . $q_name . "\t";
 
     if (isset($s_coldefs[$idx]['domain']) && $s_coldefs[$idx]['domain'] != '') {
-        $sql .= $s_coldefs[$idx]['domain'];
+        $q_domain = fb_quote_identifier($s_coldefs[$idx]['domain']);
+        if ($q_domain === false) {
+            return '';
+        }
+        $sql .= $q_domain;
     } elseif (isset($s_coldefs[$idx]['comp']) && $s_coldefs[$idx]['comp'] != '') {
         $sql .= 'COMPUTED BY (' . $s_coldefs[$idx]['comp'] . ')';
     } elseif (isset($s_coldefs[$idx]['type'])) {
-        $sql .= build_datatype($s_coldefs[$idx], 'column', $mode);
+        $dtype = build_datatype($s_coldefs[$idx], 'column', $mode);
+        if ($dtype === '') {
+            return '';
+        }
+        $sql .= $dtype;
     } else {
         return '';
     }
@@ -546,29 +559,51 @@ function build_coldef($idx, $mode = 'create')
         $sql .= ' PRIMARY KEY';
     }
 
-    if (isset($s_coldefs[$idx]['fk_table']) && $s_coldefs[$idx]['fk_table'] != '') {
+    $valid_fk_actions = array('NO ACTION', 'CASCADE', 'SET DEFAULT', 'SET NULL');
 
-        if (isset($s_coldefs[$idx]['fk_name']) && $s_coldefs[$idx]['fk_name'] != '') {
-            $sql .= ' CONSTRAINT ' . $s_coldefs[$idx]['fk_name'];
+    if (isset($s_coldefs[$idx]['fk_table']) && $s_coldefs[$idx]['fk_table'] != '') {
+        $q_fk_table = fb_quote_identifier($s_coldefs[$idx]['fk_table']);
+        if ($q_fk_table === false) {
+            return '';
         }
 
-        $sql .= ' REFERENCES ' . $s_coldefs[$idx]['fk_table'];
+        if (isset($s_coldefs[$idx]['fk_name']) && $s_coldefs[$idx]['fk_name'] != '') {
+            $q_fk_name = fb_quote_identifier($s_coldefs[$idx]['fk_name']);
+            if ($q_fk_name === false) {
+                return '';
+            }
+            $sql .= ' CONSTRAINT ' . $q_fk_name;
+        }
+
+        $sql .= ' REFERENCES ' . $q_fk_table;
 
         if (isset($s_coldefs[$idx]['fk_column']) && $s_coldefs[$idx]['fk_column'] != '') {
-            $sql .= ' (' . $s_coldefs[$idx]['fk_column'] . ')';
+            $q_fk_col = fb_quote_identifier($s_coldefs[$idx]['fk_column']);
+            if ($q_fk_col === false) {
+                return '';
+            }
+            $sql .= ' (' . $q_fk_col . ')';
         }
 
         if (isset($s_coldefs[$idx]['on_update']) && $s_coldefs[$idx]['on_update'] != '') {
-            $sql .= ' ON UPDATE ' . $s_coldefs[$idx]['on_update'];
+            $action = strtoupper(trim((string) $s_coldefs[$idx]['on_update']));
+            if (in_array($action, $valid_fk_actions, true)) {
+                $sql .= ' ON UPDATE ' . $action;
+            }
         }
 
         if (isset($s_coldefs[$idx]['on_delete']) && $s_coldefs[$idx]['on_delete'] != '') {
-            $sql .= ' ON DELETE ' . $s_coldefs[$idx]['on_delete'];
+            $action = strtoupper(trim((string) $s_coldefs[$idx]['on_delete']));
+            if (in_array($action, $valid_fk_actions, true)) {
+                $sql .= ' ON DELETE ' . $action;
+            }
         }
     }
 
     if (isset($s_coldefs[$idx]['collate']) && $s_coldefs[$idx]['collate'] != '') {
-        $sql .= ' COLLATE ' . $s_coldefs[$idx]['collate'];
+        if (fb_is_valid_identifier($s_coldefs[$idx]['collate'])) {
+            $sql .= ' COLLATE ' . $s_coldefs[$idx]['collate'];
+        }
     }
 
     return $sql;
@@ -581,38 +616,54 @@ function build_coldef($idx, $mode = 'create')
 //
 function build_datatype($defs, $type = 'column', $mode = 'create')
 {
+    $allowed_datatypes = array(
+        'SMALLINT', 'INTEGER', 'BIGINT', 'INT64', 'INT128', 'FLOAT', 'DOUBLE',
+        'DOUBLE PRECISION', 'BOOLEAN', 'DECFLOAT(16)', 'DECFLOAT(34)', 'DECIMAL',
+        'NUMERIC', 'CHAR', 'CHARACTER', 'VARCHAR', 'DATE', 'TIME',
+        'TIME WITH TIME ZONE', 'TIMESTAMP', 'TIMESTAMP WITH TIME ZONE',
+        'BLOB', 'CSTRING',
+    );
 
-    $datatype = $defs['type'];
+    $datatype = strtoupper(trim((string) ($defs['type'] ?? '')));
+    if (!in_array($datatype, $allowed_datatypes, true)) {
+        return '';
+    }
+
     $sql = '';
 
     switch ($datatype) {
+        case 'CHAR':
         case 'CHARACTER':
         case 'VARCHAR':
             $sql .= $datatype;
-            if ($defs['size'] > 0) {
-                $sql .= ' (' . $defs['size'] . ')';
+            if (isset($defs['size']) && (int) $defs['size'] > 0) {
+                $sql .= ' (' . (int) $defs['size'] . ')';
             }
-            if (!empty($defs['charset']) && $defs['charset'] != 'NONE') {
+            if (!empty($defs['charset']) && $defs['charset'] != 'NONE' && fb_is_valid_identifier($defs['charset'])) {
                 $sql .= ' CHARACTER SET ' . $defs['charset'];
             }
             break;
         case 'DECIMAL':
         case 'NUMERIC':
             $sql .= $datatype;
-            if ($defs['prec'] > 0) {
-                $sql .= ' (' . $defs['prec'];
-                if ($defs['scale'] > 0)
-                    $sql .= ',' . $defs['scale'];
+            if (isset($defs['prec']) && (int) $defs['prec'] > 0) {
+                $sql .= ' (' . (int) $defs['prec'];
+                if (isset($defs['scale']) && (int) $defs['scale'] > 0)
+                    $sql .= ',' . (int) $defs['scale'];
                 $sql .= ')';
             }
             break;
         case 'BLOB':
             $sql .= $datatype;
-            if ($defs['stype'] != '')
-                $sql .= ' SUB_TYPE ' . $defs['stype'];
-            if ($defs['segsize'] != '')
-                $sql .= ' SEGMENT SIZE ' . $defs['segsize'];
-            if (!empty($defs['charset']) && $defs['charset'] != 'NONE')
+            if (isset($defs['stype']) && $defs['stype'] !== '') {
+                $stype = trim((string) $defs['stype']);
+                if (preg_match('/^-?[0-9]+$/', $stype) || in_array(strtoupper($stype), array('TEXT', 'BINARY'), true)) {
+                    $sql .= ' SUB_TYPE ' . $stype;
+                }
+            }
+            if (isset($defs['segsize']) && $defs['segsize'] !== '' && (int) $defs['segsize'] > 0)
+                $sql .= ' SEGMENT SIZE ' . (int) $defs['segsize'];
+            if (!empty($defs['charset']) && $defs['charset'] != 'NONE' && fb_is_valid_identifier($defs['charset']))
                 $sql .= ' CHARACTER SET ' . $defs['charset'];
             break;
         case 'DOUBLE':
@@ -1337,7 +1388,64 @@ function error_handler($errno, $errmsg, $file, $line, $errstack = null)
 
 
 //
-// store the customizing datas in a cookie named 'ibwa_customize'
+// serialize customization settings into a versioned JSON payload
+//
+function serialize_customize_settings($customize)
+{
+    $fk_lookups = array();
+    if (isset($customize['fk_lookups']) && is_array($customize['fk_lookups'])) {
+        foreach ($customize['fk_lookups'] as $tablename => $table_lookups) {
+            if (!is_string($tablename) || $tablename === '' || !is_array($table_lookups)) {
+                continue;
+            }
+            $clean_table = array();
+            foreach ($table_lookups as $fk_column => $lookup_column) {
+                if (!is_string($fk_column) || $fk_column === '' || !is_string($lookup_column) || $lookup_column === '') {
+                    continue;
+                }
+                $clean_table[$fk_column] = $lookup_column;
+            }
+            if (!empty($clean_table)) {
+                $fk_lookups[$tablename] = $clean_table;
+            }
+        }
+    }
+
+    $wts = array();
+    if (isset($customize['wt']) && is_array($customize['wt'])) {
+        foreach ($customize['wt'] as $database => $wt) {
+            if (!is_string($database) || $database === '' || !is_array($wt)) {
+                continue;
+            }
+            $wts[$database] = array(
+                'table' => isset($wt['table']) ? (string) $wt['table'] : '',
+                'start' => max(1, (int) ($wt['start'] ?? 1)),
+                'order' => isset($wt['order']) ? (string) $wt['order'] : '',
+                'dir' => (strtoupper((string) ($wt['dir'] ?? 'ASC')) === 'DESC') ? 'DESC' : 'ASC',
+            );
+        }
+    }
+
+    $enter = isset($customize['enter']) && is_array($customize['enter']) ? $customize['enter'] : array();
+    $payload = array(
+        'version' => get_customize_cookie_version(),
+        'language' => sanitize_language_name($customize['language'] ?? LANGUAGE),
+        'askdel' => (int) ((bool) ($customize['askdel'] ?? 1)),
+        'enter' => array(
+            'another_row' => !empty($enter['another_row']),
+            'fk_lookup' => !empty($enter['fk_lookup']),
+            'as_new' => !empty($enter['as_new']),
+        ),
+        'fk_lookups' => $fk_lookups,
+        'wt' => $wts,
+    );
+
+    return json_encode($payload, JSON_UNESCAPED_UNICODE);
+}
+
+
+//
+// store the customizing datas in a cookie named 'ibwa_customize2'
 //
 function set_customize_cookie($customize)
 {
@@ -1347,52 +1455,10 @@ function set_customize_cookie($customize)
         return;
     }
 
-    $clean_cookie_token = function ($val) {
-        return str_replace(array("\r", "\n", '|', '#'), '', (string) $val);
-    };
-
-    $settings = get_customize_cookie_version() . "\n"
-        . sanitize_language_name($customize['language']) . "\n"
-        . (int) ((bool) $customize['askdel']) . "\n"
-        . implode('|', array_map('intval', $customize['enter'])) . "\n";
-
-    $fk_lookup = '';
-    foreach ($customize['fk_lookups'] as $tablename => $table_lookups) {
-        if (empty($tablename) || empty($table_lookups)) {
-            continue;
-        }
-        $fk_lookup .= $clean_cookie_token($tablename) . '|';
-        foreach ($table_lookups as $fk_column => $lookup_column) {
-            if (empty($fk_column) || empty($lookup_column)) {
-                continue;
-            }
-            $fk_lookup .= $clean_cookie_token($fk_column) . '|' . $clean_cookie_token($lookup_column) . '|';
-        }
-        $fk_lookup[(strlen($fk_lookup) - 1)] = '#';
+    $settings = serialize_customize_settings($customize);
+    if ($settings === false) {
+        return;
     }
-    $fk_lookup = substr($fk_lookup, 0, -1);
-    $settings .= $fk_lookup . "\n";
-
-    $wts = '';
-    foreach ($customize['wt'] as $database => $wt) {
-        if (empty($database)) {
-            continue;
-        }
-        $safe_wt = array_map($clean_cookie_token, $wt);
-        $wts .= $clean_cookie_token($database) . '|' . implode('|', $safe_wt) . '#';
-    }
-    $wts = substr($wts, 0, -1);
-    $settings .= $wts . "\n";
-
-    $pstate = '';
-    foreach (panel_array_names() as $pname) {
-        foreach ($GLOBALS[$pname] as $panel) {
-            $settings .= $panel[0] . '|';
-            $pstate .= $panel[2] == 'open' ? '1' : '0';
-        }
-        $settings = substr($settings, 0, -1) . "\n";
-    }
-    $settings .= $pstate;
 
     $cookie_opts = array(
         'expires' => time() + 60 * 60 * 24 * 180,
@@ -1521,63 +1587,72 @@ function is_sql_command_disabled($sql_cmd, $disabled_list)
 
 
 //
-// restore the customizing from the string fetched out of the cookie 'ibwa_customize'
+// restore the customizing from the JSON string fetched out of the cookie 'ibwa_customize2'
 //
 function set_customize_settings($cookie_string)
 {
-
-    $settings = explode("\n", (string) $cookie_string);
-
-    if (!isset($settings[0]) || $settings[0] != get_customize_cookie_version() || count($settings) < 10) {
-
-        return get_customize_defaults();
+    $defaults = get_customize_defaults();
+    if (!is_string($cookie_string) || $cookie_string === '' || strlen($cookie_string) > 32768) {
+        return $defaults;
     }
 
-    $customize = get_customize_defaults();
+    $data = json_decode($cookie_string, true);
+    if (!is_array($data) || !isset($data['version']) || (int) $data['version'] !== get_customize_cookie_version()) {
+        return $defaults;
+    }
 
-    $customize['language'] = sanitize_language_name($settings[2]);
+    $customize = $defaults;
 
-    $customize['askdel'] = (int) ((bool) $settings[6]);
+    if (isset($data['language']) && is_string($data['language'])) {
+        $customize['language'] = sanitize_language_name($data['language']);
+    }
 
-    $enter_parts = explode('|', $settings[7]);
-    if (count($enter_parts) >= 3) {
-        $customize['enter']['another_row'] = (bool) $enter_parts[0];
-        $customize['enter']['fk_lookup'] = (bool) $enter_parts[1];
-        $customize['enter']['as_new'] = (bool) $enter_parts[2];
+    if (array_key_exists('askdel', $data)) {
+        $customize['askdel'] = (int) ((bool) $data['askdel']);
+    }
+
+    if (isset($data['enter']) && is_array($data['enter'])) {
+        $customize['enter']['another_row'] = !empty($data['enter']['another_row']);
+        $customize['enter']['fk_lookup'] = !empty($data['enter']['fk_lookup']);
+        $customize['enter']['as_new'] = !empty($data['enter']['as_new']);
     }
 
     $customize['fk_lookups'] = array();
-    $tables = explode('#', $settings[8]);
-    foreach ($tables as $tvalues) {
-        if ($tvalues === '') {
-            continue;
-        }
-        $values = explode('|', $tvalues);
-        if ((count($values) - 1) % 2 != 0) {
-            continue;
-        }
-
-        $tindex = array_shift($values);
-        for ($cnt = 0; $cnt < count($values); $cnt += 2) {
-            $customize['fk_lookups'][$tindex][$values[$cnt]] = $values[($cnt + 1)];
+    if (isset($data['fk_lookups']) && is_array($data['fk_lookups'])) {
+        foreach ($data['fk_lookups'] as $tindex => $lookups) {
+            if (!is_string($tindex) || $tindex === '' || preg_match('/[\x00-\x1F\x7F]/', $tindex) || !is_array($lookups)) {
+                continue;
+            }
+            foreach ($lookups as $fk_col => $lookup_col) {
+                if (!is_string($fk_col) || $fk_col === '' || !is_string($lookup_col) || $lookup_col === '') {
+                    continue;
+                }
+                if (preg_match('/[\x00-\x1F\x7F]/', $fk_col) || preg_match('/[\x00-\x1F\x7F]/', $lookup_col)) {
+                    continue;
+                }
+                $customize['fk_lookups'][$tindex][$fk_col] = $lookup_col;
+            }
         }
     }
 
     $customize['wt'] = array();
-    $wts = explode('#', $settings[9]);
-    foreach ($wts as $wt) {
-        if ($wt === '') {
-            continue;
+    if (isset($data['wt']) && is_array($data['wt'])) {
+        foreach ($data['wt'] as $database => $wt) {
+            if (!is_string($database) || $database === '' || preg_match('/[\x00-\x1F\x7F]/', $database) || !is_array($wt)) {
+                continue;
+            }
+            $table = (isset($wt['table']) && is_string($wt['table']) && !preg_match('/[\x00-\x1F\x7F]/', $wt['table'])) ? $wt['table'] : '';
+            $order = (isset($wt['order']) && is_string($wt['order']) && !preg_match('/[\x00-\x1F\x7F]/', $wt['order'])) ? $wt['order'] : '';
+            $dir = (isset($wt['dir']) && is_string($wt['dir']) && strtoupper($wt['dir']) === 'DESC') ? 'DESC' : 'ASC';
+            $start = isset($wt['start']) ? max(1, (int) $wt['start']) : 1;
+
+            $customize['wt'][$database] = array(
+                'table' => $table,
+                'start' => $start,
+                'order' => $order,
+                'dir' => $dir,
+            );
         }
-        $wt_parts = explode('|', $wt);
-        if (count($wt_parts) < 5) {
-            continue;
-        }
-        list($database, $table, $start, $order, $direction) = $wt_parts;
-        $customize['wt'][$database] = array('table' => $table,
-            'start' => max(1, (int) $start),
-            'order' => $order,
-            'dir' => (strtoupper($direction) === 'DESC') ? 'DESC' : 'ASC');
     }
 
     return $customize;
@@ -1591,7 +1666,7 @@ function set_customize_settings($cookie_string)
 function get_customize_cookie_version()
 {
 
-    return 3;
+    return 4;
 }
 
 

@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           sql_output.php / FirebirdWebAdmin
 // Purpose        html sequence for the sql_output-panel in sql.php
 // Author         Lutz Brueckner <irie@gmx.de>

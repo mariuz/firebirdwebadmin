@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           dt_edit.php / FirebirdWebAdmin
 // Purpose        html sequence for the edit-data-panel
 // Author         Lutz Brueckner <irie@gmx.de>

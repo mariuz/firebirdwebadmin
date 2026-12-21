@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 
 // File           adm_dbstat.php / FirebirdWebAdmin
 // Purpose        displays the gstat output for the selected database

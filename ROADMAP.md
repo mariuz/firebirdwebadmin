@@ -73,3 +73,25 @@ Close redirect/header/cookie edge cases and harden browser headers, frontend dep
   - Harden `.github/docker/php-apache-firebird/Dockerfile` (`ServerTokens Prod`, `ServerSignature Off`, `AllowOverride All`, `expose_php = Off`, hardened PHP session ini) and `docker-compose.yml` (bind ports to `127.0.0.1`, externalize `FIREBIRD_ROOT_PASSWORD` via env var).
   - Upgrade `.github/workflows/codeql.yml` to `actions/checkout@v4` and `github/codeql-action/*@v3` with top-level `permissions: {}`.
   - Configure `.github/dependabot.yml` for `composer`, `npm`, `docker`, and `github-actions`, and add explicit `permissions: { contents: read }` to `phpunit.yml` and `playwright.yml`.
+
+---
+
+## Phase 4 — Deep Hardening, Regression Tests & Modernization (P3)
+
+Strengthen remaining defense-in-depth boundaries, structured serialization, DDL builders, and automated security regression testing.
+
+- [x] **Add Direct-Access Guards to Internal Templates (`CWE-425`)**
+  - Enforce `if (!defined('VERSION')) { http_response_code(403); exit; }` at the top of all `panels/*.php` and `views/*.php` templates so non-Apache servers (Nginx, Caddy, PHP built-in) also block direct execution.
+- [x] **Harden Iframe Jobs, XHR RPCs & Customization Cookies (`CWE-330` / `CWE-352` / `CWE-20`)**
+  - Replace `md5(uniqid(...))` iframe job keys in `database.php`, `data.php`, and `admin.php` with `bin2hex(random_bytes(16))`, and re-verify `have_panel_permissions()` in `iframe_content.php`.
+  - Migrate `inc/xml_http_request_server.php` and `js/miscellaneous.js` (`doRequest`, `requestFKValues`) from GET to CSRF-protected POST requests (`X-CSRF-Token`), and remove dead legacy JSRS code.
+  - Migrate `set_customize_cookie()` / `set_customize_settings()` (`inc/functions.inc.php`) from custom `\n`/`|`/`#` delimiters (v3) to schema-validated JSON (v4), also fixing the legacy field-offset mismatch.
+- [x] **Harden DDL Builders & Neutralize CSV Formula Injection (`CWE-89` / `CWE-1236`)**
+  - Validate/quote identifiers, datatypes, numeric sizes/precision/scale, and foreign-key referential actions (`NO ACTION` / `CASCADE` / `SET DEFAULT` / `SET NULL`) in `build_coldef()`, `build_datatype()`, `tables.php` (`tb_create_doit`, `tb_modadd_doit`, `tb_modcol_doit`), `inc/domains.inc.php` (`create_domain`, `modify_domain`), and `inc/triggers.inc.php` (`trigger_create_source`, `modify_trigger`).
+  - Neutralize spreadsheet formula prefixes (`=`, `+`, `-`, `@`, `\t`, `\r`) for non-numeric cells in `csv_value()` (`inc/export.inc.php`).
+- [x] **Expand Automated Security Regression Coverage**
+  - Add PHPUnit tests in `tests/Unit/SecurityTest.php` covering direct-access guards, JSON customize cookie round-trip/validation, DDL builder validation, and CSV formula neutralization.
+  - Add Playwright E2E security regression tests in `tests/e2e/example.spec.js` (HTTP security headers, blocked `/inc/display_variable.php` & `/panels/db_login.php`, CSRF enforcement, and login/logout session termination).
+- [ ] **Maintain Dependencies & Further Modernization**
+  - Review and merge open Dependabot PRs (`@playwright/test`, `actions/checkout`, `actions/setup-node`, `github/codeql-action`).
+  - Bundle frontend assets locally or add verified Subresource Integrity (SRI) hashes, and migrate remaining inline event handlers to external JS so CSP can drop `'unsafe-inline'`.

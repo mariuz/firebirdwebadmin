@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           db_delete.php / FirebirdWebAdmin
 // Purpose        html sequence for the db_delete-panel in database.php
 // Author         Lutz Brueckner <irie@gmx.de>

@@ -153,7 +153,7 @@ if (have_panel_permissions($s_login['user'], 'adm_dbstat', true)) {
             return $a['job'] != 'dbstat';
         });
 
-        $iframekey_dbstat = md5(uniqid('dbstat'));
+        $iframekey_dbstat = bin2hex(random_bytes(16));
         $s_iframejobs[$iframekey_dbstat] = array('job' => 'dbstat',
                                                  'option' => $s_dbstat_option,
                                                  'timestamp' => time(), );
@@ -248,7 +248,7 @@ if (have_panel_permissions($s_login['user'], 'adm_backup', true)) {
                 return $a['job'] != 'backup';
             });
 
-            $iframekey_backup = md5(uniqid('backup'));
+            $iframekey_backup = bin2hex(random_bytes(16));
             $s_iframejobs[$iframekey_backup] = array('job' => 'backup',
                                                      'source' => $source_db,
                                                      'target' => $target_file,
@@ -320,7 +320,7 @@ if (have_panel_permissions($s_login['user'], 'adm_restore', true)) {
                     return $a['job'] != 'restore';
                 });
 
-                $iframekey_restore = md5(uniqid('restore'));
+                $iframekey_restore = bin2hex(random_bytes(16));
                 $s_iframejobs[$iframekey_restore] = array('job' => 'restore',
                                                       'source' => $source_file,
                                                       'target' => $s_restore['target'],

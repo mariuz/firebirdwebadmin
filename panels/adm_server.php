@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           adm_server.php / FirebirdWebAdmin
 // Purpose        displays the gds_lock_print / iblockpr output for the selected database
 // Author         Lutz Brueckner <irie@gmx.de>

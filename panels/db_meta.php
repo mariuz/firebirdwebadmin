@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           db_meta.php / FirebirdWebAdmin
 // Purpose        displays the metadata for the selected database
 // Author         Lutz Brueckner <irie@gmx.de>

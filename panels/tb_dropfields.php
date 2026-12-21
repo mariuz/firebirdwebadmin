@@ -1,5 +1,5 @@
-
-<?php 
+<?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 /*
 // File           tb_dropfields.php / FirebirdWebAdmin
 // Purpose        html sequence for the tb_dropcols-panel in table.php

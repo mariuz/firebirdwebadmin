@@ -1,3 +1,4 @@
+<?php if (!defined('VERSION')) { http_response_code(403); exit; } ?>
 <!doctype html>
 <html lang="en">
 <head>

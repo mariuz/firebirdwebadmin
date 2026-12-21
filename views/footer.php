@@ -1,3 +1,4 @@
+<?php if (!defined('VERSION')) { http_response_code(403); exit; } ?>
 <p>&nbsp;</p>
 <p>&nbsp;</p>
 <p>&nbsp;</p>

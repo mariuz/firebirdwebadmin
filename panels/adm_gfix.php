@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           adm_gfix.php / FirebirdWebAdmin
 // Purpose        interface for the gfix command
 // Author         Lutz Brueckner <irie@gmx.de>

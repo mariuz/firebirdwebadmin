@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           acc_procr.php / FirebirdWebAdmin
 // Purpose        html sequence for the procedures panel on the accessories page
 // Author         Lutz Brueckner <irie@gmx.de>

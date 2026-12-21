@@ -65,6 +65,10 @@ function create_trigger($triggerdefs)
     global $s_login, $isql, $binary_output, $binary_error;
 
     $isql = trigger_create_source($triggerdefs);
+    if ($isql === '') {
+        $binary_error = 'Invalid trigger definition';
+        return false;
+    }
 
     if (DEBUG) {
         add_debug('isql', __FILE__, __LINE__);
@@ -78,14 +82,42 @@ function create_trigger($triggerdefs)
 
 function trigger_create_source($triggerdefs)
 {
-    $isql = "SET TERM !! ;\n"
-           .'CREATE TRIGGER '.$triggerdefs['name'].' FOR '.$triggerdefs['table']
-            .' '.$triggerdefs['status'].' '.$triggerdefs['phase'].' '.implode(' OR ', $triggerdefs['type']);
-    if ($triggerdefs['pos'] != 0) {
-        $isql .= ' POSITION '.$triggerdefs['pos'];
+    $q_name = fb_quote_identifier($triggerdefs['name'] ?? '');
+    $q_table = fb_quote_identifier($triggerdefs['table'] ?? '');
+    if ($q_name === false || $q_table === false) {
+        return '';
     }
 
-    $isql .= " AS\n".$triggerdefs['source']."\n"
+    $status = (isset($triggerdefs['status']) && strcasecmp((string) $triggerdefs['status'], 'Inactive') === 0)
+        ? 'Inactive'
+        : 'Active';
+    $phase = (isset($triggerdefs['phase']) && strcasecmp((string) $triggerdefs['phase'], 'after') === 0)
+        ? 'after'
+        : 'before';
+
+    $allowed_types = array('insert', 'update', 'delete');
+    $types = array();
+    if (isset($triggerdefs['type']) && is_array($triggerdefs['type'])) {
+        foreach ($triggerdefs['type'] as $t) {
+            $lt = strtolower(trim((string) $t));
+            if (in_array($lt, $allowed_types, true) && !in_array($lt, $types, true)) {
+                $types[] = $lt;
+            }
+        }
+    }
+    if (empty($types)) {
+        return '';
+    }
+
+    $isql = "SET TERM !! ;\n"
+           .'CREATE TRIGGER '.$q_name.' FOR '.$q_table
+            .' '.$status.' '.$phase.' '.implode(' OR ', $types);
+    $pos = isset($triggerdefs['pos']) ? (int) $triggerdefs['pos'] : 0;
+    if ($pos !== 0) {
+        $isql .= ' POSITION '.$pos;
+    }
+
+    $isql .= " AS\n".($triggerdefs['source'] ?? '')."\n"
              ."SET TERM ; !!\n";
 
     return $isql;
@@ -95,8 +127,15 @@ function modify_trigger($name, $triggerdefs)
 {
     global $s_login, $isql, $binary_output, $binary_error;
 
-    $isql = 'DROP TRIGGER '.$name.";\n"
-            .trigger_create_source($triggerdefs);
+    $q_name = fb_quote_identifier($name);
+    $create_sql = trigger_create_source($triggerdefs);
+    if ($q_name === false || $create_sql === '') {
+        $binary_error = 'Invalid trigger definition';
+        return false;
+    }
+
+    $isql = 'DROP TRIGGER '.$q_name.";\n"
+            .$create_sql;
 
     if (DEBUG) {
         add_debug('isql', __FILE__, __LINE__);

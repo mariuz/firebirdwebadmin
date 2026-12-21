@@ -110,28 +110,53 @@ class SecurityTest extends TestCase
 
     public function testSetCustomizeSettingsSanitizesCookieFields()
     {
-        // Forged cookie with LFI language and SQLi in watchtable fields
-        $cookie = implode("\n", [
-            get_customize_cookie_version(),
-            '#FFFFFF',
-            '../inc/configuration',
-            '',
-            '80|6',
-            '',
-            '1',
-            '1|1|0',
-            'ITEMS|USER_ID|NAME',
-            'test.fdb|ITEMS|1;DROP TABLE X|ID|DESC;DROP',
+        // Round-trip valid JSON customization payload
+        $custom = get_customize_defaults();
+        $custom['language'] = 'Czech';
+        $custom['askdel'] = 0;
+        $custom['enter'] = ['another_row' => true, 'fk_lookup' => false, 'as_new' => true];
+        $custom['fk_lookups'] = ['ITEMS' => ['USER_ID' => 'NAME']];
+        $custom['wt'] = ['test.fdb' => ['table' => 'ITEMS', 'start' => 25, 'order' => 'ID', 'dir' => 'DESC']];
+
+        $encoded = serialize_customize_settings($custom);
+        $decoded = set_customize_settings($encoded);
+        $this->assertEquals('Czech', $decoded['language']);
+        $this->assertSame(0, $decoded['askdel']);
+        $this->assertTrue($decoded['enter']['another_row']);
+        $this->assertFalse($decoded['enter']['fk_lookup']);
+        $this->assertTrue($decoded['enter']['as_new']);
+        $this->assertEquals(['ITEMS' => ['USER_ID' => 'NAME']], $decoded['fk_lookups']);
+        $this->assertEquals(25, $decoded['wt']['test.fdb']['start']);
+        $this->assertEquals('DESC', $decoded['wt']['test.fdb']['dir']);
+
+        // Forged JSON cookie with traversal language, invalid direction, negative start, and control chars
+        $forged = json_encode([
+            'version' => get_customize_cookie_version(),
+            'language' => '../inc/configuration',
+            'askdel' => 1,
+            'enter' => ['another_row' => 1, 'fk_lookup' => 1, 'as_new' => 0],
+            'fk_lookups' => ["BAD\nTABLE" => ['COL' => 'VAL']],
+            'wt' => [
+                'test.fdb' => [
+                    'table' => 'ITEMS',
+                    'start' => -5,
+                    'order' => 'ID',
+                    'dir' => 'DESC;DROP',
+                ],
+            ],
         ]);
 
-        $settings = set_customize_settings($cookie);
+        $settings = set_customize_settings($forged);
         $this->assertEquals(LANGUAGE, $settings['language']);
         $this->assertSame(1, $settings['wt']['test.fdb']['start']);
         $this->assertEquals('ASC', $settings['wt']['test.fdb']['dir']);
+        $this->assertArrayNotHasKey("BAD\nTABLE", $settings['fk_lookups']);
 
-        // Truncated/invalid cookie safely returns defaults
+        // Legacy v3 or truncated/invalid cookie safely returns defaults
         $defaults = set_customize_settings('invalid');
         $this->assertEquals(LANGUAGE, $defaults['language']);
+        $old_v3 = set_customize_settings("3\n#FFFFFF\nenglish\n\n80|6\n\n1\n1|1|0\n\n");
+        $this->assertEquals(LANGUAGE, $old_v3['language']);
     }
 
     public function testSqlIdentifierValidationAndQuoting()
@@ -280,6 +305,7 @@ class SecurityTest extends TestCase
         $js_globals = js_global_variables();
         $this->assertStringNotContainsString('php_session_id', $js_globals);
         $this->assertStringContainsString('xml_http_request_server.php', $js_globals);
+        $this->assertStringContainsString('php_csrf_token', $js_globals);
 
         $js_var = js_javascript_variable('string', 'test_var', "x';</script><script>alert(1)</script>");
         $this->assertStringNotContainsString('</script>', $js_var);
@@ -297,5 +323,125 @@ class SecurityTest extends TestCase
         $this->assertEquals('foo__bar.csv', sanitize_export_filename("foo\"\r\n;bar.csv"));
         $this->assertEquals('export.dat', sanitize_export_filename('...'));
         $this->assertEquals('export.dat', sanitize_export_filename(''));
+    }
+
+    public function testDirectAccessGuardsPresentInPanelsAndViews()
+    {
+        $root = dirname(__DIR__, 2);
+        $templates = array_merge(glob($root . '/panels/*.php'), glob($root . '/views/*.php'));
+        $this->assertNotEmpty($templates);
+
+        foreach ($templates as $file) {
+            $content = file_get_contents($file);
+            $this->assertStringContainsString(
+                "defined('VERSION')",
+                $content,
+                'Missing direct-access guard in ' . basename($file)
+            );
+        }
+    }
+
+    public function testBuildDatatypeAndColdefValidateIdentifiersAndActions()
+    {
+        $this->assertEquals('VARCHAR (64) CHARACTER SET UTF8', build_datatype([
+            'type' => 'VARCHAR',
+            'size' => '64',
+            'charset' => 'UTF8',
+        ]));
+        $this->assertEquals('DECIMAL (10,2)', build_datatype([
+            'type' => 'DECIMAL',
+            'prec' => '10',
+            'scale' => '2',
+        ]));
+        $this->assertEquals('BLOB SUB_TYPE 1 SEGMENT SIZE 80 CHARACTER SET UTF8', build_datatype([
+            'type' => 'BLOB',
+            'stype' => '1',
+            'segsize' => '80',
+            'charset' => 'UTF8',
+        ]));
+
+        // Reject unknown/injected datatypes and unsafe charsets
+        $this->assertEquals('', build_datatype(['type' => 'INTEGER; DROP TABLE USERS']));
+        $this->assertEquals('VARCHAR (10)', build_datatype([
+            'type' => 'VARCHAR',
+            'size' => '10',
+            'charset' => 'UTF8; DROP TABLE USERS',
+        ]));
+
+        // build_coldef quotes identifiers and allowlists FK actions
+        $GLOBALS['s_coldefs'] = [
+            0 => [
+                'name' => 'USER_ID',
+                'type' => 'INTEGER',
+                'fk_table' => 'USERS',
+                'fk_name' => 'FK_ITEMS_USER',
+                'fk_column' => 'ID',
+                'on_update' => 'CASCADE',
+                'on_delete' => 'INVALID_ACTION',
+                'collate' => 'UNICODE_CI',
+            ],
+            1 => [
+                'name' => "BAD\nCOL",
+                'type' => 'INTEGER',
+            ],
+        ];
+        $coldef = build_coldef(0);
+        $this->assertStringContainsString('"USER_ID"', $coldef);
+        $this->assertStringContainsString('CONSTRAINT "FK_ITEMS_USER" REFERENCES "USERS" ("ID")', $coldef);
+        $this->assertStringContainsString('ON UPDATE CASCADE', $coldef);
+        $this->assertStringNotContainsString('INVALID_ACTION', $coldef);
+        $this->assertStringContainsString('COLLATE UNICODE_CI', $coldef);
+        $this->assertEquals('', build_coldef(1));
+    }
+
+    public function testTriggerCreateSourceValidatesInputs()
+    {
+        $sql = trigger_create_source([
+            'name' => 'TRG_TEST',
+            'table' => 'ITEMS',
+            'status' => 'Active',
+            'phase' => 'before',
+            'type' => ['insert', 'invalid_event'],
+            'pos' => '5',
+            'source' => 'BEGIN END',
+        ]);
+        $this->assertStringContainsString('CREATE TRIGGER "TRG_TEST" FOR "ITEMS" Active before insert POSITION 5', $sql);
+        $this->assertStringNotContainsString('invalid_event', $sql);
+
+        // Reject control characters in trigger name or empty valid events
+        $this->assertEquals('', trigger_create_source([
+            'name' => "TRG\nBAD",
+            'table' => 'ITEMS',
+            'status' => 'Active',
+            'phase' => 'before',
+            'type' => ['insert'],
+            'pos' => 0,
+            'source' => 'BEGIN END',
+        ]));
+        $this->assertEquals('', trigger_create_source([
+            'name' => 'TRG_TEST',
+            'table' => 'ITEMS',
+            'status' => 'Active',
+            'phase' => 'before',
+            'type' => ['not_a_real_event'],
+            'pos' => 0,
+            'source' => 'BEGIN END',
+        ]));
+    }
+
+    public function testCsvFormulaInjectionNeutralization()
+    {
+        $this->assertEquals("'=SUM(A1:A2)", sanitize_csv_formula('=SUM(A1:A2)'));
+        $this->assertEquals("'+1+1", sanitize_csv_formula('+1+1'));
+        $this->assertEquals("'-1+1", sanitize_csv_formula('-1+1'));
+        $this->assertEquals("'@SUM(1,2)", sanitize_csv_formula('@SUM(1,2)'));
+        $this->assertEquals("'\t=1", sanitize_csv_formula("\t=1"));
+        $this->assertEquals('normal text', sanitize_csv_formula('normal text'));
+        $this->assertEquals('-42.5', sanitize_csv_formula('-42.5'));
+
+        // csv_value neutralizes non-numeric strings but preserves numeric columns and NULL
+        $this->assertEquals("\"'=1+1\";", csv_value('=1+1', false, 'nonnum', '"', '"', 'NULL', ';'));
+        $this->assertEquals('-42.5;', csv_value('-42.5', true, 'nonnum', '"', '"', 'NULL', ';'));
+        $this->assertEquals('"NULL";', csv_value(null, false, 'nonnum', '"', '"', 'NULL', ';'));
     }
 }

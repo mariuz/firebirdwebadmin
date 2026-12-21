@@ -14,7 +14,26 @@ require './inc/script_start.inc.php';
 $key = get_request_data('key', 'GET');
 
 if ($job = get_iframejob($s_iframejobs, $key)) {
-    switch ($job['job']) {
+    $job_panels = array(
+        'metadata' => 'db_meta',
+        'dbstat' => 'adm_dbstat',
+        'backup' => 'adm_backup',
+        'restore' => 'adm_restore',
+        'export' => 'dt_export',
+    );
+    $job_type = isset($job['job']) ? $job['job'] : '';
+    if (!isset($job_panels[$job_type]) || !have_panel_permissions($s_login['user'], $job_panels[$job_type], true)) {
+        http_response_code(403);
+        echo iframe_content('', 'Forbidden');
+        unset($s_iframejobs[$key]);
+        globalize_session_vars();
+        exit;
+    }
+
+    $content = '';
+    $error = '';
+
+    switch ($job_type) {
     case 'metadata':
         list($content, $error) = isql_get_metadata($s_login['user'], $s_login['password'], $s_login['database'], $s_login['host']);
         $content = implode("\n", $content);
@@ -60,7 +79,7 @@ if ($job = get_iframejob($s_iframejobs, $key)) {
                     remove_edit_panels();
                 } else {
                     // connect failed 
-                    $content .= '<p><span class="err">'.$info_strings['FBError'].':</span>'.fbird_errmsg()."</p>\n";
+                    $error = $info_strings['FBError'].': '.fbird_errmsg();
                     $s_login['password'] = '';
                     $s_connected = false;
                 }

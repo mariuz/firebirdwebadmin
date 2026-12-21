@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           usr_role.php / FirebirdWebAdmin
 // Purpose        html sequence for the roles-panel in user.php
 // Author         Lutz Brueckner <irie@gmx.de>

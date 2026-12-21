@@ -414,12 +414,32 @@ function export_csv_data($export)
 }
 
 //
+// neutralize spreadsheet formula injection for non-numeric CSV values (CWE-1236)
+//
+function sanitize_csv_formula($value)
+{
+    $str = (string) $value;
+    if ($str === '' || is_numeric($str)) {
+        return $str;
+    }
+
+    $first = $str[0];
+    if ($first === '=' || $first === '+' || $first === '-' || $first === '@' || $first === "\t" || $first === "\r") {
+        return "'" . $str;
+    }
+
+    return $str;
+}
+
+//
 // apply the export settings to a value for csv export
 //
 function csv_value($value, $num_field, $enclose_type, $fields_enclosed, $escape_character, $replace_null, $fields_terminator)
 {
     if ($value === null) {
         $value = $replace_null;
+    } elseif (!$num_field) {
+        $value = sanitize_csv_formula($value);
     }
 
     $value = str_replace($fields_enclosed, $escape_character.$fields_enclosed, $value);

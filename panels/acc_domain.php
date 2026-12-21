@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           acc_domain.php / FirebirdWebAdmin
 // Purpose        html sequence for the domains-panel in accessories.php
 // Author         Lutz Brueckner <irie@gmx.de>

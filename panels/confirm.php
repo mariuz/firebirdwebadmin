@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           confirm.php / FirebirdWebAdmin
 // Purpose        html sequence for the confirm-panel
 //                this is included by other panels to ask for confirmation of deleting

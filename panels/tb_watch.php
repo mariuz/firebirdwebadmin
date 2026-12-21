@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           tb_watch.php / FirebirdWebAdmin
 // Purpose        html sequence for the table-watch-panel in sql.php and data.php
 // Author         Lutz Brueckner <irie@gmx.de>

@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           adm_restore.php / FirebirdWebAdmin
 // Purpose        restore a database from a backup file
 // Author         Lutz Brueckner <irie@gmx.de>

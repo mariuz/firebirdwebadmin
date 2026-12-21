@@ -1,4 +1,5 @@
 <?php
+if (!defined('VERSION')) { http_response_code(403); exit; }
 // File           tb_show.php / FirebirdWebAdmin
 // Purpose        html sequence for the tb_show-panel in tables.php
 // Author         Lutz Brueckner <irie@gmx.de>

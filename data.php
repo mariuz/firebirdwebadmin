@@ -244,7 +244,7 @@ if (have_panel_permissions($s_login['user'], 'dt_export', true)) {
                     return $a['job'] != 'export';
                 });
 
-                $iframekey_export = md5(uniqid('export'));
+                $iframekey_export = bin2hex(random_bytes(16));
                 $s_iframejobs[$iframekey_export] = array('job' => 'export',
                                                          'data' => $s_export,
                                                          'timestamp' => time(), );

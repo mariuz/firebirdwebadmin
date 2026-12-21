@@ -96,6 +96,13 @@ function create_domain($domdefs)
 {
     global $dbhandle, $lsql, $fb_error;
 
+    $q_name = fb_quote_identifier($domdefs['name'] ?? '');
+    $dtype = build_datatype($domdefs, 'domain');
+    if ($q_name === false || $dtype === '') {
+        $fb_error = 'Invalid domain definition';
+        return false;
+    }
+
     $check_str = '';
     if (!empty($domdefs['check'])) {
         $check_str = stristr($domdefs['check'], 'VALUE') === null  &&  stristr($domdefs['check'], 'NOT') === false
@@ -103,11 +110,16 @@ function create_domain($domdefs)
             : ' CHECK ('.$domdefs['check'].')';
     }
 
-    $lsql = 'CREATE DOMAIN '.$domdefs['name'].' AS '.build_datatype($domdefs, 'domain')
+    $collate_str = '';
+    if (!empty($domdefs['collate']) && fb_is_valid_identifier($domdefs['collate'])) {
+        $collate_str = ' COLLATE '.$domdefs['collate'];
+    }
+
+    $lsql = 'CREATE DOMAIN '.$q_name.' AS '.$dtype
           .($domdefs['default'] != '' ? ' DEFAULT '.$domdefs['default'] : '')
           .($domdefs['notnull'] == 'yes' ? ' NOT NULL' : '')
           .$check_str
-          .(!empty($domdefs['collate']) ? ' COLLATE '.$domdefs['collate'] : '');
+          .$collate_str;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -151,32 +163,44 @@ function modify_domain($olddef, $domdef)
 {
     global $dbhandle, $fb_error;
 
+    $q_old = fb_quote_identifier($olddef['name'] ?? '');
+    $q_new = fb_quote_identifier($domdef['name'] ?? '');
+    if ($q_old === false || $q_new === false) {
+        $fb_error = 'Invalid domain name';
+        return false;
+    }
+
     $lsql = array();
 
     if ($domdef['name'] != $olddef['name']) {
-        $lsql[] = 'ALTER DOMAIN '.$olddef['name'].' TO '.$domdef['name'];
+        $lsql[] = 'ALTER DOMAIN '.$q_old.' TO '.$q_new;
     }
 
     if (datatype_is_modified($olddef, $domdef)) {
-        $lsql[] = 'ALTER DOMAIN '.$domdef['name'].' TYPE '.build_datatype($domdef);
+        $dtype = build_datatype($domdef);
+        if ($dtype === '') {
+            $fb_error = 'Invalid domain datatype';
+            return false;
+        }
+        $lsql[] = 'ALTER DOMAIN '.$q_new.' TYPE '.$dtype;
     }
 
     if (isset($olddef['default'])  &&  $olddef['default'] != ''  &&  $domdef['default'] == '') {
-        $lsql[] = 'ALTER DOMAIN '.$domdef['name'].' DROP DEFAULT';
+        $lsql[] = 'ALTER DOMAIN '.$q_new.' DROP DEFAULT';
     }
 
     if (isset($olddef['default'])
     &&  $domdef['default'] != ''  &&  $olddef['default'] != $domdef['default']) {
-        $lsql[] = 'ALTER DOMAIN '.$domdef['name'].' SET DEFAULT '.$domdef['default'];
+        $lsql[] = 'ALTER DOMAIN '.$q_new.' SET DEFAULT '.$domdef['default'];
     }
 
     if ((isset($olddef['check'])  && !empty($olddef['check']))
     &&  (empty($domdef['check'])  ||  $olddef['check'] != $domdef['check'])) {
-        $lsql[] = 'ALTER DOMAIN '.$domdef['name'].' DROP CONSTRAINT';
+        $lsql[] = 'ALTER DOMAIN '.$q_new.' DROP CONSTRAINT';
     }
 
     if (isset($olddef['check'])  &&  $olddef['check'] != $domdef['check']) {
-        $lsql[] = 'ALTER DOMAIN '.$domdef['name'].' ADD CHECK '.$domdef['check'];
+        $lsql[] = 'ALTER DOMAIN '.$q_new.' ADD CHECK '.$domdef['check'];
     }
 
     foreach ($lsql as $sql) {
