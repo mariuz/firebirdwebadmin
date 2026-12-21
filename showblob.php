@@ -78,7 +78,7 @@ echo html_head($title)
    ."</td>\n<td>\n"
    .'<input type="submit" name="change_blobtype" value="Change Type">'."\n"
    ."</td>\n<td width=\"50\">\n</td>\n<td>\n"
-   .'<input type="button" value="Close" onClick="self.close()">'."\n"
+   .'<input type="button" value="Close" data-action="close-window">'."\n"
    ."</td>\n</tr>\n<table>\n"
    ."</form>\n";
 

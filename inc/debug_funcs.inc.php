@@ -90,15 +90,9 @@ function file_debug($str)
 //
 function js_alert($string)
 {
-    ?>
-<script language="JavaScript">
-  <!--
-   alert("<?php echo $string;
-    ?>");
-  //-->
-  </script>
-<?php
-
+    $nonce = function_exists('csp_nonce_attr') ? csp_nonce_attr() : '';
+    $safe = json_encode((string) $string, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    echo '<script type="text/javascript"'.$nonce.'>alert('.$safe.");</script>\n";
 }
 
 //

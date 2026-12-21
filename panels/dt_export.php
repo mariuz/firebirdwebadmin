@@ -21,7 +21,7 @@ if ($s_connected):
                         </tr>
                         <tr>
                             <td>
-                                <?php echo get_indexed_selectlist('dt_export_format', get_export_formats(), $s_export['format'], false, array('onChange' => 'replaceExportFormatOptions(this.value);')); ?>
+                                <?php echo get_indexed_selectlist('dt_export_format', get_export_formats(), $s_export['format'], false, array('data-action' => 'export-format')); ?>
                             </td>
                         </tr>
                     </table>
@@ -33,7 +33,7 @@ if ($s_connected):
                         </tr>
                         <tr>
                             <td valign="top">
-                                <?php echo get_indexed_selectlist('dt_export_source', get_export_sources(), $s_export['source']['option'], false, array('onChange' => 'setExportSource(this.value);')); ?>
+                                <?php echo get_indexed_selectlist('dt_export_source', get_export_sources(), $s_export['source']['option'], false, array('data-action' => 'export-source')); ?>
                             </td>
                             <td>
             <span id="dt_export_source_table_span" style="display:<?php $s_export['source']['option'] == 'table' ? print 'block' : print 'none'; ?>;">
@@ -53,7 +53,7 @@ if ($s_connected):
                         </tr>
                         <tr>
                             <td>
-                                <?php echo get_indexed_selectlist('dt_export_target', get_export_targets(), $s_export['target']['option'], false, array('onChange' => "if (this.value=='screen') hide('dt_export_filename_span'); else display('dt_export_filename_span'); setExportTarget(this.value);")); ?>
+                                <?php echo get_indexed_selectlist('dt_export_target', get_export_targets(), $s_export['target']['option'], false, array('data-action' => 'export-target')); ?>
                             </td>
                             <td>
             <span id="dt_export_filename_span" style="display:<?php $s_export['target']['option'] == 'file' ? print 'block' : print 'none'; ?>;">

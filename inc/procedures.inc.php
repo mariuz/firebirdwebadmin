@@ -281,9 +281,11 @@ function get_opened_procedure($name, $procedure, $url)
         ++$rowspan;
     }
 
+    $link_attrs = render_link_attrs($url);
+    $safe_name = htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $html = <<<EOT
         <nobr>
-          <a href="$url" class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $name</a>
+          <a {$link_attrs} class="dtitle"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}"></span> $safe_name</a>
         </nobr>
         <table>
           <tr>

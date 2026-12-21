@@ -79,14 +79,17 @@ test('security headers, template guards, and CSRF protection are enforced', asyn
     expect(staticResponse.headers()['x-content-type-options']).toBe('nosniff');
     expect(staticResponse.headers()['x-frame-options']).toBe('SAMEORIGIN');
 
-    // Dynamic PHP pages emit full security headers including CSP
+    // Dynamic PHP pages emit full security headers including strict nonce-based CSP
     const response = await page.goto('/database.php');
     expect(response).not.toBeNull();
     const headers = response.headers();
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['x-frame-options']).toBe('SAMEORIGIN');
-    expect(headers['content-security-policy']).toContain("default-src 'self'");
-    expect(headers['content-security-policy']).toContain("object-src 'none'");
+    const csp = headers['content-security-policy'];
+    expect(csp).toContain("default-src 'self'");
+    expect(csp).toContain("object-src 'none'");
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+'/);
+    expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
 
     // Internal files and templates must be blocked from direct HTTP access
     const blockedDebug = await request.get('/inc/display_variable.php');

@@ -26,7 +26,7 @@ $js_stack .= js_giveFocus('sql_enter_form', 'sql_script');
             <td>
                 <input class="btn btn-link" type="button" name="sql_clear"
                        value="<?php echo $button_strings['Clear']; ?>"
-                       onClick="document.sql_enter_form.sql_script.value=''">
+                       data-action="clear-sql-script">
             </td>
             <td>
                 <div style=" border-right: 1px dashed #333; padding-top: 10px">&nbsp;</div>
@@ -52,7 +52,7 @@ $js_stack .= js_giveFocus('sql_enter_form', 'sql_script');
         </tr>
     </table>
 </form>
-<script>
+<script type="text/javascript"<?php echo csp_nonce_attr(); ?>>
     window.onload = function () {
         var mime = 'text/x-sql';
 

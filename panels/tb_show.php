@@ -31,7 +31,7 @@ if ($s_connected == true && is_array($s_tables)):
         }
 
         $fold_url = fold_detail_url('table', $properties['status'], $tablename, $title);
-        $comment_url = "javascript:requestCommentArea('table', '".$tablename."');";
+        $comment_url = comment_link_attrs('table', $tablename);
 
         echo '      <div id="'.'t_'.$tablename."\" class=\"det\">\n";
 
@@ -44,8 +44,8 @@ if ($s_connected == true && is_array($s_tables)):
         echo "      </div>\n";
     }    // foreach $s_tables
 
-    echo '<br><form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."#tb_show\" name=\"tb_show_form\" class=\"form-horizontal\">
-<?php echo csrf_field(); ?>\n"
+    echo '<br><form method="post" action="'.url_session($_SERVER['SCRIPT_NAME'])."#tb_show\" name=\"tb_show_form\" class=\"form-horizontal\">\n"
+       .csrf_field()
 
        .' <label>'.get_checkbox('tb_show_counts', '1', $s_tables_counts).' '.$tb_strings['DispCounts'].'</label>'
        .' <label>'.get_checkbox('tb_show_cnames', '1', $s_tables_cnames).' '.$tb_strings['DispCNames'].'</label>'

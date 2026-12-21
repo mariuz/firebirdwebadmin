@@ -1172,6 +1172,26 @@ function send_export_headers($mimetype, $filename)
 //
 // send http-headers to prevent browser-caching, set charset, and apply security headers
 //
+//
+// generate or return the per-request cryptographic CSP nonce
+//
+function csp_nonce()
+{
+    if (empty($GLOBALS['fbwa_csp_nonce']) || !is_string($GLOBALS['fbwa_csp_nonce'])) {
+        $GLOBALS['fbwa_csp_nonce'] = base64_encode(random_bytes(16));
+    }
+
+    return $GLOBALS['fbwa_csp_nonce'];
+}
+
+//
+// return a formatted HTML nonce attribute for inline <script> tags
+//
+function csp_nonce_attr()
+{
+    return ' nonce="' . htmlspecialchars(csp_nonce(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+}
+
 function send_http_headers()
 {
 
@@ -1185,7 +1205,7 @@ function send_http_headers()
     header('X-Content-Type-Options: nosniff');
     header('X-Frame-Options: SAMEORIGIN');
     header('Referrer-Policy: strict-origin-when-cross-origin');
-    header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://code.jquery.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; frame-ancestors 'self';");
+    header("Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'nonce-" . csp_nonce() . "' https://code.jquery.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data:; frame-ancestors 'self';");
     if (fbwa_is_https()) {
         header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
     }

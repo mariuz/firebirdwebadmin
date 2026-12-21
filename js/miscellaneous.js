@@ -144,3 +144,132 @@ function doRequest(handler, handler_parameters, callback, callback_parameters) {
             console.error('There has been a problem with your fetch operation:', error);
         });
 }
+
+// Delegated event listeners replacing legacy inline onClick / onChange / javascript: handlers
+document.addEventListener('click', function (event) {
+    const el = event.target.closest('[data-action]');
+    if (!el) return;
+
+    const action = el.dataset.action;
+    switch (action) {
+        case 'close-window':
+            window.close();
+            break;
+        case 'hide-parent':
+            if (el.parentNode && el.parentNode.id) {
+                hide(el.parentNode.id);
+            }
+            break;
+        case 'hide':
+            event.preventDefault();
+            if (el.dataset.target) {
+                hide(el.dataset.target);
+            }
+            break;
+        case 'close-panel':
+            event.preventDefault();
+            if (typeof requestClosedPanel === 'function') {
+                requestClosedPanel(el.dataset.panelIdx);
+            }
+            break;
+        case 'detail-open':
+            event.preventDefault();
+            if (typeof requestDetail === 'function') {
+                requestDetail(el.dataset.type, el.dataset.name, el.dataset.title);
+            }
+            break;
+        case 'detail-close':
+            event.preventDefault();
+            if (typeof closeDetail === 'function') {
+                closeDetail(el.dataset.type, el.dataset.target, el.dataset.name, el.dataset.title);
+            }
+            break;
+        case 'comment-area':
+            event.preventDefault();
+            if (typeof requestCommentArea === 'function') {
+                requestCommentArea(el.dataset.type, el.dataset.name);
+            }
+            break;
+        case 'column-config':
+            event.preventDefault();
+            if (typeof requestColumnConfigForm === 'function') {
+                requestColumnConfigForm(el.dataset.fkTable, el.dataset.table, el.dataset.column, el.dataset.target);
+            }
+            break;
+        case 'fk-values':
+            event.preventDefault();
+            requestFKValues(el.dataset.fkTable, el.dataset.fkCol, el.dataset.fkVal);
+            break;
+        case 'unmark-watchtable':
+            if (typeof mwt !== 'undefined' && mwt && typeof mwt.unmarkAll === 'function') {
+                mwt.unmarkAll();
+            }
+            break;
+        case 'clear-sql-script':
+            if (document.sql_enter_form && document.sql_enter_form.sql_script) {
+                document.sql_enter_form.sql_script.value = '';
+            }
+            if (window.editor) {
+                window.editor.setValue('');
+                window.editor.save();
+            }
+            break;
+        case 'check-col-constraint':
+            if (typeof checkColConstraint === 'function' && el.dataset.form) {
+                checkColConstraint(document.forms[el.dataset.form], el.name, el.dataset.idx);
+            }
+            break;
+    }
+});
+
+document.addEventListener('change', function (event) {
+    const el = event.target.closest('[data-action]');
+    if (!el) return;
+
+    const action = el.dataset.action;
+    switch (action) {
+        case 'adjust-collation': {
+            const form = el.dataset.form ? document.forms[el.dataset.form] : null;
+            const idx = el.dataset.idx || '';
+            if (form && typeof adjustCollation === 'function') {
+                adjustCollation(form.elements['cd_def_charset' + idx], form.elements['cd_def_collate' + idx]);
+            }
+            break;
+        }
+        case 'request-table-columns':
+            if (typeof requestTableColumns === 'function') {
+                requestTableColumns(selectedElement(el), el.dataset.target, el.dataset.restriction);
+            }
+            break;
+        case 'systable-filter-fields':
+            if (typeof getFilterFields === 'function') {
+                getFilterFields(selectedElement(el));
+            }
+            break;
+        case 'systable-filter-values':
+            if (typeof getFilterValues === 'function') {
+                getFilterValues(el.dataset.table, selectedElement(el));
+            }
+            break;
+        case 'export-format':
+            if (typeof replaceExportFormatOptions === 'function') {
+                replaceExportFormatOptions(el.value);
+            }
+            break;
+        case 'export-source':
+            if (typeof setExportSource === 'function') {
+                setExportSource(el.value);
+            }
+            break;
+        case 'export-target':
+            if (el.value === 'screen') {
+                hide('dt_export_filename_span');
+            } else {
+                display('dt_export_filename_span');
+            }
+            if (typeof setExportTarget === 'function') {
+                setExportTarget(el.value);
+            }
+            break;
+    }
+});

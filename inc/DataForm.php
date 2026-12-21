@@ -174,7 +174,7 @@ class DataForm
                    .'                  '.get_indexed_selectlist($element_name, $this->fk_data[$field['name']]['data'], $value, true)
                    ."                </td>\n"
                    ."                <td align=\"right\">\n"
-                   ."                  <a href=\"javascript:requestColumnConfigForm('".$this->fk_data[$field['name']]['table']."', '".$this->table."', '".$field['name']."', '".$this->_name('config')."');\" class=\"act\">[".$sql_strings['Config']."]</a>\n"
+                   ."                  <a href=\"#\" class=\"act\" data-action=\"column-config\" data-fk-table=\"".htmlspecialchars((string) $this->fk_data[$field['name']]['table'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\" data-table=\"".htmlspecialchars((string) $this->table, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\" data-column=\"".htmlspecialchars((string) $field['name'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\" data-target=\"".htmlspecialchars((string) $this->_name('config'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\">[".$sql_strings['Config']."]</a>\n"
                    ."                </td>\n"
                    ."              </tr>\n"
                    ."            </table>\n";

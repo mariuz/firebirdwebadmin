@@ -235,11 +235,11 @@ function systable_field_select($table, $field = null)
     global $db_strings;
 
     $cols = get_table_fields($table);
-    $js_table = htmlspecialchars(json_encode((string) $table, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     return '<label for="db_sysfield">'.$db_strings['FField']."</label><br>\n"
          .get_selectlist('db_sysfield', $cols, $field, true,
-                           array('onChange' => 'getFilterValues('.$js_table.', selectedElement(this))',
+                           array('data-action' => 'systable-filter-values',
+                                 'data-table' => (string) $table,
                                  'id' => 'db_sysvalues_list', )
                            );
 }

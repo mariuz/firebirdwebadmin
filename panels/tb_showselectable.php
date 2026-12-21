@@ -63,7 +63,7 @@ if ($s_connected == true && is_array($s_tables)):
         }
 
         $fold_url = fold_detail_url('table', $properties['status'], $tablename, $title);
-        $comment_url = "javascript:requestCommentArea('table', '".$tablename."');";
+        $comment_url = comment_link_attrs('table', $tablename);
 
         ?>        
         <tr>

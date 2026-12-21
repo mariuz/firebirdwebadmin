@@ -21,7 +21,7 @@ if ($s_connected === true) {
                 <?php echo get_selectlist('db_systable',
                     get_system_tables(SERVER_FAMILY, SERVER_VERSION),
                     $s_systable['table'], true,
-                    array('onChange' => 'getFilterFields(selectedElement(this))',
+                    array('data-action' => 'systable-filter-fields',
                         'id' => 'db_systable_list', ));
     ?>
             </td>
@@ -94,7 +94,7 @@ if ($s_connected === true) {
                             <td>&nbsp;&nbsp;</td>
                             <td>
                                 <input type="button" class="btn btn-default" name="db_refresh_select" value="<?php echo $button_strings['Set'];
-            ?>" onClick="refresh_systable(this.form.db_refresh.value)">
+            ?>" data-action="refresh-systable">
                             </td>
                         </tr>
                     </table>

@@ -38,7 +38,11 @@ function get_datatype_definition($idx, $title, $rowspan = 1, $collate = false)
     $charset_tags = array();
     if ($collate == true) {
         $form_name = get_form_name($idx);
-        $charset_tags = array('onChange' => 'adjustCollation(document.'.$form_name.'.cd_def_charset'.$idx.', document.'.$form_name.'.cd_def_collate'.$idx.')');
+        $charset_tags = array(
+            'data-action' => 'adjust-collation',
+            'data-form' => $form_name,
+            'data-idx' => (string) $idx,
+        );
     }
 
     $html = "  <tr>\n"
@@ -131,7 +135,7 @@ function get_coldef_definition($idx, $title, $rowspan, $collate = false)
     $default_value = isset($coldefs['default']) ? $coldefs['default'] : '';
     $check_value = isset($coldefs['check'])   ? $coldefs['check']   : '';
 
-    $ehandler_str = ' onClick="checkColConstraint('.'document.'.get_form_name($idx).", this.name, '".$idx."')";
+    $ehandler_str = ' data-action="check-col-constraint" data-form="'.htmlspecialchars(get_form_name($idx), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'" data-idx="'.htmlspecialchars((string) $idx, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8').'"';
 
     $html = get_datatype_definition($idx, $title, $rowspan, $collate)
           ."  <tr>\n"
@@ -147,15 +151,15 @@ function get_coldef_definition($idx, $title, $rowspan, $collate = false)
     $html .= "    </td>\n"
            ."    <td colspan=\"2\" align=\"center\">\n"
            .'      <label><b>'.$tb_strings['NotNull']."</b><br>\n"
-           .'      <input type="checkbox" name="cd_def_notnull'.$idx.'"'.$ehandler_str.'"'.(!empty($coldefs['notnull']) ? ' checked' : '').">\n</label>"
+           .'      <input type="checkbox" name="cd_def_notnull'.$idx.'"'.$ehandler_str.(!empty($coldefs['notnull']) ? ' checked' : '').">\n</label>"
            ."    </td>\n"
            ."    <td align=\"center\">\n"
            .'      <label><b>'.$tb_strings['Unique']."</b><br>\n"
-           .'      <input type="checkbox" name="cd_def_unique'.$idx.'"'.$ehandler_str.'"'.(!empty($coldefs['unique']) ? ' checked' : '').">\n</label>"
+           .'      <input type="checkbox" name="cd_def_unique'.$idx.'"'.$ehandler_str.(!empty($coldefs['unique']) ? ' checked' : '').">\n</label>"
            ."    </td>\n"
            ."    <td align=\"center\">\n"
            .'      <label><b>'.$tb_strings['Primary']."</b><br>\n"
-           .'      <input type="checkbox" name="cd_def_primary'.$idx.'"'.$ehandler_str.'"'.(!empty($coldefs['primary']) ? ' checked' : '').">\n</label>"
+           .'      <input type="checkbox" name="cd_def_primary'.$idx.'"'.$ehandler_str.(!empty($coldefs['primary']) ? ' checked' : '').">\n</label>"
            ."    </td>\n"
            ."  </tr>\n"
 
@@ -196,7 +200,11 @@ function get_column_constraint_definition($coldefs, $idx)
                                           array('no_views', 'references'),
                                           $fk_table,
                                           true,
-                                          array('onChange' => "requestTableColumns(selectedElement(this), 'cd_def_fk_col_".$idx."', 'fk');")
+                                          array(
+                                              'data-action' => 'request-table-columns',
+                                              'data-target' => 'cd_def_fk_col_'.$idx,
+                                              'data-restriction' => 'fk',
+                                          )
                                           );
 
     $drop_element = '';
@@ -581,10 +589,33 @@ function get_tags_string($tags)
 {
     $tags_str = '';
     foreach ($tags as $tag => $val) {
-        $tags_str .= sprintf(' %s="%s"', $tag, $val);
+        $tags_str .= sprintf(' %s="%s"', $tag, htmlspecialchars((string) $val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
     }
 
     return $tags_str;
+}
+
+//
+// return safe HTML anchor attributes for a detail or comment link
+//
+function render_link_attrs($url_or_attrs)
+{
+    $str = trim((string) $url_or_attrs);
+    if (strpos($str, 'data-') === 0) {
+        return 'href="#" ' . $str;
+    }
+
+    return 'href="' . htmlspecialchars($str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+}
+
+//
+// return data-* attributes for a comment edit link
+//
+function comment_link_attrs($type, $name)
+{
+    return 'data-action="comment-area"'
+         . ' data-type="' . htmlspecialchars((string) $type, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"'
+         . ' data-name="' . htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
 }
 
 //
@@ -595,14 +626,14 @@ function get_closed_detail($title, $url, $curl = '', $cdiv = '')
     global $ptitle_strings;
 
     $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_url = htmlspecialchars((string) $url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $html = '<a href="'.$safe_url.'" title="'.$ptitle_strings['Open'].'">'
+    $link_attrs = render_link_attrs($url);
+    $html = '<a '.$link_attrs.' title="'.$ptitle_strings['Open'].'">'
          .'  <span class="glyphicon glyphicon-chevron-down" aria-hidden="true" alt="'.$ptitle_strings['Open'].'" title="'.$ptitle_strings['Open'].'" ></span> '.$safe_title.'</a> ';
 
     if (!empty($curl)) {
-        $safe_curl = htmlspecialchars((string) $curl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $comment_attrs = render_link_attrs($curl);
         $safe_cdiv = htmlspecialchars((string) $cdiv, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $html .= '<a href="'.$safe_curl.'" class="act" title="Edit comment">[C]</a>'."\n"
+        $html .= '<a '.$comment_attrs.' class="act" title="Edit comment">[C]</a>'."\n"
                .'<div id="'.$safe_cdiv."\" class=\"margin-left-20px\">\n"
                ."</div>\n";
     }
@@ -611,21 +642,19 @@ function get_closed_detail($title, $url, $curl = '', $cdiv = '')
 }
 
 //
-// build the url for a link to open/close a detail
+// build data-* attributes for a link to open/close a detail
 //
 function fold_detail_url($type, $status, $name, $title)
 {
-    $j_type = json_encode((string) $type, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-    $j_name = json_encode((string) $name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-    $j_title = json_encode((string) $title, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $e_type = htmlspecialchars((string) $type, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $e_name = htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $e_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     if ($status == 'close') {
-        $url = sprintf('javascript:requestDetail(%s, %s, %s)', $j_type, $j_name, $j_title);
-    } else {
-        $j_id = json_encode(detail_div_prefix($type).'_'.$name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-        $url = sprintf('javascript:closeDetail(%s, %s, %s, %s)', $j_type, $j_id, $j_name, $j_title);
+        return 'data-action="detail-open" data-type="'.$e_type.'" data-name="'.$e_name.'" data-title="'.$e_title.'"';
     }
 
-    return $url;
+    $e_id = htmlspecialchars(detail_div_prefix($type).'_'.$name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return 'data-action="detail-close" data-type="'.$e_type.'" data-target="'.$e_id.'" data-name="'.$e_name.'" data-title="'.$e_title.'"';
 }
 
 function detail_div_prefix($type)
@@ -648,13 +677,13 @@ function get_opened_table($name, $title, $url, $curl = '', $cdiv = '')
     $csrf_hidden = csrf_field();
     $safe_name = htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_url = htmlspecialchars((string) $url, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_curl = htmlspecialchars((string) $curl, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $link_attrs = render_link_attrs($url);
+    $comment_attrs = render_link_attrs($curl);
     $safe_cdiv = htmlspecialchars((string) $cdiv, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     $html = <<<EOT
-          <a href="$safe_url" class="dtitlex" title="{$ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}" ></span> $safe_title</a>
-          <a href="$safe_curl" class="act" title="Edit table comment">[C]</a>
+          <a {$link_attrs} class="dtitlex" title="{$ptitle_strings['Close']}"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="{$ptitle_strings['Close']}" title="{$ptitle_strings['Close']}" ></span> $safe_title</a>
+          <a {$comment_attrs} class="act" title="Edit table comment">[C]</a>
           <div id="$safe_cdiv" class="margin-left-20px">
           </div>
         <form method="post" action="" name="tb_dropcols_form">
@@ -782,14 +811,14 @@ function get_open_panel_start($title, $nr)
 {
     global $ptitle_strings;
 
-    $fold_url = sprintf("javascript:requestClosedPanel('%d')", $nr);
+    $fold_attrs = sprintf('href="#" data-action="close-panel" data-panel-idx="%d"', (int) $nr);
 
     return '<table width="100%" class="table">'."\n"
          ."  <tr class=\"panel\">\n"
          .'    <td rowspan="2" width="25" align="center" valign="top">'."\n"
-         .'      '.sprintf('<a href="%1$s"><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="%2$s" title="%2$s"></span></a>'."\n", $fold_url, $ptitle_strings['Close'])."\n"
+         .'      '.sprintf('<a %1$s><span class="glyphicon glyphicon-chevron-up" aria-hidden="true" alt="%2$s" title="%2$s"></span></a>'."\n", $fold_attrs, $ptitle_strings['Close'])."\n"
          ."    </td>\n"
-         .'    <td width="100%"><a class="ptitle" href="'.$fold_url.'">'.$title."</a></td>\n"
+         .'    <td width="100%"><a class="ptitle" '.$fold_attrs.'>'.$title."</a></td>\n"
          ."    <td>\n"
          ."    </td>\n"
          ."  </tr>\n"

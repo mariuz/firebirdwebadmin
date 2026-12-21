@@ -95,5 +95,9 @@ Strengthen remaining defense-in-depth boundaries, structured serialization, DDL 
 - [x] **Subresource Integrity (SRI), Static Headers & Dependency Updates**
   - Merged Dependabot PRs #48–#51 (`@playwright/test` 1.66.0, `actions/checkout` v7, `actions/setup-node` v7, `github/codeql-action` v4).
   - Added verified SHA-384 `integrity` hashes and `crossorigin="anonymous"` to all Bootstrap, jQuery, and CodeMirror CDN assets across `views/header.php`, `views/footer.php`, and `html_head()`, removed obsolete IE8 shims (`oss.maxcdn.com`), tightened CSP (`base-uri 'self'`, `form-action 'self'`, `object-src 'none'`), and enabled Apache `mod_headers` baseline security headers in `.htaccess` and `Dockerfile`.
-- [ ] **Future UI & CSP Modernization (P4)**
-  - Migrate remaining inline JavaScript event handlers to external JS + `data-*` attributes so CSP `script-src` can drop `'unsafe-inline'`, and evaluate bundling frontend assets locally / upgrading Bootstrap 3 → 5.
+- [x] **Strict Nonce-Based CSP & Delegated Event Handling (`CWE-79`)**
+  - Replaced all inline `onClick`/`onChange` attributes and `javascript:` URIs across `inc/`, `panels/`, and `showblob.php` with `data-action` attributes and central event delegation in `js/miscellaneous.js`.
+  - Removed legacy `with`/`eval` from `js_checkColConstraint()` and fixed `panels/tb_show.php` form CSRF token rendering.
+  - Added per-request cryptographic CSP nonces (`csp_nonce()`, `csp_nonce_attr()`) and dropped `'unsafe-inline'` from CSP `script-src`, verified by both PHPUnit and Playwright E2E regression tests.
+- [ ] **Future UI Modernization (P5)**
+  - Evaluate bundling frontend assets locally and upgrading Bootstrap 3 → 5.

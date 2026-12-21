@@ -121,7 +121,7 @@ function column_config_form($fk_table, $table, $column)
           .hidden_field('dt_column_config_table', $table)."\n"
           .hidden_field('dt_column_config_column', $column)."\n"
           .'<input type="submit" name="dt_column_config_save" value="'.$button_strings['Save']."\" class=\"bgrp\">\n"
-          .'<input type="button" name="dt_column_config_cancel" onClick="javascript:hide(this.parentNode.id);" value="'.$button_strings['Cancel']."\" class=\"bgrp\">\n";
+          .'<input type="button" name="dt_column_config_cancel" data-action="hide-parent" value="'.$button_strings['Cancel']."\" class=\"bgrp\">\n";
 
     header('Content-Type: text/html;charset='.$GLOBALS['charset']);
 
@@ -195,7 +195,7 @@ function detail_view($type, $name, $title)
     }
 
     $url = fold_detail_url($type, 'open', $name, $title);
-    $comment_url = "javascript:requestCommentArea(".json_encode($type).', '.json_encode($name).");";
+    $comment_url = comment_link_attrs($type, $name);
     $comment_div = detail_div_prefix($type).'c_'.$name;
 
     switch ($type) {
@@ -292,7 +292,7 @@ function detail_close($type, $name, $title)
     }
 
     $url = fold_detail_url($type, 'close', $name, $title);
-    $comment_url = "javascript:requestCommentArea(".json_encode($type).', '.json_encode($name).");";
+    $comment_url = comment_link_attrs($type, $name);
     $comment_div = detail_div_prefix($type).'c_'.$name;
 
     $html = get_closed_detail($title, $url,  $comment_url, $comment_div);
@@ -323,7 +323,7 @@ function fk_values($table, $column, $value)
         or fb_error(__FILE__, __LINE__, $sql);
 
     if ($row = fbird_fetch_object($res)) {
-        $close = "<a href='javascript:hide(\"fk\");'>[C]</a>";
+        $close = '<a href="#" data-action="hide" data-target="fk">[C]</a>';
         $display_sql = fb_escape_html(sprintf('%s.%s = %s', $table, $column, (string) $value));
         $html = "<table class=\"table table-bordered tsep\">\n<tr align=\"left\">\n<th colspan=\"2\"><nobr>".$close.'&nbsp;&nbsp;'.$display_sql."</nobr></th></tr>\n";
         foreach ($GLOBALS['s_fields'][$table] as $field) {

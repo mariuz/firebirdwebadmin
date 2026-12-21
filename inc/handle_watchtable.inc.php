@@ -376,7 +376,7 @@ function display_table($wt)
     echo "</table>\n"
         .'<span id="tb_watch_mark_buttons" style="display:none;">'."\n"
         .'<input type="submit" name="tb_watch_export" id="tb_watch_export" value="'.$button_strings['Export']." (0)\" class=\"bgrp\">\n"
-        .'<input type="button" name="tb_watch_unmark" id="tb_watch_unmark" value="'.$button_strings['Unmark']."\" onClick=\"mwt.unmarkAll();\">\n"
+        .'<input type="button" name="tb_watch_unmark" id="tb_watch_unmark" value="'.$button_strings['Unmark']."\" data-action=\"unmark-watchtable\">\n"
         ."</span>\n"
         .js_javascript("mwt = new markableWatchtable('watchtable',".wt_leave_columns($wt).');');
 
@@ -558,7 +558,7 @@ function print_value($wt, $val, $type, $colname = null, $obj = null)
         $fk_table_attr = htmlspecialchars((string) $wt['fks'][$colname]['table'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $fk_col_attr = htmlspecialchars((string) $wt['fks'][$colname]['column'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $fk_val_attr = htmlspecialchars(trim((string) $val), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-        $data = '<a href="#" data-fk-table="'.$fk_table_attr.'" data-fk-col="'.$fk_col_attr.'" data-fk-val="'.$fk_val_attr.'" onclick="requestFKValues(this.dataset.fkTable, this.dataset.fkCol, this.dataset.fkVal); return false;">'.$data.'</a>';
+        $data = '<a href="#" data-action="fk-values" data-fk-table="'.$fk_table_attr.'" data-fk-col="'.$fk_col_attr.'" data-fk-val="'.$fk_val_attr.'">'.$data.'</a>';
     }
 
     echo '<td'.(!empty($align) ? ' align="'.$align.'"' : '').'>'.$data.'</td>';

@@ -26,40 +26,32 @@ function js_checkColConstraint()
         return '';
     }
 
+    $nonce = csp_nonce_attr();
     echo <<<EOT
-<script language="JavaScript" type="text/javascript">
-<!--
+<script type="text/javascript"{$nonce}>
 function checkColConstraint(form, opt, index) {
+    if (!form || !form.elements) {
+        return;
+    }
+    var uniqueEl = form.elements["cd_def_unique" + index];
+    var primaryEl = form.elements["cd_def_primary" + index];
+    var notnullEl = form.elements["cd_def_notnull" + index];
+    if (!uniqueEl || !primaryEl || !notnullEl) {
+        return;
+    }
 
-    with (form) {
+    if (uniqueEl.checked || primaryEl.checked) {
+        notnullEl.checked = true;
+    }
 
-        if ((eval("cd_def_unique" + index).checked == true)
-        ||  (eval("cd_def_primary" + index).checked == true)) {
-            eval("cd_def_notnull" + index).checked = true;
-        }
+    if ("cd_def_unique" + index === opt) {
+        uniqueEl.checked = (!primaryEl.checked && uniqueEl.checked);
+    }
 
-        if (("cd_def_unique" + index) == opt) {
-            if  ((eval("cd_def_primary" + index).checked == false)
-            &&   (eval("cd_def_unique" + index).checked == true)) {
-                eval("cd_def_unique" + index).checked = true;
-            }
-            else {
-                eval("cd_def_unique" + index).checked = false;
-            }
-        }
-
-        if (("cd_def_primary" + index) == opt) {
-            if ((eval("cd_def_unique" + index).checked == false)
-            &&  (eval("cd_def_primary" + index).checked == true)) {
-                eval("cd_def_primary" + index).checked = true;
-            }
-            else {
-                  eval("cd_def_primary" + index).checked = false;
-            }
-        }
+    if ("cd_def_primary" + index === opt) {
+        primaryEl.checked = (!uniqueEl.checked && primaryEl.checked);
     }
 }
-//-->
 </script>
 
 EOT;
@@ -74,9 +66,13 @@ EOT;
 //
 function js_giveFocus($form, $field)
 {
-    $js = "<script language=\"JavaScript\" type=\"text/javascript\">\n<!--\n";
-    $js .= "    window.document.$form.$field.focus();\n";
-    $js .= "//-->\n</script>\n";
+    $j_form = json_encode((string) $form, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $j_field = json_encode((string) $field, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+    $js = '<script type="text/javascript"'.csp_nonce_attr().">\n";
+    $js .= "    if (document.forms[$j_form] && document.forms[$j_form].elements[$j_field]) {\n";
+    $js .= "        document.forms[$j_form].elements[$j_field].focus();\n";
+    $js .= "    }\n";
+    $js .= "</script>\n";
 
     return $js;
 }
@@ -86,9 +82,9 @@ function js_giveFocus($form, $field)
 //
 function js_window_resize($width, $height)
 {
-    $js = "<script language=\"JavaScript\" type=\"text/javascript\">\n<!--\n"
-           ."   window.resizeTo($width, $height);\n"
-          ."//-->\n</script>\n";
+    $js = '<script type="text/javascript"'.csp_nonce_attr().">\n"
+           .'   window.resizeTo('.(int) $width.', '.(int) $height.");\n"
+          ."</script>\n";
 
     return $js;
 }
@@ -110,39 +106,35 @@ function js_collations($charsets)
         return '';
     }
 
-    $js = "<script language=\"JavaScript\" type=\"text/javascript\">\n<!--\n"
-          ."    var collations = new Array();\n";
-
+    $coll_map = array();
     foreach ($charsets as $cs) {
-        $js .= '    collations["'.$cs['name']."\"] = new Array();\n";
-        $n = 0;
-        foreach ($cs['collations'] as $coll) {
-            $js .= '    collations["'.$cs['name'].'"]['.$n.'] = "'.$coll."\";\n";
-            ++$n;
-        }
+        $coll_map[$cs['name']] = array_values($cs['collations']);
     }
-    $js .= "\n";
+    $j_colls = json_encode($coll_map, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+
+    $js = '<script type="text/javascript"'.csp_nonce_attr().">\n"
+          ."    var collations = $j_colls;\n";
 
     $js .= <<<EOT
     function adjustCollation(source, target) {
+        if (!source || !target) return;
         var i, charset;
-        for(i=0; i<source.length; i++) {
-            if(source.options[i].selected == true) {
+        for (i = 0; i < source.length; i++) {
+            if (source.options[i].selected === true) {
                 charset = source.options[i].value;
             }
         }
-        cnt = target.options.length;
-        for (i=0; i<cnt; i++){
+        var cnt = target.options.length;
+        for (i = 0; i < cnt; i++) {
             target.options[0] = null;
         }
         target.options[0] = new Option("", "");
-        if (typeof(collations[charset]) == "object") {
-            for (i=0; i<collations[charset].length; i++){
-                target.options[i+1] = new Option(collations[charset][i], collations[charset][i]);
+        if (charset && Array.isArray(collations[charset])) {
+            for (i = 0; i < collations[charset].length; i++) {
+                target.options[i + 1] = new Option(collations[charset][i], collations[charset][i]);
             }
         }
     }
-//-->
 </script>
 
 EOT;
@@ -165,10 +157,10 @@ function xml_http_request_server_url()
 //
 function js_request_column_config_form()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript"  type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestColumnConfigForm(fk_table, table, column, divId) {
         doRequest("column_config_form", [fk_table, table, column], "setInnerHtml", [divId]);
     }
@@ -184,10 +176,10 @@ EOT;
 //
 function js_request_close_panel()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestClosedPanel(idx, active) {
         doRequest("closed_panel", [idx, active], "setInnerHtml", ["p" + idx]);
     }
@@ -209,10 +201,10 @@ function js_request_details()
         return '';
     }
 
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestDetail(type, name, title) {
         doRequest("detail_view", [type, name, title], "setInnerHtml", [detailPrefix(type) + '_' + name]);
     }
@@ -233,10 +225,10 @@ EOT;
 //
 function js_request_fk()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestFKValues(table, column, value) {
         doRequest("fk_values", [table, column, value], "setInnerHtml", ["fk"]);
     }
@@ -252,10 +244,10 @@ EOT;
 //
 function js_request_filter_fields()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function getFilterFields(table) {
         doRequest("systable_filter_fields", [table], "setInnerHtml", ["systable_field"]);
     }
@@ -274,10 +266,10 @@ EOT;
 //
 function js_request_table_columns()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestTableColumns(table, id, restriction) {
         doRequest("table_columns_selectlist", [table, id, restriction], "setInnerHtml", [id]);
     }
@@ -293,17 +285,23 @@ EOT;
 //
 function js_request_sql_buffer()
 {
-    $server_url = xml_http_request_server_url();
-    $history_size = SQL_HISTORY_SIZE;
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestSqlBuffer(idx) {
         doRequest("sql_buffer", [idx], "putSqlBuffer", [idx]);
     }
 
     function putSqlBuffer(sql, idx) {
-        $("sql_script").value = sql;
+        var el = document.getElementById("sql_script");
+        if (el) {
+            el.value = sql;
+        }
+        if (window.editor) {
+            window.editor.setValue(sql);
+            window.editor.save();
+        }
     }
     </script>
 
@@ -317,19 +315,19 @@ EOT;
 //
 function js_data_export()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function replaceExportFormatOptions(format) {
         doRequest("data_export_format_options", [format], "setInnerHtml", ["dt_export_format_options"]);
 
         hide("dt_export_iframe");
 
-        var ele =  $("dt_export_target_filename");
+        var ele = document.getElementById("dt_export_target_filename");
         if (ele) {
-            var filename= ele.value;
-            if (filename.lastIndexOf(".") + 4 == filename.length) {
+            var filename = ele.value;
+            if (filename.lastIndexOf(".") + 4 === filename.length) {
                 ele.value = filename.substring(0, filename.lastIndexOf(".") + 1) + format;
             }
         }
@@ -344,17 +342,17 @@ function js_data_export()
 
         hide("dt_export_iframe");
 
-        if (source == 'table') {
+        if (source === 'table') {
             hide("dt_export_source_dbtables_span");
             hide("dt_export_query_div");
-            display("dt_export_source_table_span")
+            display("dt_export_source_table_span");
         }
-        else if (source == 'db') {
+        else if (source === 'db') {
             hide("dt_export_source_table_span");
             hide("dt_export_query_div");
             display("dt_export_source_dbtables_span");
         }
-        else if (source == "query") {
+        else if (source === "query") {
             hide("dt_export_source_table_span");
             hide("dt_export_source_dbtables_span");
             display("dt_export_query_div");
@@ -372,10 +370,10 @@ EOT;
 //
 function js_request_comment_area()
 {
-    $server_url = xml_http_request_server_url();
+    $nonce = csp_nonce_attr();
 
     $js = <<<EOT
-    <script language="javascript" type="text/javascript">
+    <script type="text/javascript"{$nonce}>
     function requestCommentArea(type, name) {
         doRequest("comment_area", [type, name], "setInnerHtml", [detailPrefix(type) + 'c_' + name]);
     }
@@ -387,58 +385,16 @@ EOT;
 }
 
 //
-// auto-refresh feature on thy systables panel for Firebird temporary system tables
-//
-// TODO: this is left to change for using XMLHttpRequests
-function js_refresh_systable()
-{
-    $js = <<<EOT
-    <script language="javascript" type="text/javascript">
-    var sttimer;
-    function refresh_systable(seconds) {
-        if (sttimer) {
-            window.clearInterval(sttimer);
-        }
-        if (seconds != 0) {
-            sttimer = window.setInterval('requestSystable()', seconds*1000);
-        }
-        else {
-            requestSystable(0);
-        }
-    }
-
-    function requestSystable() {
-        jsrsPOST = true;
-        jsrsExecute("%1\$s", displaySystable, "systable", Array(document.db_systable_form.db_refresh.value));
-    }
-
-    function displaySystable(returnstring) {
-        var result = jsrsArrayFromString(returnstring, "~");
-        if (result[0].length > 0) {
-            var target = $("st");
-            target.innerHTML = result[0];
-            if (str) delete str;
-            str = new SelectableTableRows($("systable"), true)
-        }
-    }
-    </script>
-
-EOT;
-
-    return sprintf($js, url_session('jsrs/systable_request.php'));
-}
-
-//
 // return inline javascript as a string
 //
 function js_javascript($js)
 {
-    return '<script language="JavaScript" type="text/javascript">'.$js."</script>\n";
+    return '<script type="text/javascript"'.csp_nonce_attr().'>'.$js."</script>\n";
 }
 
 function js_javascript_file($file)
 {
-    return '<script src="'.$file."\" type=\"text/javascript\"></script>\n";
+    return '<script src="'.htmlspecialchars((string) $file, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\" type=\"text/javascript\"></script>\n";
 }
 
 function js_javascript_variable($type, $name, $value)
@@ -456,7 +412,7 @@ function js_javascript_variable($type, $name, $value)
 
 function js_global_variables()
 {
-    return "<script language=\"javascript\" type=\"text/javascript\">\n"
+    return '<script type="text/javascript"'.csp_nonce_attr().">\n"
          .js_javascript_variable('string', 'php_session_name', session_name())
          .js_javascript_variable('string', 'php_xml_http_request_server_url', xml_http_request_server_url())
          .js_javascript_variable('string', 'php_charset', $GLOBALS['charset'])

@@ -464,4 +464,39 @@ class SecurityTest extends TestCase
             }
         }
     }
+
+    public function testCspNonceAndNoInlineEventHandlersInTemplates()
+    {
+        unset($GLOBALS['fbwa_csp_nonce']);
+        $nonce = csp_nonce();
+        $this->assertNotEmpty($nonce);
+        $this->assertEquals($nonce, csp_nonce());
+        $this->assertStringContainsString('nonce="' . $nonce . '"', csp_nonce_attr());
+        $this->assertStringContainsString('nonce="' . $nonce . '"', js_global_variables());
+
+        $root = dirname(__DIR__, 2);
+        $functions_src = file_get_contents($root . '/inc/functions.inc.php');
+        $this->assertStringContainsString("script-src 'self' 'nonce-", $functions_src);
+        $this->assertStringNotContainsString("script-src 'self' 'unsafe-inline'", $functions_src);
+
+        $files = array_merge(
+            glob($root . '/*.php'),
+            glob($root . '/inc/*.php'),
+            glob($root . '/panels/*.php'),
+            glob($root . '/views/*.php')
+        );
+        foreach ($files as $file) {
+            $src = file_get_contents($file);
+            $this->assertEquals(
+                0,
+                preg_match('/\bon(?:click|change|submit|focus|blur)\s*=/i', $src),
+                'Inline event handler found in ' . basename($file)
+            );
+            $this->assertEquals(
+                0,
+                preg_match('/href\s*=\s*["\']javascript:/i', $src),
+                'javascript: URI found in ' . basename($file)
+            );
+        }
+    }
 }
