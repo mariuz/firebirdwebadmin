@@ -513,6 +513,13 @@ class SecurityTest extends TestCase
             if (str_ends_with($file, '.js')) {
                 $this->assertStringNotContainsString('$(', $src, 'jQuery selector call found in ' . basename($file));
             }
+            if (str_ends_with($file, '.php')) {
+                $this->assertEquals(
+                    0,
+                    preg_match('/\(\s*(?:boolean|integer|double|binary)\s*\)/', $src),
+                    'Deprecated PHP 8.5 non-canonical cast found in ' . basename($file)
+                );
+            }
         }
     }
 

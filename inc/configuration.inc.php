@@ -12,7 +12,7 @@
 // i.e define('BINPATH', 'c:/firebird/bin/');
 //
 
-define('VERSION', '3.6.0');
+define('VERSION', '3.7.0');
 
 define('BINPATH', '/usr/sbin/');           // path to the interbase tools (isql, etc.)
 

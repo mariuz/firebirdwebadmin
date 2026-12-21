@@ -104,6 +104,7 @@ test('end-to-end Firebird workflow across pages, SQL editor, export, and logout'
     await page.goto('/data.php');
     await page.goto('/toggle_fold_panel.php?p=2&d=open');
     await expect(page.locator('input[name="dt_export_ignore_blobs"]')).toBeVisible();
+    await expect(page.locator('body')).not.toContainText('Non-canonical cast');
     await captureScreenshot(page, testInfo, '07-data-export');
 
     // Verify Users and Admin pages render cleanly

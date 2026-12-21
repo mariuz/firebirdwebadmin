@@ -23,12 +23,12 @@ if (have_panel_permissions($s_login['user'], 'adm_gfix', true)) {
                         'write_mode' => get_request_data('adm_write_mode'),
                         'use_space' => get_request_data('adm_use_space'),
                         'sweep_interval' => (int) get_request_data('adm_housekeeping'),
-                        'sweep_ignore' => (boolean) get_request_data('adm_sweep_ignore'),
+                        'sweep_ignore' => (bool) get_request_data('adm_sweep_ignore'),
                         'repair' => get_request_data('adm_repair'),
-                        'repair_ignore' => (boolean) get_request_data('adm_repair_ignore'),
+                        'repair_ignore' => (bool) get_request_data('adm_repair_ignore'),
                         'shutdown' => get_request_data('adm_shutdown'),
                         'shutdown_seconds' => (int) get_request_data('adm_shut_secs'),
-                        'reconnect' => (boolean) get_request_data('adm_shut_reconnect'),
+                        'reconnect' => (bool) get_request_data('adm_shut_reconnect'),
                         );
     }
 
@@ -210,14 +210,14 @@ if (have_panel_permissions($s_login['user'], 'adm_server', true)) {
 if (have_panel_permissions($s_login['user'], 'adm_backup', true)) {
     if (isset($_POST['adm_backup_doit'])) {
         $s_backup = array('target' => get_request_data('adm_bu_target'),
-                          'mdonly' => (boolean) get_request_data('adm_bu_mdonly'),
-                          'mdoldstyle' => (boolean) get_request_data('adm_bu_mdoldstyle'),
-                          'transport' => (boolean) get_request_data('adm_bu_transport'),
-                          'convert' => (boolean) get_request_data('adm_bu_convert'),
-                          'nogc' => (boolean) get_request_data('adm_bu_nogc'),
-                          'ignorecs' => (boolean) get_request_data('adm_bu_ignorecs'),
-                          'ignorelt' => (boolean) get_request_data('adm_bu_ignorelt'),
-                          'verbose' => (boolean) get_request_data('adm_bu_verbose'),
+                          'mdonly' => (bool) get_request_data('adm_bu_mdonly'),
+                          'mdoldstyle' => (bool) get_request_data('adm_bu_mdoldstyle'),
+                          'transport' => (bool) get_request_data('adm_bu_transport'),
+                          'convert' => (bool) get_request_data('adm_bu_convert'),
+                          'nogc' => (bool) get_request_data('adm_bu_nogc'),
+                          'ignorecs' => (bool) get_request_data('adm_bu_ignorecs'),
+                          'ignorelt' => (bool) get_request_data('adm_bu_ignorelt'),
+                          'verbose' => (bool) get_request_data('adm_bu_verbose'),
                           );
     }
 
@@ -271,14 +271,14 @@ if (have_panel_permissions($s_login['user'], 'adm_restore', true)) {
     if (isset($_POST['adm_restore_doit'])) {
         $s_restore = array('source' => get_request_data('adm_re_source'),
                            'target' => get_request_data('adm_re_target'),
-                           'overwrite' => (boolean) get_request_data('adm_re_overwrite'),
-                           'inactive' => (boolean) get_request_data('adm_re_inactive'),
-                           'oneattime' => (boolean) get_request_data('adm_re_oneattime'),
-                           'useall' => (boolean) get_request_data('adm_re_useall'),
-                           'novalidity' => (boolean) get_request_data('adm_re_novalidity'),
-                           'kill' => (boolean) get_request_data('adm_re_kill'),
-                           'verbose' => (boolean) get_request_data('adm_re_verbose'),
-                           'connect' => (boolean) get_request_data('adm_re_connect'),
+                           'overwrite' => (bool) get_request_data('adm_re_overwrite'),
+                           'inactive' => (bool) get_request_data('adm_re_inactive'),
+                           'oneattime' => (bool) get_request_data('adm_re_oneattime'),
+                           'useall' => (bool) get_request_data('adm_re_useall'),
+                           'novalidity' => (bool) get_request_data('adm_re_novalidity'),
+                           'kill' => (bool) get_request_data('adm_re_kill'),
+                           'verbose' => (bool) get_request_data('adm_re_verbose'),
+                           'connect' => (bool) get_request_data('adm_re_connect'),
                            );
 
         if ($s_restore['connect']) {

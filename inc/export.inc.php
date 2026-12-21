@@ -82,12 +82,12 @@ function get_export_form_data($old)
             'ftencl' => get_request_data('dt_export_csv_ftencl'),   // field types to enclose
             'fesc' => get_request_data('dt_export_csv_fesc'),     // escape character
             'lterm' => get_request_data('dt_export_csv_lterm'),    // lines terminated by
-            'fnamesf' => (boolean) get_request_data('dt_export_csv_fnamesf')   // field names at first row
+            'fnamesf' => (bool) get_request_data('dt_export_csv_fnamesf')   // field names at first row
         ),
-        'sql' => array('cnames' => (boolean) get_request_data('dt_export_sql_cnames'),   // column names
-            'qnames' => (boolean) get_request_data('dt_export_sql_qnames'),   // quote column names
-            'cfields' => (boolean) get_request_data('dt_export_sql_cfields'),  // computed fields
-            'info' => (boolean) get_request_data('dt_export_sql_info'),     // export info
+        'sql' => array('cnames' => (bool) get_request_data('dt_export_sql_cnames'),   // column names
+            'qnames' => (bool) get_request_data('dt_export_sql_qnames'),   // quote column names
+            'cfields' => (bool) get_request_data('dt_export_sql_cfields'),  // computed fields
+            'info' => (bool) get_request_data('dt_export_sql_info'),     // export info
             'lineend' => get_request_data('dt_export_sql_lineend'),           // line ending
             'ttable' => get_request_data('dt_export_sql_ttable')             // target table
         ),

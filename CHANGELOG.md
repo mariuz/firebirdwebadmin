@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Version 3.7.0 (21.12.2026)
+
+* [security:] Bundled all frontend assets locally under `assets/lib/` and locked down `Content-Security-Policy` to pure `'self'` + per-request script nonces with zero external CDN runtime dependencies (`CWE-829`), making FirebirdWebAdmin 100% air-gapped/offline ready.
+* [enhancement:] Upgraded UI from Bootstrap 3.4.1 + jQuery to **Bootstrap 5.3.3** (`bootstrap.bundle.min.js`), removed jQuery completely, refactored `js/miscellaneous.js` to vanilla DOM, replaced legacy Glyphicons fonts with crisp inline SVG icons (`fbwa_icon()`), and modernized the navbar, modals, alerts, cards, buttons, and forms across `views/`, `panels/`, and `inc/`.
+* [bugfix:] Fixed Bootstrap 5 User Settings modal stacking-context placement in `views/footer.php` and replaced deprecated PHP 8.5 `(boolean)` casts with canonical `(bool)` across `inc/export.inc.php`, `tables.php`, and `admin.php`.
+* [enhancement:] Expanded Playwright E2E tests across all 7 pages, settings modal, SQL Clear/SET TERM/BLOB flow, logout, and security headers/CSP/CSRF checks, with automated full-page screenshots uploaded as CI artifacts, and expanded PHPUnit coverage to 42 tests / 600+ assertions.
+
 ## Version 3.6.0 (21.12.2026)
 
 * [security:] Enforced strict per-request nonce-based `Content-Security-Policy` (`script-src 'self' 'nonce-...'`, removing `'unsafe-inline'`, adding `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`) and migrated all inline `onClick`/`onChange` attributes and `javascript:` URIs to `data-action` attributes with central event delegation in `js/miscellaneous.js`.

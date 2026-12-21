@@ -518,11 +518,11 @@ if (have_panel_permissions($s_login['user'], 'tb_show')) {
     // Reload button from the tb_show panel
     //
     if (isset($_POST['tb_show_reload'])) {
-        $s_tables_counts = (boolean) get_request_data('tb_show_counts');
-        $s_tables_cnames = (boolean) get_request_data('tb_show_cnames');
-        $s_tables_def = (boolean) get_request_data('tb_show_def');
-        $s_tables_comp = (boolean) get_request_data('tb_show_comp');
-        $s_tables_comment = (boolean) get_request_data('tb_show_comments');
+        $s_tables_counts = (bool) get_request_data('tb_show_counts');
+        $s_tables_cnames = (bool) get_request_data('tb_show_cnames');
+        $s_tables_def = (bool) get_request_data('tb_show_def');
+        $s_tables_comp = (bool) get_request_data('tb_show_comp');
+        $s_tables_comment = (bool) get_request_data('tb_show_comments');
         $s_tables_valid = false;
     }
 
