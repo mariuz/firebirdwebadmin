@@ -74,7 +74,7 @@ final class RpcController
         $post = is_array($parsedBody) ? $parsedBody : $_POST;
 
         $func = isset($post['f']) && is_string($post['f']) ? trim($post['f']) : '';
-        if (!in_array($func, self::ALLOWED_FUNCTIONS, true) || !is_callable($func)) {
+        if (!in_array($func, self::ALLOWED_FUNCTIONS, true) || !function_exists($func)) {
             FirebirdConnection::close($GLOBALS['dbhandle'] ?? null);
             $response->getBody()->write('bad request!');
 
