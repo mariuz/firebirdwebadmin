@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Version 3.6.0 (21.12.2026)
+
+* [security:] Enforced strict per-request nonce-based `Content-Security-Policy` (`script-src 'self' 'nonce-...'`, removing `'unsafe-inline'`, adding `base-uri 'self'`, `form-action 'self'`, `object-src 'none'`) and migrated all inline `onClick`/`onChange` attributes and `javascript:` URIs to `data-action` attributes with central event delegation in `js/miscellaneous.js`.
+* [security:] Added verified SHA-384 Subresource Integrity (`integrity` + `crossorigin="anonymous"`) to all Bootstrap, jQuery, and CodeMirror CDN assets, removed legacy IE8 shims (`oss.maxcdn.com`), and enabled Apache `mod_headers` (`Header setifempty`) in `.htaccess` and Docker so static responses receive baseline security headers without duplicating PHP headers.
+* [security:] Added direct-access guards (`if (!defined('VERSION'))`) across all 39 internal `panels/*.php` and `views/*.php` templates (`CWE-425`).
+* [security:] Migrated `inc/xml_http_request_server.php` and `js/miscellaneous.js` (`doRequest`, `requestFKValues`) from GET to CSRF-protected POST (`X-CSRF-Token`), replaced `md5(uniqid(...))` iframe job keys with `bin2hex(random_bytes(16))`, and re-verified `have_panel_permissions()` in `iframe_content.php`.
+* [security:] Migrated customization cookies (`set_customize_cookie` / `set_customize_settings`) from custom `\n`/`|`/`#` delimiters (v3) to schema-validated JSON (v4), also fixing the legacy field-offset mismatch.
+* [security:] Hardened DDL builders (`build_coldef`, `build_datatype`, `tables.php`, `inc/domains.inc.php`, `inc/triggers.inc.php`), neutralized CSV formula injection (`CWE-1236`) in `inc/export.inc.php`, removed legacy `with`/`eval` from `js_checkColConstraint()`, and fixed a literal `csrf_field()` bug in `panels/tb_show.php`.
+* [enhancement:] Expanded PHPUnit (`tests/Unit/SecurityTest.php`, 41 tests / 459 assertions) and Playwright E2E security regression coverage (`tests/e2e/example.spec.js`), and updated CI dependencies (`@playwright/test` 1.66.0, `actions/checkout` v7, `actions/setup-node` v7, `github/codeql-action` v4).
+
 ## Version 3.5.0 (21.12.2026)
 
 * [security:] Eliminated OS command injection (`CWE-78`) by replacing shell-interpolated `exec()` / `ibwa_escapeshellarg()` with `proc_open()` argument arrays and passing `isql-fb` credentials via `ISC_USER`/`ISC_PASSWORD` environment variables.
