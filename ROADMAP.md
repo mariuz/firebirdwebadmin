@@ -184,3 +184,11 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Replaced raw HTML concatenation in `inc/DataForm.php` (-214 LOC) with `FirebirdWebAdmin\View\DataFormRenderer` + `templates/partials/data_form.html.twig`.
   - Extracted panel state & array helpers from `inc/array_functions.inc.php` and `inc/functions.inc.php` into `FirebirdWebAdmin\Core\PanelState`.
   - Added live Firebird table/row CRUD Playwright E2E test covering `/database`, `/sql`, `/tables`, `/data` (`dt_enter` + `data_form.html.twig`), `tb_watch`, and cleanup across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 12 — RequestInput, ColumnDiff, JsBuilder & Full Row CRUD E2E (`v4.6.0`)
+
+- [x] **Extract `RequestInput`, `ColumnDiff`, `JsBuilder` & Expand Full CRUD E2E (`v4.6.0`)**
+  - Extracted `FirebirdWebAdmin\Core\RequestInput`, `FirebirdWebAdmin\Database\ColumnDiff`, and `FirebirdWebAdmin\View\JsBuilder` (all PHPStan Level 8) from `inc/functions.inc.php` and `inc/javascript.inc.php`.
+  - Expanded live Firebird Playwright E2E coverage to test full row Create, Watch, Edit (`dt_edit` + `RowCrud::buildUpdateStatement`), and Delete (`confirm.html.twig`) across Chromium, Firefox, and WebKit.

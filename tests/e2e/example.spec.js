@@ -258,6 +258,21 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('input[name="tb_watch_select"]').click();
     await expect(page.locator('body')).toContainText('Hello Twig 3');
 
+    // Edit the row via Watch Table -> Twig 3 dt_edit + data_form.html.twig + RowCrud::buildUpdateStatement
+    await page.locator('a[href*="watchtable.php?edit="]').first().click();
+    await expect(page.locator('form[name="dt_edit_form_1"]')).toBeVisible();
+    await page.locator('input[name="dt_edit_field_1_1"]').fill('Updated Twig 3');
+    await page.locator('input[name="dt_edit_save_1"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).toContainText('Updated Twig 3');
+
+    // Delete the row via Watch Table -> Twig 3 confirm.html.twig
+    await page.locator('a[href*="watchtable.php?del="]').first().click();
+    await expect(page.locator('form[name="confirm_row1"]')).toBeVisible();
+    await page.locator('form[name="confirm_row1"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).not.toContainText('Updated Twig 3');
+
     // Clean up test table
     await page.goto('/sql');
     await page.evaluate((tbl) => {

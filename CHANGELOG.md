@@ -1,5 +1,13 @@
 # ChangeLog
 
+## Version 4.6.0 (22.12.2026)
+
+* [architecture:] Extracted three more typed PSR-4 services analyzed at PHPStan Level 8:
+  * `FirebirdWebAdmin\Core\RequestInput` — safe request parameter extraction with explicit superglobal allowlisting (`POST`/`GET`/`COOKIE`), replacing `get_request_data()` in `inc/functions.inc.php`.
+  * `FirebirdWebAdmin\Database\ColumnDiff` — null-safe POST column/datatype form parsing and datatype/FK modification detection (`save_coldef()`, `save_datatype()`, `datatype_is_modified()`, `column_fk_is_modified()`, -67 LOC from `inc/functions.inc.php`).
+  * `FirebirdWebAdmin\View\JsBuilder` — CSP-nonce-protected inline script and JSON-encoded JS variable builder with identifier validation (delegated from `inc/javascript.inc.php`).
+* [testing:] Expanded the live Firebird CRUD Playwright E2E test to cover the **complete row lifecycle** (**Create Table → Show Tables → Insert Row (`dt_enter` + `data_form.html.twig`) → Watch Table → Edit Row (`watchtable` + `dt_edit` + `RowCrud::buildUpdateStatement`) → Delete Row (`watchtable` + `confirm.html.twig`) → Drop Table**) across Chromium, Firefox, and WebKit; expanded `ArchitectureTest` for `RequestInput`, `ColumnDiff`, and `JsBuilder`.
+
 ## Version 4.5.0 (22.12.2026)
 
 * [architecture:] Migrated `inc/DataForm.php` (-214 LOC) from raw HTML string concatenation to an auto-escaped **Twig 3** partial (`templates/partials/data_form.html.twig`) backed by `FirebirdWebAdmin\View\DataFormRenderer`, fixing unguarded `$s_wt['blob_as']` array lookups and URL-encoding BLOB query parameters.

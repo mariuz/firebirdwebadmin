@@ -263,25 +263,7 @@ function save_coldef($idx)
 {
     global $s_coldefs;
 
-    $s_coldefs[$idx] = save_datatype($idx);
-    $s_coldefs[$idx]['comp'] = isset($_POST['cd_def_comp' . $idx]) ? $_POST['cd_def_comp' . $idx] : null;
-    $s_coldefs[$idx]['domain'] = !empty($_POST['cd_def_domain' . $idx]) ? $_POST['cd_def_domain' . $idx] : null;
-    $s_coldefs[$idx]['default'] = get_request_data('cd_def_default' . $idx);
-    $s_coldefs[$idx]['check'] = get_request_data('cd_def_check' . $idx);
-    $s_coldefs[$idx]['notnull'] = !empty($_POST['cd_def_notnull' . $idx]) ? $_POST['cd_def_notnull' . $idx] : null;
-    $s_coldefs[$idx]['unique'] = !empty($_POST['cd_def_unique' . $idx]) ? $_POST['cd_def_unique' . $idx] : null;
-    $s_coldefs[$idx]['primary'] = !empty($_POST['cd_def_primary' . $idx]) ? $_POST['cd_def_primary' . $idx] : null;
-    $s_coldefs[$idx]['fk_name'] = !empty($_POST['cd_def_fk_name_' . $idx]) ? $_POST['cd_def_fk_name_' . $idx] : null;
-    $s_coldefs[$idx]['fk_table'] = !empty($_POST['cd_def_fk_table_' . $idx]) ? $_POST['cd_def_fk_table_' . $idx] : null;
-    $s_coldefs[$idx]['fk_column'] = !empty($_POST['cd_def_fk_col_' . $idx]) ? $_POST['cd_def_fk_col_' . $idx] : null;
-    $s_coldefs[$idx]['on_update'] = !empty($_POST['cd_def_ou_' . $idx]) ? $_POST['cd_def_ou_' . $idx] : null;
-    $s_coldefs[$idx]['on_delete'] = !empty($_POST['cd_def_od_' . $idx]) ? $_POST['cd_def_od_' . $idx] : null;
-
-    if ($idx == 'mod') {
-        $s_coldefs['mod']['fk_del'] = isset($_POST['cd_def_fk_del_mod']) ? true : false;
-        $s_coldefs['mod']['pk_del'] = isset($_POST['cd_def_pk_del_mod']) ? true : false;
-        $s_coldefs['mod']['uq_del'] = isset($_POST['cd_def_uq_del_mod']) ? true : false;
-    }
+    $s_coldefs[$idx] = \FirebirdWebAdmin\Database\ColumnDiff::parseColumnDefFromPost($_POST, $idx);
 }
 
 
@@ -290,23 +272,7 @@ function save_coldef($idx)
 //
 function save_datatype($idx)
 {
-
-    $coldef['name'] = strtoupper(get_request_data('cd_def_name' . $idx));
-    $coldef['type'] = $_POST['cd_def_type' . $idx];
-    $coldef['size'] = trim($_POST['cd_def_size' . $idx]);
-    $coldef['charset'] = $_POST['cd_def_charset' . $idx];
-    $coldef['collate'] = (isset($_POST['cd_def_collate' . $idx])) ? $_POST['cd_def_collate' . $idx] : null;
-    $coldef['prec'] = trim($_POST['cd_def_prec' . $idx]);
-    $coldef['scale'] = trim($_POST['cd_def_scale' . $idx]);
-    $coldef['stype'] = trim($_POST['cd_def_stype' . $idx]);
-    $coldef['segsize'] = trim($_POST['cd_def_segsize' . $idx]);
-
-    // domains only
-    $coldef['default'] = get_request_data('cd_def_default');
-    $coldef['check'] = get_request_data('cd_def_check');
-    $coldef['notnull'] = (isset($_POST['cd_def_notnull'])) ? true : false;
-
-    return $coldef;
+    return \FirebirdWebAdmin\Database\ColumnDiff::parseDatatypeFromPost($_POST, $idx);
 }
 
 
@@ -315,20 +281,10 @@ function save_datatype($idx)
 //
 function datatype_is_modified($olddef, $coldef)
 {
-
-    $varnames = array('type', 'size', 'charset', 'prec', 'scale', 'stype', 'segsize');
-
-    foreach ($varnames as $name) {
-        if ((isset($olddef[$name]) && $olddef[$name] != $coldef[$name])
-            || (!isset($coldef[$name]) && !empty($olddef[$name]))
-            || (!isset($olddef[$name]) && !empty($coldef[$name]))
-        ) {
-
-            return true;
-        }
-    }
-
-    return false;
+    return \FirebirdWebAdmin\Database\ColumnDiff::isDatatypeModified(
+        is_array($olddef) ? $olddef : array(),
+        is_array($coldef) ? $coldef : array()
+    );
 }
 
 
@@ -337,19 +293,10 @@ function datatype_is_modified($olddef, $coldef)
 //
 function column_fk_is_modified($olddef, $coldef)
 {
-
-    $varnames = array('fk_name', 'on_update', 'on_delete', 'fk_table', 'fk_column');
-    foreach ($varnames as $name) {
-        if ((isset($olddef[$name]) && $olddef[$name] != $coldef[$name])
-            || (!isset($coldef[$name]) && !empty($olddef[$name]))
-            || (!isset($olddef[$name]) && !empty($coldef[$name]))
-        ) {
-
-            return true;
-        }
-    }
-
-    return false;
+    return \FirebirdWebAdmin\Database\ColumnDiff::isForeignKeyModified(
+        is_array($olddef) ? $olddef : array(),
+        is_array($coldef) ? $coldef : array()
+    );
 }
 
 
@@ -1187,21 +1134,7 @@ function ibwa_escapeshellarg($str)
 //
 function get_request_data($name, $source = 'POST')
 {
-
-    if (isset($GLOBALS['_' . $source][$name])) {
-        if (is_array($GLOBALS['_' . $source][$name])) {
-            return $GLOBALS['_' . $source][$name];
-        }
-        $data = trim($GLOBALS['_' . $source][$name]);
-        if ($source == 'GET') {
-            $data = urldecode($data);
-        }
-
-        return $data;
-    } else {
-
-        return null;
-    }
+    return \FirebirdWebAdmin\Core\RequestInput::get((string) $name, (string) $source);
 }
 
 

@@ -5,9 +5,11 @@ use FirebirdWebAdmin\Core\CustomizationCookie;
 use FirebirdWebAdmin\Core\LanguageRegistry;
 use FirebirdWebAdmin\Core\PanelState;
 use FirebirdWebAdmin\Core\PermissionPolicy;
+use FirebirdWebAdmin\Core\RequestInput;
 use FirebirdWebAdmin\Core\SessionManager;
 use FirebirdWebAdmin\Core\SessionStore;
 use FirebirdWebAdmin\Database\Charset;
+use FirebirdWebAdmin\Database\ColumnDiff;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
 use FirebirdWebAdmin\Database\ExportConfig;
@@ -25,6 +27,7 @@ use FirebirdWebAdmin\Security\SqlGuard;
 use FirebirdWebAdmin\Security\WhereParser;
 use FirebirdWebAdmin\View\DataFormRenderer;
 use FirebirdWebAdmin\View\HtmlFormBuilder;
+use FirebirdWebAdmin\View\JsBuilder;
 use FirebirdWebAdmin\View\PageRenderer;
 use FirebirdWebAdmin\View\PanelRenderer;
 use FirebirdWebAdmin\View\TwigFactory;
@@ -221,6 +224,37 @@ class ArchitectureTest extends TestCase
         $this->assertNull(PanelState::maxKey([]));
         $this->assertEquals('****', PanelState::passwordStars('test'));
         $this->assertEquals('Firebird Web Admin / SQL: emp.fdb', PanelState::buildPageTitle('SQL', true, 'emp.fdb'));
+
+        // Verify RequestInput trimming, GET urldecode, array passthrough, and superglobal allowlisting
+        $this->assertEquals('hello', RequestInput::get('q', 'POST', ['q' => '  hello  ']));
+        $this->assertEquals('a b', RequestInput::get('q', 'GET', ['q' => 'a+b']));
+        $this->assertSame(['1', '2'], RequestInput::get('ids', 'POST', ['ids' => ['1', '2']]));
+        $this->assertNull(RequestInput::get('PATH', 'ENV'));
+        $this->assertEquals('fallback', RequestInput::getString('missing', 'POST', 'fallback', []));
+
+        // Verify ColumnDiff POST parsing and modification detection
+        $parsedCol = ColumnDiff::parseColumnDefFromPost([
+            'cd_def_name0' => 'username',
+            'cd_def_type0' => 'VARCHAR',
+            'cd_def_size0' => ' 64 ',
+            'cd_def_charset0' => 'UTF8',
+            'cd_def_notnull0' => '1',
+        ], 0);
+        $this->assertEquals('USERNAME', $parsedCol['name']);
+        $this->assertEquals('VARCHAR', $parsedCol['type']);
+        $this->assertEquals('64', $parsedCol['size']);
+        $this->assertEquals('1', $parsedCol['notnull']);
+        $this->assertTrue(ColumnDiff::isDatatypeModified(['type' => 'VARCHAR', 'size' => '32'], ['type' => 'VARCHAR', 'size' => '64']));
+        $this->assertFalse(ColumnDiff::isDatatypeModified(['type' => 'INTEGER'], ['type' => 'INTEGER']));
+        $this->assertTrue(ColumnDiff::isForeignKeyModified(['fk_table' => 'USERS'], ['fk_table' => 'ACCOUNTS']));
+        $this->assertFalse(ColumnDiff::isForeignKeyModified(['fk_table' => 'USERS'], ['fk_table' => 'USERS']));
+
+        // Verify JsBuilder CSP nonces, JSON encoding, and identifier validation
+        $focusJs = JsBuilder::giveFocus('f', 'x');
+        $this->assertStringContainsString('nonce="' . Csp::nonce() . '"', $focusJs);
+        $this->assertStringContainsString('document.forms["f"]', $focusJs);
+        $this->assertEquals('', JsBuilder::jsVariable('string', 'bad;name', '1'));
+        $this->assertStringContainsString('var ok_var="\u003Cscript\u003E";', JsBuilder::jsVariable('string', 'ok_var', '<script>'));
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()

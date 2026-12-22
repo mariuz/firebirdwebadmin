@@ -66,15 +66,7 @@ EOT;
 //
 function js_giveFocus($form, $field)
 {
-    $j_form = json_encode((string) $form, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-    $j_field = json_encode((string) $field, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-    $js = '<script type="text/javascript"'.csp_nonce_attr().">\n";
-    $js .= "    if (document.forms[$j_form] && document.forms[$j_form].elements[$j_field]) {\n";
-    $js .= "        document.forms[$j_form].elements[$j_field].focus();\n";
-    $js .= "    }\n";
-    $js .= "</script>\n";
-
-    return $js;
+    return \FirebirdWebAdmin\View\JsBuilder::giveFocus((string) $form, (string) $field);
 }
 
 //
@@ -82,11 +74,7 @@ function js_giveFocus($form, $field)
 //
 function js_window_resize($width, $height)
 {
-    $js = '<script type="text/javascript"'.csp_nonce_attr().">\n"
-           .'   window.resizeTo('.(int) $width.', '.(int) $height.");\n"
-          ."</script>\n";
-
-    return $js;
+    return \FirebirdWebAdmin\View\JsBuilder::windowResize((int) $width, (int) $height);
 }
 
 //
@@ -389,28 +377,21 @@ EOT;
 //
 function js_javascript($js)
 {
-    return '<script type="text/javascript"'.csp_nonce_attr().'>'.$js."</script>\n";
+    return \FirebirdWebAdmin\View\JsBuilder::inlineScript((string) $js);
 }
 
 function js_javascript_variable($type, $name, $value)
 {
-    switch ($type) {
-    case 'string':
-        $value_str = json_encode((string) $value, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
-        break;
-    default:
-        $value_str = "''";
-    }
-
-    return 'var '.$name.'='.$value_str.";\n";
+    return \FirebirdWebAdmin\View\JsBuilder::jsVariable((string) $type, (string) $name, $value);
 }
 
 function js_global_variables()
 {
-    return '<script type="text/javascript"'.csp_nonce_attr().">\n"
-         .js_javascript_variable('string', 'php_session_name', session_name())
-         .js_javascript_variable('string', 'php_xml_http_request_server_url', xml_http_request_server_url())
-         .js_javascript_variable('string', 'php_charset', $GLOBALS['charset'])
-         .js_javascript_variable('string', 'php_csrf_token', csrf_token())
-         ."</script>\n";
+    $sessionName = session_name();
+
+    return \FirebirdWebAdmin\View\JsBuilder::globalVariables(
+        is_string($sessionName) ? $sessionName : '',
+        xml_http_request_server_url(),
+        (string) ($GLOBALS['charset'] ?? 'UTF-8')
+    );
 }
