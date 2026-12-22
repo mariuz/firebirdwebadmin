@@ -9,9 +9,11 @@ use FirebirdWebAdmin\Core\SessionStore;
 use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
+use FirebirdWebAdmin\Database\ExportConfig;
 use FirebirdWebAdmin\Database\FirebirdConnection;
 use FirebirdWebAdmin\Database\FirebirdMetadata;
 use FirebirdWebAdmin\Database\IsqlRunner;
+use FirebirdWebAdmin\Database\RowCrud;
 use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Security\Csp;
 use FirebirdWebAdmin\Security\Csrf;
@@ -20,6 +22,7 @@ use FirebirdWebAdmin\Security\PathPolicy;
 use FirebirdWebAdmin\Security\RedirectValidator;
 use FirebirdWebAdmin\Security\SqlGuard;
 use FirebirdWebAdmin\Security\WhereParser;
+use FirebirdWebAdmin\View\HtmlFormBuilder;
 use FirebirdWebAdmin\View\PageRenderer;
 use FirebirdWebAdmin\View\PanelRenderer;
 use FirebirdWebAdmin\View\TwigFactory;
@@ -163,6 +166,48 @@ class ArchitectureTest extends TestCase
         [$isqlOut, $isqlErr] = IsqlRunner::execute('SELECT 1 FROM RDB$DATABASE;', 'SYSDBA', 'secret', 'test.fdb', 'localhost', '/nonexistent_bin_dir/', TMPPATH);
         $this->assertSame([], $isqlOut);
         $this->assertNotEmpty($isqlErr);
+
+        // Verify ExportConfig defaults, suffix rewriting, placeholders, MIME types, and validation
+        $expDefaults = ExportConfig::defaults(['USERS', 'ITEMS'], 'Y-m-d', 'H:i:s');
+        $this->assertEquals('csv', $expDefaults['format']);
+        $this->assertSame(['USERS', 'ITEMS'], $expDefaults['source']['dbtables']);
+        $this->assertFalse($expDefaults['general']['ignore_blobs']);
+        $this->assertEquals('export.sql', ExportConfig::fixFilenameSuffix('export.csv', 'sql'));
+        $this->assertEquals('text/csv', ExportConfig::mimetype('csv'));
+        $this->assertEquals('text/sql', ExportConfig::mimetype('sql'));
+        $this->assertEquals('application/octet-stream', ExportConfig::mimetype('ext'));
+        $this->assertEquals("a\nb\tc \\", ExportConfig::replaceEscapeSequences('a\nb\tc\s\\\\'));
+        $this->assertEquals('mydb_USERS_20260102', ExportConfig::replacePlaceholders('__DB_____TABLE___%Y%m%d', 'mydb', 'USERS', mktime(0, 0, 0, 1, 2, 2026)));
+        $this->assertEquals('abc', ExportConfig::prepareValue('abc   ', 'CHAR'));
+        $this->assertSame(['', 'Select a table'], ExportConfig::validate($expDefaults, 'Select a table'));
+
+        // Verify HtmlFormBuilder null-safe escaping and attribute allowlisting
+        $tf = HtmlFormBuilder::textField('q', 20, 50, '"<script>', 'text', ['data-action' => 'test', 'bad attr' => 'drop']);
+        $this->assertStringContainsString('value="&quot;&lt;script&gt;"', $tf);
+        $this->assertStringContainsString('data-action="test"', $tf);
+        $this->assertStringNotContainsString('bad attr', $tf);
+        $sel = HtmlFormBuilder::selectList('lang', ['English', 'Czech'], null, true);
+        $this->assertStringContainsString('<option />', $sel);
+        $this->assertStringContainsString('<option value="Czech">Czech</option>', $sel);
+        $cb = HtmlFormBuilder::checkbox('flag', '1', true);
+        $this->assertStringContainsString(' checked', $cb);
+        $this->assertEquals('href="#" data-action="comment-area"', HtmlFormBuilder::renderLinkAttrs('data-action="comment-area"'));
+
+        // Verify RowCrud parameterized INSERT/UPDATE builders, default extraction, and dependency HTML
+        $ins = RowCrud::buildInsertStatement('USERS', ['ID', 'NAME'], 2, ['ID', 'NAME'], 3);
+        $this->assertEquals('', $ins['error']);
+        $this->assertEquals('INSERT INTO "USERS" ("ID", "NAME") VALUES (?, ?)', $ins['sql']);
+
+        $badIns = RowCrud::buildInsertStatement('USERS', ['EVIL_COL'], 1, ['ID', 'NAME'], 3);
+        $this->assertEquals('Invalid column name', $badIns['error']);
+
+        $upd = RowCrud::buildUpdateStatement('USERS', ['NAME'], 'WHERE "ID"=42', ['ID', 'NAME'], 3);
+        $this->assertEquals('', $upd['error']);
+        $this->assertEquals('UPDATE "USERS" SET "NAME"=? WHERE "ID" = ?', $upd['sql']);
+        $this->assertSame(['42'], $upd['whereParams']);
+
+        $this->assertEquals('ACTIVE', RowCrud::extractFieldDefault("DEFAULT 'ACTIVE'"));
+        $this->assertStringContainsString('&lt;b&gt;VIEW&lt;/b&gt;', RowCrud::formatDependenciesHtml([['type' => '<b>VIEW</b>', 'name' => 'V_TEST']]));
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()

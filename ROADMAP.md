@@ -166,3 +166,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted Firebird server/type/charset/system-table metadata from `inc/firebird.inc.php` (-262 LOC) and `inc/functions.inc.php` (-109 LOC) into `FirebirdWebAdmin\Database\FirebirdMetadata`, `FirebirdWebAdmin\Database\IsqlRunner`, and `FirebirdWebAdmin\Core\PermissionPolicy`.
   - Removed obsolete unused legacy helpers (`get_tabmenu`, `get_php_version`, `get_open_panel_start`, `get_open_panel_end`, `js_javascript_file`, `get_context_variables`).
   - Raised PHPStan static analysis strictness on `src/` (`phpstan-src.neon`) from level 5 to **level 8** and added unit tests covering all extracted services.
+
+---
+
+## Phase 10 — Export, Form Builder & Row CRUD Service Extractions (`v4.4.0`)
+
+- [x] **Extract `ExportConfig`, `HtmlFormBuilder` & `RowCrud` (`v4.4.0`)**
+  - Extracted export configuration, validation, MIME mapping, and placeholder expansion from `inc/export.inc.php` into `FirebirdWebAdmin\Database\ExportConfig`.
+  - Extracted null-safe, strictly HTML-escaped form widget builders from `inc/panel_elements.inc.php` into `FirebirdWebAdmin\View\HtmlFormBuilder` (eliminating PHP 8.x `htmlspecialchars(null)` deprecations and validating HTML attribute names).
+  - Extracted parameterized `INSERT`/`UPDATE` SQL builders, default value parsing, and dependency formatting from `inc/functions.inc.php` into `FirebirdWebAdmin\Database\RowCrud`.

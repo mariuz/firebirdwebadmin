@@ -498,9 +498,14 @@ function build_user_options($with_sysdba = true)
 //
 function get_selectlist($name, $arr, $sel = null, $empty = false, $tags = array(), $size = 1)
 {
-    $html = get_indexed_selectlist($name, array_combine($arr, $arr), $sel, $empty, $tags, $size);
-
-    return $html;
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::selectList(
+        (string) $name,
+        is_array($arr) ? array_values($arr) : array(),
+        $sel,
+        (bool) $empty,
+        is_array($tags) ? $tags : array(),
+        (int) $size
+    );
 }
 
 //
@@ -508,25 +513,14 @@ function get_selectlist($name, $arr, $sel = null, $empty = false, $tags = array(
 //
 function get_indexed_selectlist($name, $arr, $sel = null, $empty = false, $tags = array(), $size = 1)
 {
-    $sel = is_array($sel) ? array_map('htmlspecialchars', $sel) : htmlspecialchars($sel);
-
-    $html = '<select class="form-control" id="'.$name.'" name="'.$name.'" size="'.$size.'"'.get_tags_string($tags).">\n";
-    if ($empty == true) {
-        $html .= "<option />\n";
-    }
-
-    foreach ($arr as $idx => $opt) {
-        $opt = htmlspecialchars($opt);
-        $idx = htmlspecialchars($idx);
-        $html .= '<option value="'.$idx.'"';
-        if ((is_array($sel)  &&  in_array($idx, $sel))  ||  (is_string($sel)  &&  $idx == $sel)) {
-            $html .= ' selected';
-        }
-        $html .= ">$opt</option>\n";
-    }
-    $html .= "</select>\n";
-
-    return $html;
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::indexedSelectList(
+        (string) $name,
+        is_array($arr) ? $arr : array(),
+        $sel,
+        (bool) $empty,
+        is_array($tags) ? $tags : array(),
+        (int) $size
+    );
 }
 
 //
@@ -539,9 +533,7 @@ function get_yesno_selectlist($name, $sel = null, $empty = false, $tags = array(
     $arr = array('Yes' => $sql_strings['Yes'],
                  'No' => $sql_strings['No'], );
 
-    $html = get_indexed_selectlist($name, $arr, $sel, $empty, $tags);
-
-    return $html;
+    return get_indexed_selectlist($name, $arr, $sel, $empty, $tags);
 }
 
 //
@@ -549,16 +541,14 @@ function get_yesno_selectlist($name, $sel = null, $empty = false, $tags = array(
 //
 function get_textfield($name, $size, $maxlength = null, $value = null, $type = 'text', $tags = array())
 {
-    $html = '<input class="form-control" type="'.$type.'" id="'.$name.'" name="'.$name.'" size="'.$size.'"';
-    if ($maxlength !== null) {
-        $html .= ' maxlength="'.$maxlength.'"';
-    }
-    if ($value !== null) {
-        $html .= ' value="'.htmlspecialchars($value).'"';
-    }
-    $html .= get_tags_string($tags).">\n";
-
-    return $html;
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::textField(
+        (string) $name,
+        $size,
+        $maxlength,
+        $value,
+        (string) $type,
+        is_array($tags) ? $tags : array()
+    );
 }
 
 //
@@ -566,9 +556,7 @@ function get_textfield($name, $size, $maxlength = null, $value = null, $type = '
 //
 function hidden_field($name, $value)
 {
-    $html = '<input type="hidden" name="'.$name.'" value="'.htmlspecialchars($value)."\">\n";
-
-    return $html;
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::hiddenField((string) $name, $value);
 }
 
 //
@@ -576,10 +564,12 @@ function hidden_field($name, $value)
 //
 function get_checkbox($name, $value, $checked, $tags = array())
 {
-    $checked_str = $checked ?  ' checked' : '';
-    $html = '<input type="checkbox" name="'.$name.'" id="'.$name.'" value="'.htmlspecialchars($value).'"'.$checked_str.get_tags_string($tags).'>';
-
-    return $html;
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::checkbox(
+        (string) $name,
+        $value,
+        (bool) $checked,
+        is_array($tags) ? $tags : array()
+    );
 }
 
 //
@@ -587,12 +577,7 @@ function get_checkbox($name, $value, $checked, $tags = array())
 //
 function get_tags_string($tags)
 {
-    $tags_str = '';
-    foreach ($tags as $tag => $val) {
-        $tags_str .= sprintf(' %s="%s"', $tag, htmlspecialchars((string) $val, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
-    }
-
-    return $tags_str;
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::tagsString(is_array($tags) ? $tags : array());
 }
 
 //
@@ -600,12 +585,7 @@ function get_tags_string($tags)
 //
 function render_link_attrs($url_or_attrs)
 {
-    $str = trim((string) $url_or_attrs);
-    if (strpos($str, 'data-') === 0) {
-        return 'href="#" ' . $str;
-    }
-
-    return 'href="' . htmlspecialchars($str, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::renderLinkAttrs((string) $url_or_attrs);
 }
 
 //
@@ -613,9 +593,7 @@ function render_link_attrs($url_or_attrs)
 //
 function comment_link_attrs($type, $name)
 {
-    return 'data-action="comment-area"'
-         . ' data-type="' . htmlspecialchars((string) $type, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"'
-         . ' data-name="' . htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+    return \FirebirdWebAdmin\View\HtmlFormBuilder::commentLinkAttrs((string) $type, (string) $name);
 }
 
 //

@@ -13,48 +13,15 @@ function get_export_defaults()
 {
     $date_default = ini_get('ibase.dateformat');
     $time_default = ini_get('ibase.timeformat');
-    if (empty($date_default)) {
-        $date_default = 'Y-m-d';
-    }
-    if (empty($time_default)) {
-        $time_default = 'H:i:s';
-    }
-
     $dbtables = (isset($GLOBALS['s_tables']) && is_array($GLOBALS['s_tables']))
         ? array_keys($GLOBALS['s_tables'])
         : array();
 
-    $export = array('format' => 'csv',
-        'source' => array('option' => 'table',
-            'table' => '',
-            'dbtables' => $dbtables,
-            'query' => '',
-        ),
-        'target' => array('option' => 'screen',
-            'filename' => '__TABLE__-%Y%m%d.csv',
-        ),
-        'general' => array('replnull' => 'NULL',                       // replace NULL values by
-            'date' => $date_default,  // date format
-            'time' => $time_default,  // time format
-            'ignore_blobs' => false   // ignore BLOB fields on export
-        ),
-        'csv' => array('fterm' => ';',        // fields terminated by
-            'fencl' => '"',        // fields enclosed by
-            'ftencl' => 'nonnum',   // field types to enclose
-            'fesc' => '"',        // escape character
-            'lterm' => '\n',       // lines terminated by
-            'fnamesf' => true        // field names at first row
-        ),
-        'sql' => array('cnames' => true,       // column names
-            'qnames' => false,      // quote column names
-            'cfields' => false,      // computed fields
-            'info' => true,       // export info
-            'lineend' => '\n',       // line ending
-            'ttable' => '__TABLE__' // target table
-        ),
+    return \FirebirdWebAdmin\Database\ExportConfig::defaults(
+        $dbtables,
+        is_string($date_default) ? $date_default : null,
+        is_string($time_default) ? $time_default : null
     );
-
-    return $export;
 }
 
 //
@@ -107,31 +74,31 @@ function get_export_form_data($old)
 //
 function set_export_defaults($format, $export)
 {
-    $defaults = get_export_defaults();
+    $date_default = ini_get('ibase.dateformat');
+    $time_default = ini_get('ibase.timeformat');
+    $dbtables = (isset($GLOBALS['s_tables']) && is_array($GLOBALS['s_tables']))
+        ? array_keys($GLOBALS['s_tables'])
+        : array();
 
-    $export['general'] = $defaults['general'];
-    $export[$format] = $defaults[$format];
-
-    if ($export['target']['option'] == 'file') {
-        $export['target']['filename'] = fix_export_filename_suffix($defaults['target']['filename'], $format);
-    }
-
-    return $export;
+    return \FirebirdWebAdmin\Database\ExportConfig::applyDefaults(
+        (string) $format,
+        is_array($export) ? $export : array(),
+        $dbtables,
+        is_string($date_default) ? $date_default : null,
+        is_string($time_default) ? $time_default : null
+    );
 }
 
 //
 // check plausibility for $s_export and the form values
 function check_export_form_data($export)
 {
-    global $ERRORS, $WARNINGS;
+    global $WARNINGS;
 
-    $error = $warning = '';
-
-    if ($export['source']['option'] == 'table' && empty($export['source']['table'])) {
-        $warning .= $WARNINGS['SELECT_TABLE_FIRST'];
-    }
-
-    return array($error, $warning);
+    return \FirebirdWebAdmin\Database\ExportConfig::validate(
+        is_array($export) ? $export : array(),
+        (string) ($WARNINGS['SELECT_TABLE_FIRST'] ?? '')
+    );
 }
 
 //
@@ -139,11 +106,7 @@ function check_export_form_data($export)
 //
 function fix_export_filename_suffix($filename, $format)
 {
-    if (substr($filename, strlen($filename) - 4, 1) == '.') {
-        $filename = substr($filename, 0, -3).$format;
-    }
-
-    return $filename;
+    return \FirebirdWebAdmin\Database\ExportConfig::fixFilenameSuffix((string) $filename, (string) $format);
 }
 
 //
@@ -189,19 +152,7 @@ function get_export_targets()
 //
 function get_export_mimetype($format)
 {
-    switch ($format) {
-        case 'csv':
-            $mimetype = 'text/csv';
-            break;
-        case 'sql':
-            $mimetype = 'text/sql';
-            break;
-        case 'external table':
-        default:
-            $mimetype = 'application/octet-stream';
-    }
-
-    return $mimetype;
+    return \FirebirdWebAdmin\Database\ExportConfig::mimetype((string) $format);
 }
 
 //
@@ -538,7 +489,7 @@ function sql_export_info($export, $lf)
 //
 function replace_escape_sequences($string)
 {
-    return str_replace(array('\n', '\r', '\t', '\s', '\\\\'), array("\n", "\r", "\t", ' ', '\\'), $string);
+    return \FirebirdWebAdmin\Database\ExportConfig::replaceEscapeSequences((string) $string);
 }
 
 //
@@ -560,24 +511,12 @@ function export_filename($export)
 //
 function export_replace_placeholders($value, $db, $table, $timestamp = null)
 {
-    $value = str_replace(array('__DB__', '__TABLE__'), array($db, $table), $value);
-    $ts = ($timestamp !== null) ? $timestamp : time();
-
-    $replacements = array(
-        '%%' => '%',
-        '%Y' => date('Y', $ts),
-        '%y' => date('y', $ts),
-        '%m' => date('m', $ts),
-        '%d' => date('d', $ts),
-        '%H' => date('H', $ts),
-        '%M' => date('i', $ts),
-        '%S' => date('s', $ts),
-        '%j' => sprintf('%03d', (int) date('z', $ts) + 1),
-        '%w' => date('w', $ts),
-        '%W' => date('W', $ts),
+    return \FirebirdWebAdmin\Database\ExportConfig::replacePlaceholders(
+        (string) $value,
+        (string) $db,
+        (string) $table,
+        $timestamp !== null ? (int) $timestamp : null
     );
-
-    return strtr($value, $replacements);
 }
 
 //
@@ -585,16 +524,7 @@ function export_replace_placeholders($value, $db, $table, $timestamp = null)
 //
 function prepare_export_value($value, $col_type)
 {
-    if ($value === null) {
-        return null;
-    }
-    switch ($col_type) {
-        case 'CHAR':
-            $value = rtrim($value);
-            break;
-    }
-
-    return $value;
+    return \FirebirdWebAdmin\Database\ExportConfig::prepareValue($value, (string) $col_type);
 }
 
 //

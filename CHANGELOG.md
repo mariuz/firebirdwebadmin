@@ -1,5 +1,13 @@
 # ChangeLog
 
+## Version 4.4.0 (22.12.2026)
+
+* [architecture:] Extracted three more core PSR-4 services analyzed at PHPStan level 8:
+  * `FirebirdWebAdmin\Database\ExportConfig` (replaces procedural defaults, validation, suffix rewriting, MIME mapping, escape-sequence handling, and placeholder expansion in `inc/export.inc.php`, -70 LOC).
+  * `FirebirdWebAdmin\View\HtmlFormBuilder` (replaces form widget helpers in `inc/panel_elements.inc.php` with null-safe, PHP 8.3–8.6 deprecation-free, strictly HTML-escaped Bootstrap 5 inputs & attribute-name validation).
+  * `FirebirdWebAdmin\Database\RowCrud` (extracts parameterized `INSERT`/`UPDATE` SQL builders, field default extraction, and escaped dependency formatting from `inc/functions.inc.php`).
+* [testing:] Expanded `ArchitectureTest` with unit tests covering `ExportConfig`, `HtmlFormBuilder`, and `RowCrud`.
+
 ## Version 4.3.0 (22.12.2026)
 
 * [architecture:] Extracted Firebird metadata catalog (`src/Database/FirebirdMetadata.php`), `isql-fb` execution (`src/Database/IsqlRunner.php`), and panel authorization policy (`src/Core/PermissionPolicy.php`) from `inc/firebird.inc.php` (-262 LOC) and `inc/functions.inc.php` (-109 LOC).

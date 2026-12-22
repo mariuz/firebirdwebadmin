@@ -500,13 +500,19 @@ function get_dependencies($type, $name, $fname = null)
 //
 function dependencies_string($dependencies)
 {
-
-    $str = '<br>';
-    foreach ($dependencies as $dep) {
-        $str .= fb_escape_html($dep['type']) . ' : ' . fb_escape_html($dep['name']) . "<br>\n";
+    $normalized = array();
+    if (is_array($dependencies)) {
+        foreach ($dependencies as $dep) {
+            if (is_array($dep)) {
+                $normalized[] = array(
+                    'type' => (string) ($dep['type'] ?? ''),
+                    'name' => (string) ($dep['name'] ?? ''),
+                );
+            }
+        }
     }
 
-    return $str;
+    return \FirebirdWebAdmin\Database\RowCrud::formatDependenciesHtml($normalized);
 }
 
 
@@ -596,16 +602,12 @@ function get_blob_content($sql, $params = array())
 //
 function get_field_default($tablename, $fieldname)
 {
-
     $dsource = get_blob_content(
         'SELECT RDB$DEFAULT_SOURCE FROM RDB$RELATION_FIELDS WHERE RDB$FIELD_NAME=? AND RDB$RELATION_NAME=?',
         array((string) $fieldname, (string) $tablename)
     );
 
-    preg_match("/DEFAULT\s+'?(([^']*)|(\d*))'?/", $dsource, $matches);
-    $default = ifsetor($matches[1]);
-
-    return $default;
+    return \FirebirdWebAdmin\Database\RowCrud::extractFieldDefault((string) $dsource);
 }
 
 
@@ -719,37 +721,27 @@ function get_table_count($tablename)
 //
 function update_row($table, $cols, $values, $condition)
 {
-
-    $quoted_table = fb_quote_identifier($table);
-    if ($quoted_table === false) {
-        return 'Invalid table name';
-    }
-
     $allowed_cols = isset($GLOBALS['s_fields'][$table]) ? table_columns($table) : array();
-    $parsed_where = fb_parse_simple_where($condition, $allowed_cols);
-    if ($parsed_where === false) {
-        return 'Invalid WHERE condition';
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $built = \FirebirdWebAdmin\Database\RowCrud::buildUpdateStatement(
+        (string) $table,
+        is_array($cols) ? array_values(array_map('strval', $cols)) : array(),
+        (string) $condition,
+        $allowed_cols,
+        $dialect
+    );
+    if ($built['error'] !== '') {
+        return $built['error'];
     }
 
-    $set_parts = array();
-    foreach ($cols as $col) {
-        $quoted_col = fb_quote_identifier($col);
-        if ($quoted_col === false || (!empty($allowed_cols) && !in_array($col, $allowed_cols, true))) {
-            return 'Invalid column name';
-        }
-        $set_parts[] = $quoted_col . '=?';
-    }
-
-    $sql = 'UPDATE ' . $quoted_table
-        . ' SET ' . implode(', ', $set_parts)
-        . ' WHERE ' . $parsed_where['sql'];
+    $sql = $built['sql'];
     if (DEBUG) add_debug('$sql: ' . $sql, __FILE__, __LINE__);
 
     $converted = array();
     foreach (array_values($values) as $v) {
         $converted[] = is_string($v) ? html_to_fb_charset($v) : $v;
     }
-    foreach ($parsed_where['params'] as $p) {
+    foreach ($built['whereParams'] as $p) {
         $converted[] = is_string($p) ? html_to_fb_charset($p) : $p;
     }
 
@@ -768,24 +760,20 @@ function update_row($table, $cols, $values, $condition)
 //
 function insert_row($table, $cols, $values)
 {
-
-    $quoted_table = fb_quote_identifier($table);
-    if ($quoted_table === false) {
-        return 'Invalid table name';
-    }
-
     $allowed_cols = isset($GLOBALS['s_fields'][$table]) ? table_columns($table) : array();
-    $quoted_cols = array();
-    foreach ($cols as $col) {
-        $quoted_col = fb_quote_identifier($col);
-        if ($quoted_col === false || (!empty($allowed_cols) && !in_array($col, $allowed_cols, true))) {
-            return 'Invalid column name';
-        }
-        $quoted_cols[] = $quoted_col;
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $built = \FirebirdWebAdmin\Database\RowCrud::buildInsertStatement(
+        (string) $table,
+        is_array($cols) ? array_values(array_map('strval', $cols)) : array(),
+        is_array($values) ? count($values) : 0,
+        $allowed_cols,
+        $dialect
+    );
+    if ($built['error'] !== '') {
+        return $built['error'];
     }
 
-    $sql = 'INSERT INTO ' . $quoted_table . ' (' . implode(', ', $quoted_cols) . ')'
-        . ' VALUES (' . substr(str_repeat('?, ', count($values)), 0, -2) . ')';
+    $sql = $built['sql'];
     if (DEBUG) add_debug('$sql: ' . $sql, __FILE__, __LINE__);
 
     $converted = array();
