@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ title }}</title>
+    <meta http-equiv="Content-type" content="text/html;charset={{ charset }}">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="./assets/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <script src="./assets/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="./js/miscellaneous.js" type="text/javascript"></script>
+</head>
+<body bgcolor="{{ bg_color }}">
+    {{ resize_js_html|raw }}
+    <form method="post" action="{{ action_url }}" name="showblob_form">
+        {{ csrf_field() }}
+        <input type="hidden" name="table" value="{{ table }}">
+        <input type="hidden" name="col" value="{{ col }}">
+        <input type="hidden" name="where" value="{{ where }}">
+        <table>
+            <tr>
+                <td>{{ blobtype_select_html|raw }}</td>
+                <td><input type="submit" name="change_blobtype" value="Change Type" class="btn btn-outline-secondary btn-sm"></td>
+                <td width="50"></td>
+                <td><input type="button" value="Close" data-action="close-window" class="btn btn-outline-secondary btn-sm"></td>
+            </tr>
+        </table>
+    </form>
+
+    {% if mode == 'image' %}
+        <img src="{{ image_url }}">
+    {% elseif mode == 'text' %}
+        <pre align="left">{{ content }}</pre>
+    {% elseif mode == 'html' %}
+        {{ content }}
+    {% else %}
+        <table class="table table-sm font-monospace">
+            {% for row in hex_rows %}
+                <tr>
+                    <td bgcolor="{{ bg_color }}" class="hex">{{ row.offset }}</td>
+                    <td class="hex">{{ row.hex }}</td>
+                    <td bgcolor="{{ bg_color }}" class="hex">{{ row.ascii }}</td>
+                </tr>
+            {% endfor %}
+        </table>
+    {% endif %}
+</body>
+</html>

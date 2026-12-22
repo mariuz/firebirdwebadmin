@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Version 4.7.0 (22.12.2026)
+
+* [architecture:] Migrated the final standalone HTML endpoints (`src/Pages/iframe_content.php` and `src/Pages/showblob.php`) to auto-escaped **Twig 3** templates (`templates/iframe_content.html.twig`, `templates/showblob.html.twig`) — achieving **100% Twig 3 HTML page, popup, iframe, and panel rendering** across the entire application.
+* [architecture:] Extracted `FirebirdWebAdmin\View\HexDumper` (structured binary hex-viewer rows for `showblob.html.twig`) and `FirebirdWebAdmin\Core\HttpHelper` (download headers, standalone Bootstrap 5 HTML head, and escaped Firebird error formatting), both analyzed at PHPStan Level 8.
+* [bugfix:] Fixed an unclosed `<table>` typo, unguarded `$s_wt['blob_as'][$col]` access, and non-PSR-7 `die()` 400 responses in `src/Pages/showblob.php`.
+* [testing:] Added live Playwright E2E coverage for switching UI language via the Bootstrap 5 User Settings modal (`POST /settings.php` → Slim 4 `SettingsController` → German → English) across Chromium, Firefox, and WebKit, plus unit tests for `HexDumper`, `HttpHelper`, `iframe_content.html.twig`, and `showblob.html.twig` in `ArchitectureTest`.
+
 ## Version 4.6.0 (22.12.2026)
 
 * [architecture:] Extracted three more typed PSR-4 services analyzed at PHPStan Level 8:

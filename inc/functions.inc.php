@@ -732,14 +732,9 @@ function sanitize_export_filename($filename)
 //
 function send_export_headers($mimetype, $filename)
 {
-    $safe_mime = str_replace(array("\r", "\n"), '', (string) $mimetype);
-    $safe_name = sanitize_export_filename($filename);
-
-    header('X-Content-Type-Options: nosniff');
-    header('Content-Type: ' . $safe_mime);
-    header('Content-Disposition: attachment; filename="' . $safe_name . '"');
-    header('Pragma: no-cache');
-    header('Expires: 0');
+    foreach (\FirebirdWebAdmin\Core\HttpHelper::exportDownloadHeaders((string) $mimetype, (string) $filename) as $name => $val) {
+        header($name . ': ' . $val);
+    }
 }
 
 
@@ -796,21 +791,10 @@ function fbwa_icon($name, $title = '')
 // starting sequence for all html pages
 function html_head($title)
 {
-    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_charset = htmlspecialchars((string) ($GLOBALS['charset'] ?? 'UTF-8'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-    return <<<EOT
-	<!DOCTYPE html>
-        <html>
-        <head>
-          <title>$safe_title</title>
-	  <meta http-equiv="Content-type" content="text/html;charset=$safe_charset">
-	  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-	  <link href="./assets/lib/bootstrap/css/bootstrap.min.css" rel="stylesheet">
-	  <script src="./assets/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
-          <script src="./js/miscellaneous.js" type="text/javascript"></script>
-	</head>
-EOT;
+    return \FirebirdWebAdmin\Core\HttpHelper::htmlHead(
+        (string) $title,
+        (string) ($GLOBALS['charset'] ?? 'UTF-8')
+    );
 }
 
 
@@ -873,15 +857,12 @@ function redirect($url)
 //
 function fb_error($file = '', $line = '', $sql = '')
 {
-    $safe_file = htmlspecialchars((string) $file, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_line = htmlspecialchars((string) $line, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_sql = htmlspecialchars((string) $sql, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_msg = htmlspecialchars((string) (function_exists('fbird_errmsg') ? fbird_errmsg() : ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-    echo '<pre><b>Firebird Error</b><br>'
-        . 'file: ' . $safe_file . ', line: ' . $safe_line . '<br>'
-        . 'statement: ' . $safe_sql . '<br>'
-        . 'fbird_errmsg: ' . $safe_msg . '</pre>';
+    echo \FirebirdWebAdmin\Core\HttpHelper::formatFirebirdError(
+        (string) $file,
+        $line,
+        (string) $sql,
+        function_exists('fbird_errmsg') ? (string) fbird_errmsg() : ''
+    );
     exit;
 }
 

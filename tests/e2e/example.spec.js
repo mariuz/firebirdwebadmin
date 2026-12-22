@@ -45,6 +45,22 @@ test('login form, footer, and Bootstrap 5 settings modal work cleanly', async ({
     await page.locator('#userSettings .btn-close').click();
     await expect(page.locator('#userSettings')).toBeHidden();
 
+    // Switch language via Bootstrap 5 User Settings modal -> Slim 4 SettingsController (POST /settings.php)
+    await page.locator('button[data-bs-target="#userSettings"]').click();
+    await expect(page.locator('#userSettings')).toBeVisible();
+    await page.locator('#userSettings select[name="usr_cust_language"]').selectOption('German');
+    await page.locator('#userSettings input[name="usr_cust_save"]').click();
+    await expect(page).toHaveTitle(/Datenbank/);
+    await expect(page.getByRole('button', { name: 'Anmelden' })).toBeVisible();
+
+    // Switch back to English cleanly
+    await page.locator('button[data-bs-target="#userSettings"]').click();
+    await expect(page.locator('#userSettings')).toBeVisible();
+    await page.locator('#userSettings select[name="usr_cust_language"]').selectOption('English');
+    await page.locator('#userSettings input[name="usr_cust_save"]').click();
+    await expect(page).toHaveTitle(/Database/);
+    await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();
+
     expect(pageErrors).toEqual([]);
 });
 

@@ -2,6 +2,7 @@
 
 use FirebirdWebAdmin\AppFactory;
 use FirebirdWebAdmin\Core\CustomizationCookie;
+use FirebirdWebAdmin\Core\HttpHelper;
 use FirebirdWebAdmin\Core\LanguageRegistry;
 use FirebirdWebAdmin\Core\PanelState;
 use FirebirdWebAdmin\Core\PermissionPolicy;
@@ -26,6 +27,7 @@ use FirebirdWebAdmin\Security\RedirectValidator;
 use FirebirdWebAdmin\Security\SqlGuard;
 use FirebirdWebAdmin\Security\WhereParser;
 use FirebirdWebAdmin\View\DataFormRenderer;
+use FirebirdWebAdmin\View\HexDumper;
 use FirebirdWebAdmin\View\HtmlFormBuilder;
 use FirebirdWebAdmin\View\JsBuilder;
 use FirebirdWebAdmin\View\PageRenderer;
@@ -255,6 +257,25 @@ class ArchitectureTest extends TestCase
         $this->assertStringContainsString('document.forms["f"]', $focusJs);
         $this->assertEquals('', JsBuilder::jsVariable('string', 'bad;name', '1'));
         $this->assertStringContainsString('var ok_var="\u003Cscript\u003E";', JsBuilder::jsVariable('string', 'ok_var', '<script>'));
+
+        // Verify HexDumper binary formatting
+        $hexRows = HexDumper::formatRows("Hello\x00World!");
+        $this->assertCount(1, $hexRows);
+        $this->assertEquals('00000000', $hexRows[0]['offset']);
+        $this->assertStringStartsWith('48 65 6c 6c 6f 00 57', $hexRows[0]['hex']);
+        $this->assertEquals('Hello.World!', $hexRows[0]['ascii']);
+        $this->assertSame([], HexDumper::formatRows(''));
+
+        // Verify HttpHelper download headers, standalone HTML head, and Firebird error formatting
+        $dlHeaders = HttpHelper::exportDownloadHeaders("text/csv\r\nX-Evil: 1", '../../report.csv');
+        $this->assertEquals('nosniff', $dlHeaders['X-Content-Type-Options']);
+        $this->assertEquals('text/csvX-Evil: 1', $dlHeaders['Content-Type']);
+        $this->assertEquals('attachment; filename="report.csv"', $dlHeaders['Content-Disposition']);
+        $headHtml = HttpHelper::htmlHead('<script>x</script>', 'UTF-8');
+        $this->assertStringContainsString('&lt;script&gt;x&lt;/script&gt;', $headHtml);
+        $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $headHtml);
+        $fbErrHtml = HttpHelper::formatFirebirdError('f.php', 10, 'SELECT <1>', 'Err');
+        $this->assertStringContainsString('SELECT &lt;1&gt;', $fbErrHtml);
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()
@@ -283,11 +304,40 @@ class ArchitectureTest extends TestCase
         $this->assertStringContainsString('&lt;b&gt;escaped&lt;/b&gt;', $html);
         $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $html);
 
-        // Compile all 35 Twig panel templates + data_form partial to guarantee valid Twig syntax
+        // Compile all 35 Twig panel templates + popup/iframe templates to guarantee valid Twig syntax
         foreach (PanelRenderer::TWIG_PANELS as $panelName) {
             $tpl = $twig->load('panels/' . $panelName . '.html.twig');
             $this->assertNotNull($tpl);
         }
+
+        // Render iframe_content and showblob Twig 3 templates with XSS auto-escaping
+        $iframeHtml = $twig->render('iframe_content.html.twig', [
+            'title' => 'FirebirdWebAdmin ' . VERSION,
+            'charset' => 'UTF-8',
+            'error_label' => 'Error',
+            'error' => '<script>err</script>',
+            'content' => '<b>metadata</b>',
+        ]);
+        $this->assertStringNotContainsString('<script>err</script>', $iframeHtml);
+        $this->assertStringContainsString('&lt;b&gt;metadata&lt;/b&gt;', $iframeHtml);
+
+        $blobHtml = $twig->render('showblob.html.twig', [
+            'title' => 'Blob <test>',
+            'charset' => 'UTF-8',
+            'bg_color' => '#FFFFFF',
+            'resize_js_html' => '',
+            'action_url' => '/showblob.php',
+            'table' => 'USERS',
+            'col' => 'BIO',
+            'where' => 'WHERE "ID"=1',
+            'blobtype_select_html' => '<select name="blobtype"></select>',
+            'mode' => 'hex',
+            'image_url' => '',
+            'content' => '',
+            'hex_rows' => HexDumper::formatRows("AB\x00<"),
+        ]);
+        $this->assertStringContainsString('41 42 00 3c', $blobHtml);
+        $this->assertStringContainsString('AB.&lt;', $blobHtml);
 
         // Render DataFormRenderer via Twig 3 and verify XSS auto-escaping and BLOB multipart
         $dataFormHtml = DataFormRenderer::render([

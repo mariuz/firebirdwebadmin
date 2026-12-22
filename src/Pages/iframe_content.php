@@ -11,14 +11,15 @@ function get_iframejob($iframejobs, $key)
 
 function iframe_content($content, $error)
 {
-    return html_head('FirebirdWebAdmin '.VERSION)
-         ."<body class=\"if\">\n"
-         .($error ? '<p><span class="err">'.$GLOBALS['info_strings']['Error'].':</span> '.fb_escape_html($error)."</p>\n" : '')
-         ."<pre>\n"
-         .fb_escape_html($content)."\n"
-         ."</pre>\n"
-         ."</body>\n"
-         ."</html>\n";
+    $twig = \FirebirdWebAdmin\View\TwigFactory::create();
+
+    return $twig->render('iframe_content.html.twig', [
+        'title' => 'FirebirdWebAdmin ' . VERSION,
+        'charset' => (string) ($GLOBALS['charset'] ?? 'UTF-8'),
+        'error_label' => (string) ($GLOBALS['info_strings']['Error'] ?? 'Error'),
+        'error' => (string) $error,
+        'content' => (string) $content,
+    ]);
 }
 }
 

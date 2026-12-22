@@ -192,3 +192,11 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 - [x] **Extract `RequestInput`, `ColumnDiff`, `JsBuilder` & Expand Full CRUD E2E (`v4.6.0`)**
   - Extracted `FirebirdWebAdmin\Core\RequestInput`, `FirebirdWebAdmin\Database\ColumnDiff`, and `FirebirdWebAdmin\View\JsBuilder` (all PHPStan Level 8) from `inc/functions.inc.php` and `inc/javascript.inc.php`.
   - Expanded live Firebird Playwright E2E coverage to test full row Create, Watch, Edit (`dt_edit` + `RowCrud::buildUpdateStatement`), and Delete (`confirm.html.twig`) across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 13 — 100% Twig 3 Standalone Endpoints (`showblob`, `iframe_content`) & Settings E2E (`v4.7.0`)
+
+- [x] **Migrate `showblob` & `iframe_content` to Twig 3, Extract `HexDumper` & `HttpHelper` (`v4.7.0`)**
+  - Migrated `src/Pages/iframe_content.php` and `src/Pages/showblob.php` to auto-escaped Twig 3 templates (`templates/iframe_content.html.twig`, `templates/showblob.html.twig`), achieving 100% Twig 3 HTML rendering across all pages, panels, popups, and iframes.
+  - Extracted `FirebirdWebAdmin\View\HexDumper` and `FirebirdWebAdmin\Core\HttpHelper` (PHPStan Level 8) and added live Playwright E2E coverage for User Settings language switching (`POST /settings.php`).
