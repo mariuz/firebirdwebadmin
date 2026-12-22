@@ -3,6 +3,7 @@
 ## Version 4.8.0 (22.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\TableSchemaFilter` (table/view/privilege filtering, column extraction, BLOB detection, charset/collation extraction from `inc/panel_elements.inc.php` and `inc/functions.inc.php`) and `FirebirdWebAdmin\Core\ErrorReporter` (error filtering, logging, and HTML-escaped alert formatting from `inc/functions.inc.php`), both analyzed at PHPStan Level 8.
+* [bugfix:] Fixed Twig block name mismatch in `templates/page.html.twig` (`{% block scripts %}` matching `templates/layout.html.twig`) that prevented CSP-nonce-protected footer scripts (`php_csrf_token`, `php_xml_http_request_server_url`, `requestClosedPanel()`, and per-panel `$js_stack` RPC helpers) from rendering since v4.0.0 — caught by the new live AJAX RPC Playwright E2E test; also fixed an unclosed `<td>` in `get_closed_panel()` and removed the unused second parameter from `requestClosedPanel()`.
 * [cleanup:] Replaced the obsolete PHP 4 `$GLOBALS['HTTP_SESSION_VAR']` reference in `inc/debug_funcs.inc.php` with `$_SESSION`.
 * [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit to exercise **live CSRF-protected POST AJAX RPC panel folding** (`data-action="close-panel"` → `fetch` → Slim 4 `RpcController` → DOM update without reload → reopen via `PanelController`) and **live CSV Export to Screen** rendering through Twig 3 `templates/iframe_content.html.twig`; expanded `ArchitectureTest` for `TableSchemaFilter` and `ErrorReporter`.
 

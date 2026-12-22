@@ -168,8 +168,8 @@ function js_request_close_panel()
 
     $js = <<<EOT
     <script type="text/javascript"{$nonce}>
-    function requestClosedPanel(idx, active) {
-        doRequest("closed_panel", [idx, active], "setInnerHtml", ["p" + idx]);
+    function requestClosedPanel(idx) {
+        doRequest("closed_panel", [idx], "setInnerHtml", ["p" + idx]);
     }
     </script>
 

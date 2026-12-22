@@ -737,6 +737,7 @@ function get_closed_panel($title, $nr)
            ."  <tr class=\"panel\">\n"
            ."    <td width=\"25\" align=\"center\">\n"
            .'      '.sprintf('<a href="%1$s">%2$s</a>'."\n", $fold_url, fbwa_icon('chevron-down', $ptitle_strings['Open']))
+           ."    </td>\n"
            .'    <td width="100%"><a class="ptitle" href="'.$fold_url.'">'.$title."</a></td>\n"
            ."    <td width=\"65\">\n"
            ."    </td>\n"

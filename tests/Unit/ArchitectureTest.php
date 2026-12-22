@@ -475,6 +475,8 @@ class ArchitectureTest extends TestCase
             $body = (string) $pageResp->getBody();
             $this->assertStringContainsString('FirebirdWebAdmin', $body);
             $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $body);
+            $this->assertStringContainsString('php_csrf_token', $body);
+            $this->assertStringContainsString('function requestClosedPanel', $body);
         }
 
         // Verify POST to Slim-routed page without CSRF is blocked by CsrfMiddleware
