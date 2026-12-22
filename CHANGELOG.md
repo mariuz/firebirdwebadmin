@@ -4,6 +4,7 @@
 
 * [architecture:] Migrated `inc/DataForm.php` (-214 LOC) from raw HTML string concatenation to an auto-escaped **Twig 3** partial (`templates/partials/data_form.html.twig`) backed by `FirebirdWebAdmin\View\DataFormRenderer`, fixing unguarded `$s_wt['blob_as']` array lookups and URL-encoding BLOB query parameters.
 * [architecture:] Extracted panel list, ordering, title, and password-mask helpers from `inc/array_functions.inc.php` and `inc/functions.inc.php` into `FirebirdWebAdmin\Core\PanelState` (PHPStan Level 8).
+* [bugfix:] Removed stale `new markableWatchtable(...)` JavaScript emission from `inc/handle_watchtable.inc.php` that caused a runtime `ReferenceError` on Watch Table renders since `markableFbwaTable` was removed in v3.4.1 (caught by the new live CRUD Playwright E2E test).
 * [testing:] Added a live parallel-safe **Firebird Table & Row CRUD Playwright E2E test** exercising extensionless Slim 4 routes (`/database`, `/sql`, `/tables`, `/data`), `RECREATE TABLE`, Twig 3 `tb_show`, `dt_enter` + `data_form.html.twig` + `RowCrud`, `tb_watch`, and `DROP TABLE` across Chromium, Firefox, and WebKit; expanded `ArchitectureTest` for `DataFormRenderer` and `PanelState`.
 
 ## Version 4.4.0 (22.12.2026)

@@ -151,8 +151,7 @@ function display_table($wt)
         .'<span id="tb_watch_mark_buttons" style="display:none;">'."\n"
         .'<input type="submit" name="tb_watch_export" id="tb_watch_export" value="'.$button_strings['Export']." (0)\" class=\"bgrp\">\n"
         .'<input type="button" name="tb_watch_unmark" id="tb_watch_unmark" value="'.$button_strings['Unmark']."\" data-action=\"unmark-watchtable\">\n"
-        ."</span>\n"
-        .js_javascript("mwt = new markableWatchtable('watchtable',".wt_leave_columns($wt).');');
+        ."</span>\n";
 
     // save the resulting table in the session
     $s_watch_buffer = ob_get_contents();
