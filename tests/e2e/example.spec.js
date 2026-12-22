@@ -45,6 +45,9 @@ test('login form, footer, and Bootstrap 5 settings modal work cleanly', async ({
     await page.locator('#userSettings .btn-close').click();
     await expect(page.locator('#userSettings')).toBeHidden();
 
+    // Reload once so the session cookie is present (settings modal hides form when $_COOKIE is empty)
+    await page.reload();
+
     // Switch language via Bootstrap 5 User Settings modal -> Slim 4 SettingsController (POST /settings.php)
     await page.locator('button[data-bs-target="#userSettings"]').click();
     await expect(page.locator('#userSettings')).toBeVisible();
