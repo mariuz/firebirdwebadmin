@@ -99,12 +99,10 @@ function table_columns($table)
 {
     global $s_fields;
 
-    $columns = array();
-    foreach ($s_fields[$table] as $field) {
-        $columns[] = $field['name'];
-    }
-
-    return $columns;
+    return \FirebirdWebAdmin\Database\TableSchemaFilter::columnNames(
+        is_array($s_fields) ? $s_fields : array(),
+        (string) $table
+    );
 }
 
 
@@ -115,14 +113,10 @@ function have_blob($tablename)
 {
     global $s_fields;
 
-    foreach ($s_fields[$tablename] as $field) {
-        if ($field['type'] == 'BLOB') {
-
-            return true;
-        }
-    }
-
-    return false;
+    return \FirebirdWebAdmin\Database\TableSchemaFilter::hasBlobColumn(
+        is_array($s_fields) ? $s_fields : array(),
+        (string) $tablename
+    );
 }
 
 
@@ -896,23 +890,17 @@ function error_handler($errno, $errmsg, $file, $line, $errstack = null)
 {
     global $php_error, $warning;
 
-    if (stristr($errmsg, 'ibase') == true) {
+    if (\FirebirdWebAdmin\Core\ErrorReporter::shouldIgnore((int) $errno, (string) $errmsg, error_reporting())) {
         return;
     }
 
-    if (!(error_reporting() & $errno)) {
-        return;
-    }
+    error_log(\FirebirdWebAdmin\Core\ErrorReporter::formatLogMessage((int) $errno, (string) $errmsg, (string) $file, (int) $line));
 
-    $log_msg = "PHP Error [$errno]: $errmsg in $file on line $line";
-    error_log($log_msg);
-
-    if (E_ERROR & $errno) {
-        $php_error .= "$errmsg<br>\n"
-            . "in file: $file, line $line<br>\n";
+    $formatted = \FirebirdWebAdmin\Core\ErrorReporter::formatAlertLine((int) $errno, (string) $errmsg, (string) $file, (int) $line);
+    if (\FirebirdWebAdmin\Core\ErrorReporter::isFatalError((int) $errno)) {
+        $php_error .= $formatted;
     } else {
-        $warning .= "php: $errmsg<br>\n"
-            . "in file: $file, line $line<br>\n";
+        $warning .= $formatted;
     }
 }
 

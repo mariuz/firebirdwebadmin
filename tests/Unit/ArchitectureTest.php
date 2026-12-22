@@ -2,6 +2,7 @@
 
 use FirebirdWebAdmin\AppFactory;
 use FirebirdWebAdmin\Core\CustomizationCookie;
+use FirebirdWebAdmin\Core\ErrorReporter;
 use FirebirdWebAdmin\Core\HttpHelper;
 use FirebirdWebAdmin\Core\LanguageRegistry;
 use FirebirdWebAdmin\Core\PanelState;
@@ -19,6 +20,7 @@ use FirebirdWebAdmin\Database\FirebirdMetadata;
 use FirebirdWebAdmin\Database\IsqlRunner;
 use FirebirdWebAdmin\Database\RowCrud;
 use FirebirdWebAdmin\Database\SqlSplitter;
+use FirebirdWebAdmin\Database\TableSchemaFilter;
 use FirebirdWebAdmin\Security\Csp;
 use FirebirdWebAdmin\Security\Csrf;
 use FirebirdWebAdmin\Security\Identifiers;
@@ -276,6 +278,32 @@ class ArchitectureTest extends TestCase
         $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $headHtml);
         $fbErrHtml = HttpHelper::formatFirebirdError('f.php', 10, 'SELECT <1>', 'Err');
         $this->assertStringContainsString('SELECT &lt;1&gt;', $fbErrHtml);
+
+        // Verify TableSchemaFilter table/column/blob/charset helpers
+        $sampleTables = [
+            'USERS' => ['is_view' => false, 'owner' => 'ALICE', 'privileges' => ['S', 'I']],
+            'V_USERS' => ['is_view' => true, 'owner' => 'SYSDBA', 'privileges' => ['S']],
+            'SECRET' => ['is_view' => false, 'owner' => 'SYSDBA', 'privileges' => []],
+        ];
+        $this->assertSame(['USERS', 'SECRET'], TableSchemaFilter::filterTables($sampleTables, 'SYSDBA', ['noviews']));
+        $this->assertSame(['V_USERS'], TableSchemaFilter::filterTables($sampleTables, 'SYSDBA', ['views']));
+        $this->assertSame(['USERS'], TableSchemaFilter::filterTables($sampleTables, 'ALICE', ['owner', 'noviews']));
+        $this->assertSame(['USERS', 'V_USERS'], TableSchemaFilter::filterTables($sampleTables, 'ALICE', ['select']));
+        $sampleFields = ['USERS' => [['name' => 'ID', 'type' => 'INTEGER'], ['name' => 'BIO', 'type' => 'BLOB']]];
+        $this->assertSame(['ID', 'BIO'], TableSchemaFilter::columnNames($sampleFields, 'USERS'));
+        $this->assertTrue(TableSchemaFilter::hasBlobColumn($sampleFields, 'USERS'));
+        $this->assertFalse(TableSchemaFilter::hasBlobColumn($sampleFields, 'MISSING'));
+        $sampleCharsets = [1 => ['name' => 'UTF8', 'collations' => ['UNICODE', 'UTF8']]];
+        $this->assertSame(['UTF8'], TableSchemaFilter::charsetNames($sampleCharsets));
+        $this->assertSame(['UNICODE', 'UTF8'], TableSchemaFilter::collationNames($sampleCharsets));
+
+        // Verify ErrorReporter filtering and escaped formatting
+        $this->assertTrue(ErrorReporter::shouldIgnore(E_WARNING, 'ibase_query(): failed', E_ALL));
+        $this->assertTrue(ErrorReporter::shouldIgnore(E_NOTICE, 'notice', E_ERROR));
+        $this->assertFalse(ErrorReporter::shouldIgnore(E_WARNING, 'real warning', E_ALL));
+        $this->assertTrue(ErrorReporter::isFatalError(E_ERROR));
+        $this->assertFalse(ErrorReporter::isFatalError(E_WARNING));
+        $this->assertStringContainsString('&lt;b&gt;bad&lt;/b&gt;', ErrorReporter::formatAlertLine(E_WARNING, '<b>bad</b>', 'a.php', 12));
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()

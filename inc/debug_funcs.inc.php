@@ -100,7 +100,7 @@ function js_alert($string)
 //
 function show_session()
 {
-    debug_var($GLOBALS['HTTP_SESSION_VAR']);
+    debug_var(isset($_SESSION) ? $_SESSION : array());
 }
 
 // display content and structure of $var and die()

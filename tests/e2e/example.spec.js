@@ -64,6 +64,15 @@ test('login form, footer, and Bootstrap 5 settings modal work cleanly', async ({
     await expect(page).toHaveTitle(/Database/);
     await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();
 
+    // Test live CSRF-protected POST AJAX RPC panel folding via Slim 4 RpcController (no reload)
+    await page.locator('#p0 a[data-action="close-panel"]').first().click();
+    await expect(page.locator('form[name="db_login_form"]')).toHaveCount(0);
+    await expect(page.locator('#p0 a[href*="toggle_fold_panel.php?p=0&d=open"]').first()).toBeVisible();
+
+    // Reopen panel via Slim 4 PanelController
+    await page.locator('#p0 a[href*="toggle_fold_panel.php?p=0&d=open"]').first().click();
+    await expect(page.locator('form[name="db_login_form"]')).toBeVisible();
+
     expect(pageErrors).toEqual([]);
 });
 
@@ -276,6 +285,12 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('select[name="tb_watch_table"]').selectOption(tableName);
     await page.locator('input[name="tb_watch_select"]').click();
     await expect(page.locator('body')).toContainText('Hello Twig 3');
+
+    // Verify live CSV export to screen renders via Twig 3 iframe_content.html.twig
+    await page.goto('/toggle_fold_panel.php?p=2&d=open');
+    await page.locator('select[name="dt_export_source_table"]').selectOption(tableName);
+    await page.locator('input[name="dt_export_doit"]').click();
+    await expect(page.frameLocator('iframe[name="adm_export_iframe"]').locator('pre')).toContainText('Hello Twig 3');
 
     // Edit the row via Watch Table -> Twig 3 dt_edit + data_form.html.twig + RowCrud::buildUpdateStatement
     await page.locator('a[href*="watchtable.php?edit="]').first().click();

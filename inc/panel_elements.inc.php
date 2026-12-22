@@ -360,14 +360,11 @@ function get_sysdba_pw()
 //
 function get_charset_select($name, $sel = null, $empty = false, $tags = array())
 {
-    $charset_names = array();
-    if (!empty($GLOBALS['s_charsets'])) {
-        foreach ($GLOBALS['s_charsets'] as $cs) {
-            $charset_names[] = $cs['name'];
-        }
-    } else {
-        $charset_names = get_preset_charsets(SERVER_FAMILY, SERVER_VERSION);
-    }
+    $charsets = (isset($GLOBALS['s_charsets']) && is_array($GLOBALS['s_charsets'])) ? $GLOBALS['s_charsets'] : array();
+    $charset_names = \FirebirdWebAdmin\Database\TableSchemaFilter::charsetNames(
+        $charsets,
+        get_preset_charsets(SERVER_FAMILY, SERVER_VERSION)
+    );
 
     return get_selectlist($name, $charset_names, $sel, $empty, $tags);
 }
@@ -377,13 +374,8 @@ function get_charset_select($name, $sel = null, $empty = false, $tags = array())
 //
 function get_collation_select($name, $sel = null, $empty = false, $tags = array())
 {
-    $collation_names = array();
-    foreach ($GLOBALS['s_charsets'] as $charset) {
-        foreach ($charset['collations'] as $collation) {
-            $collation_names[] = $collation;
-        }
-    }
-    sort($collation_names);
+    $charsets = (isset($GLOBALS['s_charsets']) && is_array($GLOBALS['s_charsets'])) ? $GLOBALS['s_charsets'] : array();
+    $collation_names = \FirebirdWebAdmin\Database\TableSchemaFilter::collationNames($charsets);
 
     return get_selectlist($name, $collation_names, $sel, $empty, $tags);
 }
@@ -395,43 +387,11 @@ function get_tables_names($restrictions = array())
 {
     global $s_tables, $s_login;
 
-    $rights = array('S' => 'select',
-        'I' => 'insert',
-        'U' => 'update',
-        'D' => 'delete',
-        'R' => 'reference', );
-
-    $tables = array();
-    foreach ($s_tables as $tablename => $tarr) {
-        if (in_array('noviews', $restrictions)
-            &&  $tarr['is_view'] == true) {
-            continue;
-        }
-
-        if (in_array('views', $restrictions)
-            &&  $tarr['is_view'] == false) {
-            continue;
-        }
-
-        if ($s_login['user'] != 'SYSDBA') {
-            if (in_array('owner', $restrictions)
-                &&  $s_login['user'] != $tarr['owner']) {
-                continue;
-            }
-
-            foreach ($rights as $code => $val) {
-                if (in_array($val, $restrictions)
-                    &&  !in_array($code, $tarr['privileges'])
-                    &&  $s_login['user'] != $tarr['owner']) {
-                    continue 2;
-                }
-            }
-        }
-
-        $tables[] = $tablename;
-    }
-
-    return $tables;
+    return \FirebirdWebAdmin\Database\TableSchemaFilter::filterTables(
+        is_array($s_tables) ? $s_tables : array(),
+        (string) ($s_login['user'] ?? ''),
+        is_array($restrictions) ? array_values(array_map('strval', $restrictions)) : array()
+    );
 }
 
 function get_table_selectlist($name, $restrictions = array(), $sel = null, $empty = false, $tags = array(), $size = 1)

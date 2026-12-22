@@ -200,3 +200,11 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 - [x] **Migrate `showblob` & `iframe_content` to Twig 3, Extract `HexDumper` & `HttpHelper` (`v4.7.0`)**
   - Migrated `src/Pages/iframe_content.php` and `src/Pages/showblob.php` to auto-escaped Twig 3 templates (`templates/iframe_content.html.twig`, `templates/showblob.html.twig`), achieving 100% Twig 3 HTML rendering across all pages, panels, popups, and iframes.
   - Extracted `FirebirdWebAdmin\View\HexDumper` and `FirebirdWebAdmin\Core\HttpHelper` (PHPStan Level 8) and added live Playwright E2E coverage for User Settings language switching (`POST /settings.php`).
+
+---
+
+## Phase 14 — TableSchemaFilter, ErrorReporter & Live AJAX RPC / CSV Export E2E (`v4.8.0`)
+
+- [x] **Extract `TableSchemaFilter`, `ErrorReporter` & Expand Live AJAX/Export E2E (`v4.8.0`)**
+  - Extracted `FirebirdWebAdmin\Database\TableSchemaFilter` and `FirebirdWebAdmin\Core\ErrorReporter` (PHPStan Level 8) and cleaned up legacy `$GLOBALS['HTTP_SESSION_VAR']` in `inc/debug_funcs.inc.php`.
+  - Added live Playwright E2E tests for CSRF-protected AJAX RPC panel folding (`RpcController` + `PanelController`) and live CSV export to screen (`dt_export` → `iframe_content.html.twig`) across Chromium, Firefox, and WebKit.

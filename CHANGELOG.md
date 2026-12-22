@@ -1,5 +1,11 @@
 # ChangeLog
 
+## Version 4.8.0 (22.12.2026)
+
+* [architecture:] Extracted `FirebirdWebAdmin\Database\TableSchemaFilter` (table/view/privilege filtering, column extraction, BLOB detection, charset/collation extraction from `inc/panel_elements.inc.php` and `inc/functions.inc.php`) and `FirebirdWebAdmin\Core\ErrorReporter` (error filtering, logging, and HTML-escaped alert formatting from `inc/functions.inc.php`), both analyzed at PHPStan Level 8.
+* [cleanup:] Replaced the obsolete PHP 4 `$GLOBALS['HTTP_SESSION_VAR']` reference in `inc/debug_funcs.inc.php` with `$_SESSION`.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit to exercise **live CSRF-protected POST AJAX RPC panel folding** (`data-action="close-panel"` → `fetch` → Slim 4 `RpcController` → DOM update without reload → reopen via `PanelController`) and **live CSV Export to Screen** rendering through Twig 3 `templates/iframe_content.html.twig`; expanded `ArchitectureTest` for `TableSchemaFilter` and `ErrorReporter`.
+
 ## Version 4.7.0 (22.12.2026)
 
 * [architecture:] Migrated the final standalone HTML endpoints (`src/Pages/iframe_content.php` and `src/Pages/showblob.php`) to auto-escaped **Twig 3** templates (`templates/iframe_content.html.twig`, `templates/showblob.html.twig`) — achieving **100% Twig 3 HTML page, popup, iframe, and panel rendering** across the entire application.
