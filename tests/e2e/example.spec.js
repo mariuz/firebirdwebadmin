@@ -210,3 +210,67 @@ test('security headers, strict pure-self CSP, Bootstrap 5 assets, and CSRF prote
     });
     expect(blockedPost.status()).toBe(403);
 });
+
+test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 3 DataForm', async ({ page }, testInfo) => {
+    const pageErrors = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    const tableName = `FBWA_E2E_${testInfo.project.name.toUpperCase()}`;
+
+    // Login using clean extensionless /database route
+    await page.goto('/database');
+    await page.locator('input[name="db_login_password"]').fill('test');
+    await page.getByRole('button', { name: 'Login' }).click();
+    await expect(page.locator('body')).toContainText('You have been successfully logged in!');
+
+    // Create a per-browser test table via /sql
+    await page.goto('/sql');
+    await page.evaluate((tbl) => {
+        const script = `RECREATE TABLE ${tbl} (ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(50));`;
+        if (window.editor) {
+            window.editor.setValue(script);
+            window.editor.save();
+        } else {
+            document.getElementById('sql_script').value = script;
+        }
+    }, tableName);
+    await page.locator('input[name="sql_run"]').click();
+    await expect(page.locator('body')).not.toContainText('Dynamic SQL Error');
+
+    // Verify table appears in /tables (tb_show.html.twig) after reload
+    await page.goto('/tables');
+    await page.locator('input[name="tb_show_reload"]').click();
+    await expect(page.locator('body')).toContainText(tableName);
+
+    // Insert a row via /data Enter Data (dt_enter.html.twig + Twig 3 data_form.html.twig + RowCrud)
+    await page.goto('/data');
+    await page.locator('select[name="dt_enter_name"]').selectOption(tableName);
+    await page.locator('input[name="dt_enter_select"]').click();
+    await expect(page.locator('form[name="dt_enter_form"]')).toBeVisible();
+    await page.locator('input[name="dt_enter_field_0"]').fill('1');
+    await page.locator('input[name="dt_enter_field_1"]').fill('Hello Twig 3');
+    await page.locator('input[name="dt_enter_insert"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+
+    // Verify inserted row appears in Watch Table (tb_watch.html.twig)
+    await page.goto('/toggle_fold_panel.php?p=1&d=open');
+    await page.locator('select[name="tb_watch_table"]').selectOption(tableName);
+    await page.locator('input[name="tb_watch_select"]').click();
+    await expect(page.locator('body')).toContainText('Hello Twig 3');
+
+    // Clean up test table
+    await page.goto('/sql');
+    await page.evaluate((tbl) => {
+        const script = `DROP TABLE ${tbl};`;
+        if (window.editor) {
+            window.editor.setValue(script);
+            window.editor.save();
+        } else {
+            document.getElementById('sql_script').value = script;
+        }
+    }, tableName);
+    await page.locator('input[name="sql_run"]').click();
+    await expect(page.locator('body')).not.toContainText('Dynamic SQL Error');
+
+    expect(pageErrors).toEqual([]);
+});

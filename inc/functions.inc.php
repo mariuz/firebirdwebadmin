@@ -21,15 +21,7 @@ $blob_types = array('png',
 //
 function panel_array_names()
 {
-
-    $panel_arrays = array('s_database_panels',
-        's_tables_panels',
-        's_accessories_panels',
-        's_sql_panels',
-        's_data_panels',
-        's_users_panels',
-        's_admin_panels');
-    return $panel_arrays;
+    return \FirebirdWebAdmin\Core\PanelState::PANEL_ARRAYS;
 }
 
 
@@ -40,12 +32,12 @@ function build_title($str, $showdb = true)
 {
     global $s_connected, $s_login;
 
-    $title = 'Firebird Web Admin / ' . $str;
-    if ($s_connected == true && $showdb) {
-        $title .= ': ' . $s_login['database'];
-    }
-
-    return $title;
+    return \FirebirdWebAdmin\Core\PanelState::buildPageTitle(
+        (string) $str,
+        !empty($s_connected),
+        (string) ($s_login['database'] ?? ''),
+        (bool) $showdb
+    );
 }
 
 
@@ -73,13 +65,7 @@ function set_panel_title($name, $title)
 //
 function password_stars($pw)
 {
-
-    $length = strlen($pw);
-    if ($length > 0) {
-        return str_repeat('*', $length);
-    } else {
-        return '';
-    }
+    return \FirebirdWebAdmin\Core\PanelState::passwordStars((string) $pw);
 }
 
 
@@ -238,13 +224,7 @@ function exec_command($cmd, $parameters = array(), $stderr = false, $env = array
 //
 function get_panel_index($panelarray, $name)
 {
-
-    foreach ($panelarray as $index => $panel) {
-        if ($panel[0] == $name) {
-            return $index;
-        }
-    }
-    return false;
+    return \FirebirdWebAdmin\Core\PanelState::findPanelIndex(is_array($panelarray) ? $panelarray : array(), (string) $name);
 }
 
 
@@ -272,15 +252,7 @@ function remove_edit_panels()
 // determine the name of the panel_array by inquiring the scripts name
 function get_panel_array($script)
 {
-    $base = basename((string) $script);
-    if ($base === 'data' || strncmp($base, 'data.php', strlen('data.php')) === 0) {
-        return 's_data_panels';
-    }
-    if ($base === 'sql' || strncmp($base, 'sql.php', strlen('sql.php')) === 0) {
-        return 's_sql_panels';
-    }
-
-    return 's_sql_panels';
+    return \FirebirdWebAdmin\Core\PanelState::panelArrayForScript((string) $script);
 }
 
 

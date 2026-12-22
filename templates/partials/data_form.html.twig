@@ -1,0 +1,66 @@
+<form method="post" action="{{ action_url }}" name="{{ form_name }}"{% if has_blobs %} enctype="multipart/form-data"{% endif %}>
+    {{ csrf_field() }}
+    <table>
+        <tr>
+            <td>
+                <table class="table table-bordered">
+                    {% if headline is not empty %}
+                        <tr>
+                            <th colspan="2" align="left">{{ headline }}</th>
+                        </tr>
+                    {% endif %}
+                    {% for field in fields %}
+                        <tr>
+                            <td valign="top"><b>{{ field.label }}</b></td>
+                            <td>
+                                {% if field.kind == 'blob' %}
+                                    {% if field.show_blob_link %}
+                                        <i><a href="{{ field.blob_url }}" target="_blank"><b>BLOB</b></a>&nbsp;</i>
+                                        &nbsp;|&nbsp;<input type="checkbox" name="{{ field.drop_blob_name }}" id="{{ field.drop_blob_name }}">&nbsp;<label for="{{ field.drop_blob_name }}">{{ drop_label }}</label><br>
+                                    {% endif %}
+                                    <input type="file" size="50" name="{{ field.file_name }}">
+                                    {% if field.show_textarea %}
+                                        <br>
+                                        <textarea name="{{ field.element_name }}" cols="42" rows="3">{{ field.value }}</textarea>
+                                    {% endif %}
+                                {% elseif field.kind == 'computed' %}
+                                    {{ field.value }}
+                                {% elseif field.kind == 'fk' %}
+                                    <table width="100%" border="0" cellpadding="0" cellspacing="0">
+                                        <tr>
+                                            <td>{{ field.select_html|raw }}</td>
+                                            <td align="right">
+                                                <a href="#" class="act" data-action="column-config" data-fk-table="{{ field.fk_table }}" data-table="{{ table }}" data-column="{{ field.label }}" data-target="{{ config_span_id }}">[{{ config_label }}]</a>
+                                            </td>
+                                        </tr>
+                                    </table>
+                                {% else %}
+                                    <input type="text" size="{{ field.size }}" maxlength="{{ field.maxlength }}" name="{{ field.element_name }}" value="{{ field.value }}" class="form-control">
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </table>
+            </td>
+            <td valign="top" style="padding-left:5px">
+                <span id="{{ config_span_id }}"></span>
+            </td>
+        </tr>
+    </table>
+    <table>
+        <tr>
+            {% for cb in checkboxes %}
+                <td>
+                    <input type="checkbox" id="dt_config_{{ cb.name }}" name="dt_config_{{ cb.name }}"{% if cb.checked %} checked{% endif %}>
+                </td>
+                <td>
+                    <label for="dt_config_{{ cb.name }}">{{ cb.label }}</label>
+                </td>
+                <td>&nbsp;</td>
+            {% endfor %}
+        </tr>
+    </table>
+    {% for btn in buttons %}
+        <input type="{{ btn.type }}" name="{{ btn.full_name }}" value="{{ btn.value }}" class="btn btn-outline-secondary">
+    {% endfor %}
+</form>

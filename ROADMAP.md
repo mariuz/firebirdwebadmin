@@ -175,3 +175,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted export configuration, validation, MIME mapping, and placeholder expansion from `inc/export.inc.php` into `FirebirdWebAdmin\Database\ExportConfig`.
   - Extracted null-safe, strictly HTML-escaped form widget builders from `inc/panel_elements.inc.php` into `FirebirdWebAdmin\View\HtmlFormBuilder` (eliminating PHP 8.x `htmlspecialchars(null)` deprecations and validating HTML attribute names).
   - Extracted parameterized `INSERT`/`UPDATE` SQL builders, default value parsing, and dependency formatting from `inc/functions.inc.php` into `FirebirdWebAdmin\Database\RowCrud`.
+
+---
+
+## Phase 11 — Twig 3 DataForm, PanelState & Live CRUD E2E (`v4.5.0`)
+
+- [x] **Migrate `DataForm` to Twig 3, Extract `PanelState` & Add Live CRUD E2E (`v4.5.0`)**
+  - Replaced raw HTML concatenation in `inc/DataForm.php` (-214 LOC) with `FirebirdWebAdmin\View\DataFormRenderer` + `templates/partials/data_form.html.twig`.
+  - Extracted panel state & array helpers from `inc/array_functions.inc.php` and `inc/functions.inc.php` into `FirebirdWebAdmin\Core\PanelState`.
+  - Added live Firebird table/row CRUD Playwright E2E test covering `/database`, `/sql`, `/tables`, `/data` (`dt_enter` + `data_form.html.twig`), `tb_watch`, and cleanup across Chromium, Firefox, and WebKit.

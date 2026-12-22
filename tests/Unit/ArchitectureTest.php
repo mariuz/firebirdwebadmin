@@ -3,6 +3,7 @@
 use FirebirdWebAdmin\AppFactory;
 use FirebirdWebAdmin\Core\CustomizationCookie;
 use FirebirdWebAdmin\Core\LanguageRegistry;
+use FirebirdWebAdmin\Core\PanelState;
 use FirebirdWebAdmin\Core\PermissionPolicy;
 use FirebirdWebAdmin\Core\SessionManager;
 use FirebirdWebAdmin\Core\SessionStore;
@@ -22,6 +23,7 @@ use FirebirdWebAdmin\Security\PathPolicy;
 use FirebirdWebAdmin\Security\RedirectValidator;
 use FirebirdWebAdmin\Security\SqlGuard;
 use FirebirdWebAdmin\Security\WhereParser;
+use FirebirdWebAdmin\View\DataFormRenderer;
 use FirebirdWebAdmin\View\HtmlFormBuilder;
 use FirebirdWebAdmin\View\PageRenderer;
 use FirebirdWebAdmin\View\PanelRenderer;
@@ -208,6 +210,17 @@ class ArchitectureTest extends TestCase
 
         $this->assertEquals('ACTIVE', RowCrud::extractFieldDefault("DEFAULT 'ACTIVE'"));
         $this->assertStringContainsString('&lt;b&gt;VIEW&lt;/b&gt;', RowCrud::formatDependenciesHtml([['type' => '<b>VIEW</b>', 'name' => 'V_TEST']]));
+
+        // Verify PanelState helpers
+        $this->assertEquals('s_data_panels', PanelState::panelArrayForScript('/data'));
+        $this->assertEquals('s_sql_panels', PanelState::panelArrayForScript('/sql.php'));
+        $this->assertSame(1, PanelState::findPanelIndex([['a', 'A', 'open'], ['b', 'B', 'close']], 'b'));
+        $this->assertFalse(PanelState::findPanelIndex([['a', 'A', 'open']], 'missing'));
+        $this->assertSame(['c', 'a', 'b'], PanelState::moveToTop(['a', 'b', 'c'], 2));
+        $this->assertSame(5, PanelState::maxKey([2 => 'x', 5 => 'y']));
+        $this->assertNull(PanelState::maxKey([]));
+        $this->assertEquals('****', PanelState::passwordStars('test'));
+        $this->assertEquals('Firebird Web Admin / SQL: emp.fdb', PanelState::buildPageTitle('SQL', true, 'emp.fdb'));
     }
 
     public function testTwigAndSlimBootstrapWhenDependenciesInstalled()
@@ -236,11 +249,32 @@ class ArchitectureTest extends TestCase
         $this->assertStringContainsString('&lt;b&gt;escaped&lt;/b&gt;', $html);
         $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $html);
 
-        // Compile all 35 Twig panel templates to guarantee valid Twig syntax across the entire app
+        // Compile all 35 Twig panel templates + data_form partial to guarantee valid Twig syntax
         foreach (PanelRenderer::TWIG_PANELS as $panelName) {
             $tpl = $twig->load('panels/' . $panelName . '.html.twig');
             $this->assertNotNull($tpl);
         }
+
+        // Render DataFormRenderer via Twig 3 and verify XSS auto-escaping and BLOB multipart
+        $dataFormHtml = DataFormRenderer::render([
+            'table' => 'USERS',
+            'prefix' => 'dt_enter',
+            'job' => 'enter',
+            'action_url' => '/data',
+            'headline' => 'Table: USERS <script>',
+            'fields' => [
+                ['name' => 'ID', 'type' => 'INTEGER'],
+                ['name' => 'NOTE', 'type' => 'BLOB', 'stype' => 1],
+            ],
+            'values' => ['42', '<b>safe</b>'],
+            'buttons' => [['type' => 'submit', 'name' => 'insert', 'value' => 'Insert']],
+            'checkboxes' => [['name' => 'more', 'checked' => true, 'label' => 'Insert another']],
+        ], $twig);
+        $this->assertStringContainsString('enctype="multipart/form-data"', $dataFormHtml);
+        $this->assertStringNotContainsString('<script>', $dataFormHtml);
+        $this->assertStringContainsString('&lt;b&gt;safe&lt;/b&gt;', $dataFormHtml);
+        $this->assertStringContainsString('name="dt_enter_field_0"', $dataFormHtml);
+        $this->assertStringContainsString('name="dt_enter_insert"', $dataFormHtml);
 
         $app = AppFactory::create($twig);
         $request = (new \Slim\Psr7\Factory\ServerRequestFactory())->createServerRequest('GET', '/health');

@@ -1,5 +1,11 @@
 # ChangeLog
 
+## Version 4.5.0 (22.12.2026)
+
+* [architecture:] Migrated `inc/DataForm.php` (-214 LOC) from raw HTML string concatenation to an auto-escaped **Twig 3** partial (`templates/partials/data_form.html.twig`) backed by `FirebirdWebAdmin\View\DataFormRenderer`, fixing unguarded `$s_wt['blob_as']` array lookups and URL-encoding BLOB query parameters.
+* [architecture:] Extracted panel list, ordering, title, and password-mask helpers from `inc/array_functions.inc.php` and `inc/functions.inc.php` into `FirebirdWebAdmin\Core\PanelState` (PHPStan Level 8).
+* [testing:] Added a live parallel-safe **Firebird Table & Row CRUD Playwright E2E test** exercising extensionless Slim 4 routes (`/database`, `/sql`, `/tables`, `/data`), `RECREATE TABLE`, Twig 3 `tb_show`, `dt_enter` + `data_form.html.twig` + `RowCrud`, `tb_watch`, and `DROP TABLE` across Chromium, Firefox, and WebKit; expanded `ArchitectureTest` for `DataFormRenderer` and `PanelState`.
+
 ## Version 4.4.0 (22.12.2026)
 
 * [architecture:] Extracted three more core PSR-4 services analyzed at PHPStan level 8:
