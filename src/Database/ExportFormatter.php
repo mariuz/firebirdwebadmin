@@ -24,8 +24,7 @@ final class ExportFormatter
         } else {
             $strVal = is_scalar($value) ? (string) $value : '';
             if (!$isNumeric) {
-                $sanitized = CsvSanitizer::sanitizeFormula($strVal);
-                $strVal = is_scalar($sanitized) ? (string) $sanitized : '';
+                $strVal = CsvSanitizer::sanitizeFormula($strVal);
             }
         }
 
