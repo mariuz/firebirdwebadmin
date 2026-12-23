@@ -207,4 +207,13 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 
 - [x] **Extract `TableSchemaFilter`, `ErrorReporter` & Expand Live AJAX/Export E2E (`v4.8.0`)**
   - Extracted `FirebirdWebAdmin\Database\TableSchemaFilter` and `FirebirdWebAdmin\Core\ErrorReporter` (PHPStan Level 8) and cleaned up legacy `$GLOBALS['HTTP_SESSION_VAR']` in `inc/debug_funcs.inc.php`.
-  - Added live Playwright E2E tests for CSRF-protected AJAX RPC panel folding (`RpcController` + `PanelController`) and live CSV export to screen (`dt_export` → `iframe_content.html.twig`) across Chromium, Firefox, and WebKit.
+  - Fixed `{% block scripts %}` mismatch in `templates/page.html.twig` and added live Playwright E2E tests for CSRF-protected AJAX RPC panel folding (`RpcController` + `PanelController`) and live CSV export to screen (`dt_export` → `iframe_content.html.twig`) across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 15 — Static RPC JS Consolidation, ExportFormatter & Deep AJAX E2E (`v4.9.0`)
+
+- [x] **Consolidate Static RPC JS, Extract `ExportFormatter` & Expand Live AJAX E2E (`v4.9.0`)**
+  - Consolidated all static RPC and form-constraint JS helpers from `inc/javascript.inc.php` (-231 LOC) into static `js/miscellaneous.js`, shrinking inline `<script>` surface under strict pure-`'self'` CSP.
+  - Extracted `FirebirdWebAdmin\Database\ExportFormatter` (PHPStan Level 8) from `inc/export.inc.php` and fixed `$GLOBALS['s_systable']` persistence in `src/Pages/rpc_handlers.php`.
+  - Expanded live Playwright E2E coverage for System Tables AJAX filter RPC (`systable_filter_fields`), Table Details AJAX expand/collapse (`detail_view` / `detail_close`), and SQL Export format switch AJAX RPC + live SQL dump rendering (`data_export_format_options` + `ExportFormatter`).

@@ -290,9 +290,9 @@ function systable_filter_fields($table)
     require_once dirname(__DIR__, 2) . '/inc/system_table.inc.php';
 
     $html = systable_field_select($table);
-    $s_systable['table'] = $table;
-    $s_systable['ffield'] = '';
-    $s_systable['fvalue'] = '';
+    $GLOBALS['s_systable']['table'] = $table;
+    $GLOBALS['s_systable']['ffield'] = '';
+    $GLOBALS['s_systable']['fvalue'] = '';
 
     fbwa_set_rpc_content_type('text/html');
 
@@ -317,8 +317,8 @@ function systable_filter_values($table, $field)
     require_once dirname(__DIR__, 2) . '/inc/system_table.inc.php';
 
     $html = systable_value_select($table, $field);
-    $s_systable['ffield'] = $field;
-    $s_systable['fvalue'] = '';
+    $GLOBALS['s_systable']['ffield'] = $field;
+    $GLOBALS['s_systable']['fvalue'] = '';
 
     fbwa_set_rpc_content_type('text/html');
 

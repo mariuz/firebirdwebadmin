@@ -7,56 +7,10 @@
 //                see file LICENCE for details
 
 
-//
-// print a JavaScript function that checks the settings for 'Not Null',
-// 'Unique' and 'Primary' in a col_def_defination field
-//
-// -> only one of 'Unique' and 'Primary' can be selected
-// -> if 'Unique' or 'Primary' is selected, autoselect 'Not Null'
-//
-// opt   : name of the selected checkbox
-// index : index of the col_def_definition
-// form  : form object
-//
+// checkColConstraint() is now provided by static js/miscellaneous.js.
 function js_checkColConstraint()
 {
-    static $done = false;
-
-    if ($done == true) {
-        return '';
-    }
-
-    $nonce = csp_nonce_attr();
-    echo <<<EOT
-<script type="text/javascript"{$nonce}>
-function checkColConstraint(form, opt, index) {
-    if (!form || !form.elements) {
-        return;
-    }
-    var uniqueEl = form.elements["cd_def_unique" + index];
-    var primaryEl = form.elements["cd_def_primary" + index];
-    var notnullEl = form.elements["cd_def_notnull" + index];
-    if (!uniqueEl || !primaryEl || !notnullEl) {
-        return;
-    }
-
-    if (uniqueEl.checked || primaryEl.checked) {
-        notnullEl.checked = true;
-    }
-
-    if ("cd_def_unique" + index === opt) {
-        uniqueEl.checked = (!primaryEl.checked && uniqueEl.checked);
-    }
-
-    if ("cd_def_primary" + index === opt) {
-        primaryEl.checked = (!uniqueEl.checked && primaryEl.checked);
-    }
-}
-</script>
-
-EOT;
-
-    $done = true;
+    return '';
 }
 
 //
@@ -140,236 +94,51 @@ function xml_http_request_server_url()
     return './inc/xml_http_request_server.php';
 }
 
-//
-// request and display the form for a column configuration from the dt_enter- or dt_edit-panel
-//
+// Static RPC helper functions are consolidated in js/miscellaneous.js;
+// keep thin compatibility wrappers returning empty strings for legacy callers.
 function js_request_column_config_form()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestColumnConfigForm(fk_table, table, column, divId) {
-        doRequest("column_config_form", [fk_table, table, column], "setInnerHtml", [divId]);
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// function to request and display a closed panel
-//
 function js_request_close_panel()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestClosedPanel(idx) {
-        doRequest("closed_panel", [idx], "setInnerHtml", ["p" + idx]);
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// functions to request, display and hide the details for a database object
-//
 function js_request_details()
 {
-    static $done = false;
-
-    if ($done == true) {
-        return '';
-    }
-
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestDetail(type, name, title) {
-        doRequest("detail_view", [type, name, title], "setInnerHtml", [detailPrefix(type) + '_' + name]);
-    }
-    function closeDetail(type, id, name, title) {
-        doRequest("detail_close", [type, name, title], "setInnerHtml", [id]);
-    }
-    </script>
-
-EOT;
-
-    $done = true;
-
-    return $js;
+    return '';
 }
 
-//
-// functions to request the values for a foreign key on the tb_watch panel
-//
 function js_request_fk()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestFKValues(table, column, value) {
-        doRequest("fk_values", [table, column, value], "setInnerHtml", ["fk"]);
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// functions used for the system table filters
-//
 function js_request_filter_fields()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function getFilterFields(table) {
-        doRequest("systable_filter_fields", [table], "setInnerHtml", ["systable_field"]);
-    }
-    function getFilterValues(table, field) {
-        doRequest("systable_filter_values", [table, field], "setInnerHtml", ["systable_value"]);
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// request a selectlist filled with the columns of a table
-//
 function js_request_table_columns()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestTableColumns(table, id, restriction) {
-        doRequest("table_columns_selectlist", [table, id, restriction], "setInnerHtml", [id]);
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// functions to get the content of a sql buffer and to put it into the textarea on the sql-enter panel
-//
 function js_request_sql_buffer()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestSqlBuffer(idx) {
-        doRequest("sql_buffer", [idx], "putSqlBuffer", [idx]);
-    }
-
-    function putSqlBuffer(sql, idx) {
-        var el = document.getElementById("sql_script");
-        if (el) {
-            el.value = sql;
-        }
-        if (window.editor) {
-            window.editor.setValue(sql);
-            window.editor.save();
-        }
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// functions used for the export-options form
-//
 function js_data_export()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function replaceExportFormatOptions(format) {
-        doRequest("data_export_format_options", [format], "setInnerHtml", ["dt_export_format_options"]);
-
-        hide("dt_export_iframe");
-
-        var ele = document.getElementById("dt_export_target_filename");
-        if (ele) {
-            var filename = ele.value;
-            if (filename.lastIndexOf(".") + 4 === filename.length) {
-                ele.value = filename.substring(0, filename.lastIndexOf(".") + 1) + format;
-            }
-        }
-    }
-
-    function setExportTarget(target) {
-        doRequest("set_export_target", [target], "", []);
-    }
-
-    function setExportSource(source) {
-        doRequest("set_export_source", [source], "", []);
-
-        hide("dt_export_iframe");
-
-        if (source === 'table') {
-            hide("dt_export_source_dbtables_span");
-            hide("dt_export_query_div");
-            display("dt_export_source_table_span");
-        }
-        else if (source === 'db') {
-            hide("dt_export_source_table_span");
-            hide("dt_export_query_div");
-            display("dt_export_source_dbtables_span");
-        }
-        else if (source === "query") {
-            hide("dt_export_source_table_span");
-            hide("dt_export_source_dbtables_span");
-            display("dt_export_query_div");
-        }
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
-//
-// request a textarea for editing the comment for a table, sp, trigger, view, ...
-//
 function js_request_comment_area()
 {
-    $nonce = csp_nonce_attr();
-
-    $js = <<<EOT
-    <script type="text/javascript"{$nonce}>
-    function requestCommentArea(type, name) {
-        doRequest("comment_area", [type, name], "setInnerHtml", [detailPrefix(type) + 'c_' + name]);
-    }
-    </script>
-
-EOT;
-
-    return $js;
+    return '';
 }
 
 //

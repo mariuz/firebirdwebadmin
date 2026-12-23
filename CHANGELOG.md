@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Version 4.9.0 (23.12.2026)
+
+* [architecture:] Consolidated all static RPC and form constraint JavaScript helpers (`checkColConstraint`, `requestClosedPanel`, `requestDetail`, `closeDetail`, `requestColumnConfigForm`, `getFilterFields`, `getFilterValues`, `requestTableColumns`, `requestSqlBuffer`, `putSqlBuffer`, `replaceExportFormatOptions`, `setExportTarget`, `setExportSource`, `requestCommentArea`) into static cacheable `js/miscellaneous.js`, shrinking `inc/javascript.inc.php` by 231 LOC, removing duplicate `requestFKValues`, and reducing inline `<script>` surface across all pages under strict pure-`'self'` CSP.
+* [architecture:] Extracted `FirebirdWebAdmin\Database\ExportFormatter` (CSV/SQL value & row formatting, quoted SQL column lists, safe multi-line SQL dump headers, BLOB/computed-aware `SELECT` query building, and export filename formatting from `inc/export.inc.php`), analyzed at PHPStan Level 8.
+* [bugfix:] Fixed local-variable shadowing of `$s_systable` in `systable_filter_fields()` and `systable_filter_values()` (`src/Pages/rpc_handlers.php`) so AJAX-selected system table filter state persists to `$_SESSION['s_systable']`; removed dead `js_jsrs_refresh_systable()` block in `src/Pages/database.php`.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **System Tables AJAX filter RPC** (`RDB$RELATIONS` → `systable_filter_fields`), **Table Details AJAX expand/collapse** (`detail_view` / `detail_close`), and **SQL Export format switch AJAX RPC + live SQL dump rendering** (`data_export_format_options` + `ExportFormatter`); added unit tests for `ExportFormatter` and static RPC JS helpers in `ArchitectureTest`.
+
 ## Version 4.8.0 (22.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\TableSchemaFilter` (table/view/privilege filtering, column extraction, BLOB detection, charset/collation extraction from `inc/panel_elements.inc.php` and `inc/functions.inc.php`) and `FirebirdWebAdmin\Core\ErrorReporter` (error filtering, logging, and HTML-escaped alert formatting from `inc/functions.inc.php`), both analyzed at PHPStan Level 8.

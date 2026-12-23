@@ -88,6 +88,13 @@ test('end-to-end Firebird workflow across pages, SQL editor, export, and logout'
     await expect(page.locator('body')).toContainText('You have been successfully logged in!');
     await captureScreenshot(page, testInfo, '03-database-connected');
 
+    // Test live System Tables AJAX filter RPC (systable_filter_fields via Slim 4 RpcController)
+    await page.goto('/toggle_fold_panel.php?p=3&d=open');
+    await expect(page.locator('select[name="db_systable"]')).toBeVisible();
+    await page.locator('select[name="db_systable"]').selectOption('RDB$RELATIONS');
+    await expect(page.locator('#systable_field select[name="db_sysfield"]')).toBeVisible();
+    await expect(page.locator('#systable_field select[name="db_sysfield"]')).toContainText('RDB$RELATION_NAME');
+
     // Verify Tables and Accessories pages render cleanly
     await page.goto('/tables.php');
     await expect(page).toHaveTitle(/Tables/);
@@ -270,6 +277,14 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('input[name="tb_show_reload"]').click();
     await expect(page.locator('body')).toContainText(tableName);
 
+    // Test live Table Details AJAX expand & collapse via Slim 4 RpcController (detail_view / detail_close)
+    const tableDetailDiv = page.locator(`#t_${tableName}`);
+    await tableDetailDiv.locator('a[data-action="detail-open"]').click();
+    await expect(tableDetailDiv).toContainText('VARCHAR(50)');
+    await expect(tableDetailDiv.locator('a[data-action="detail-close"]')).toBeVisible();
+    await tableDetailDiv.locator('a[data-action="detail-close"]').click();
+    await expect(tableDetailDiv.locator('a[data-action="detail-open"]')).toBeVisible();
+
     // Insert a row via /data Enter Data (dt_enter.html.twig + Twig 3 data_form.html.twig + RowCrud)
     await page.goto('/data');
     await page.locator('select[name="dt_enter_name"]').selectOption(tableName);
@@ -291,6 +306,13 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('select[name="dt_export_source_table"]').selectOption(tableName);
     await page.locator('input[name="dt_export_doit"]').click();
     await expect(page.frameLocator('iframe[name="adm_export_iframe"]').locator('pre')).toContainText('Hello Twig 3');
+
+    // Switch export format to SQL via live AJAX RPC (data_export_format_options) and verify live SQL dump via ExportFormatter
+    await page.locator('select[name="dt_export_format"]').selectOption('sql');
+    await expect(page.locator('#dt_export_format_options input[name="dt_export_sql_cnames"]')).toBeVisible();
+    await page.locator('input[name="dt_export_doit"]').click();
+    await expect(page.frameLocator('iframe[name="adm_export_iframe"]').locator('pre')).toContainText('INSERT INTO');
+    await expect(page.frameLocator('iframe[name="adm_export_iframe"]').locator('pre')).toContainText("'Hello Twig 3'");
 
     // Edit the row via Watch Table -> Twig 3 dt_edit + data_form.html.twig + RowCrud::buildUpdateStatement
     await page.locator('a[href*="watchtable.php?edit="]').first().click();

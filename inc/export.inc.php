@@ -278,49 +278,25 @@ function export_table_query($table, $export)
 {
     global $warning, $WARNINGS;
 
-    $ignore_blobs = !empty($export['general']['ignore_blobs']);
-    $columns = array();
-    foreach ($GLOBALS['s_fields'][$table] as $field) {
-        if ($field['type'] == 'BLOB') {
-            if ($ignore_blobs) {
-                continue;
-            }
-            // only text-blobs are handled when BLOB export is enabled
-            if (!isset($field['stype']) || $field['stype'] != 1) {
-                if (isset($WARNINGS['CAN_NOT_EXPORT_BLOBS'])) {
-                    $warning .= $WARNINGS['CAN_NOT_EXPORT_BLOBS'];
-                }
-                continue;
-            }
-        }
+    $fields = (isset($GLOBALS['s_fields'][$table]) && is_array($GLOBALS['s_fields'][$table]))
+        ? array_values($GLOBALS['s_fields'][$table])
+        : array();
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
 
-        // for sql-export include computed fields only when requested
-        if ($export['format'] == 'sql' && !empty($field['comp']) && empty($export['sql']['cfields'])) {
-            continue;
-        }
+    $result = \FirebirdWebAdmin\Database\ExportFormatter::buildTableSelectQuery(
+        (string) $table,
+        $fields,
+        (string) ($export['format'] ?? ''),
+        !empty($export['general']['ignore_blobs']),
+        !empty($export['sql']['cfields']),
+        $dialect
+    );
 
-        $columns[] = $field['name'];
+    if ($result['skippedBinaryBlobs'] && isset($WARNINGS['CAN_NOT_EXPORT_BLOBS'])) {
+        $warning .= $WARNINGS['CAN_NOT_EXPORT_BLOBS'];
     }
 
-    if (empty($columns)) {
-        return '';
-    }
-
-    $quoted_table = fb_quote_identifier($table);
-    if ($quoted_table === false) {
-        return '';
-    }
-    $quoted_cols = array();
-    foreach ($columns as $col) {
-        $q_col = fb_quote_identifier($col);
-        if ($q_col === false) {
-            return '';
-        }
-        $quoted_cols[] = $q_col;
-    }
-    $query = 'SELECT '.implode(',', $quoted_cols).' FROM '.$quoted_table;
-
-    return $query;
+    return $result['query'];
 }
 
 //
@@ -377,21 +353,15 @@ function sanitize_csv_formula($value)
 //
 function csv_value($value, $num_field, $enclose_type, $fields_enclosed, $escape_character, $replace_null, $fields_terminator)
 {
-    if ($value === null) {
-        $value = $replace_null;
-    } elseif (!$num_field) {
-        $value = sanitize_csv_formula($value);
-    }
-
-    $value = str_replace($fields_enclosed, $escape_character.$fields_enclosed, $value);
-
-    $value = $enclose_type == 'all' || !$num_field
-        ? $fields_enclosed.$value.$fields_enclosed
-        : $value;
-
-    $value .= $fields_terminator;
-
-    return $value;
+    return \FirebirdWebAdmin\Database\ExportFormatter::csvValue(
+        $value,
+        (bool) $num_field,
+        (string) $enclose_type,
+        (string) $fields_enclosed,
+        (string) $escape_character,
+        (string) $replace_null,
+        (string) $fields_terminator
+    );
 }
 
 //
@@ -399,12 +369,11 @@ function csv_value($value, $num_field, $enclose_type, $fields_enclosed, $escape_
 //
 function csv_line($line, $fields_terminator, $line_terminator)
 {
-    if (!empty($fields_terminator)) {
-        $line = substr($line, 0, -strlen($fields_terminator));
-    }
-    $line .= $line_terminator;
-
-    return $line;
+    return \FirebirdWebAdmin\Database\ExportFormatter::csvLine(
+        (string) $line,
+        (string) $fields_terminator,
+        (string) $line_terminator
+    );
 }
 
 //
@@ -412,39 +381,39 @@ function csv_line($line, $fields_terminator, $line_terminator)
 //
 function export_sql_data($export, $table)
 {
-    global $fb_error, $warning, $dbhandle;
-
     $line_ending = replace_escape_sequences($export['sql']['lineend']);
-    $replace_null = $export['general']['replnull'];
+    $replace_null = (string) $export['general']['replnull'];
     $target_table = export_replace_placeholders($export['sql']['ttable'], $GLOBALS['s_login']['database'], $table);
 
-    $columns_list = '';
-    if ($export['sql']['cnames']) {
-        $quote = $export['sql']['qnames'] ? '"' : '';
-        $columns_list = '('.$quote.implode($quote.', '.$quote, $export['query']['columns']).$quote.')';
-    }
+    $columns_list = \FirebirdWebAdmin\Database\ExportFormatter::sqlColumnsClause(
+        array_values(array_map('strval', $export['query']['columns'])),
+        !empty($export['sql']['cnames']),
+        !empty($export['sql']['qnames'])
+    );
 
     $col_indices = isset($export['query']['col_indices'])
         ? $export['query']['col_indices']
         : range(0, count($export['query']['columns']) - 1);
+    $num_flags = array_values(array_map('boolval', $export['query']['num_fields']));
     $fetch_flags = !empty($export['general']['ignore_blobs']) ? 0 : IBASE_FETCH_BLOBS;
 
     // build one line for the sql file from every result row
     while ($row = @fbird_fetch_row($export['query']['result'], $fetch_flags)) {
-        $values_list = '';
+        $values = array();
         foreach ($col_indices as $pos => $col_idx) {
-            if ($row[$col_idx] === null) {
-                $value = $replace_null;
-            } else {
-                $value = prepare_export_value($row[$col_idx], $export['query']['col_types'][$pos]);
-            }
-            $values_list .= $export['query']['num_fields'][$pos] || $row[$col_idx] === null
-                ? $value.', '
-                : "'".fb_escape_string((string) $value)."', ";
+            $values[] = $row[$col_idx] === null
+                ? null
+                : prepare_export_value($row[$col_idx], $export['query']['col_types'][$pos]);
         }
-        $values_list = '('.substr($values_list, 0, -2).')';
 
-        echo 'INSERT INTO '.$target_table.' '.$columns_list.' VALUES '.$values_list.';'.$line_ending;
+        echo \FirebirdWebAdmin\Database\ExportFormatter::sqlInsertStatement(
+            $target_table,
+            $columns_list,
+            $values,
+            $num_flags,
+            $replace_null,
+            $line_ending
+        );
     }
     echo $line_ending;
 }
@@ -456,32 +425,13 @@ function sql_export_info($export, $lf)
 {
     global $s_login;
 
-    $db_str = ($s_login['host'] == '') ? $s_login['database'] : $s_login['host'].':'.$s_login['database'];
-
-    $info = '-- FirebirdWebAdmin '.VERSION.' - SQL-Dump'.$lf
-        .'-- Dump generated: '.date('Y-m-d H:i:s').$lf
-        .'--'.$lf
-        .'-- Database: '.$db_str.$lf;
-
-    switch ($export['source']['option']) {
-        case 'table':
-            $info .= '-- Source:   data from table '.$export['source']['table'].$lf.$lf;
-            break;
-        case 'db':
-            $start = 'Source:   data from tables ';
-            $info .= '-- '.$start;
-            foreach ($export['source']['dbtables'] as $table) {
-                $info .= $table.$lf.'-- '.str_repeat(' ', strlen($start));
-            }
-            $info = substr($info, 0, -(strlen($start) + 3)).$lf;
-            break;
-        case 'query':
-            $info .= '-- Source:    data from query '.$lf
-                .'--'.$lf
-                .'-- '.$export['source']['query'].$lf.$lf;
-    }
-
-    return $info;
+    return \FirebirdWebAdmin\Database\ExportFormatter::sqlExportHeader(
+        defined('VERSION') ? (string) VERSION : '',
+        (string) ($s_login['host'] ?? ''),
+        (string) ($s_login['database'] ?? ''),
+        is_array($export['source'] ?? null) ? $export['source'] : array(),
+        (string) $lf
+    );
 }
 
 //
@@ -497,13 +447,10 @@ function replace_escape_sequences($string)
 //
 function export_filename($export)
 {
-    if ($export['source']['option'] == 'query') {
-        $filename = 'query.csv';
-    } else {
-        $filename = export_replace_placeholders($export['target']['filename'], $GLOBALS['s_login']['database'], $export['source']['table']) . '.csv';
-    }
-
-    return $filename;
+    return \FirebirdWebAdmin\Database\ExportFormatter::formatExportFilename(
+        is_array($export) ? $export : array(),
+        (string) ($GLOBALS['s_login']['database'] ?? '')
+    );
 }
 
 //

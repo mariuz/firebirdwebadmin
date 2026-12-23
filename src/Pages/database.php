@@ -317,17 +317,7 @@ if (isset($_GET['order']) && fb_is_valid_identifier($_GET['order'])) {
 
 // determine the informations for the selected system table
 if (have_panel_permissions($s_login['user'], 'db_systable', true)) {
-    $js_stack .= js_request_filter_fields();
-
-    if (false  &&  strpos($s_systable['table'], 'MON$') === 0) {
-        // DISABLED !
-
-        $have_refresh = true;
-        // TODO: replace with XMLHttpRequest and markableTable()
-        $js_stack .= js_jsrs_refresh_systable();
-    } else {
-        $have_refresh = false;
-    }
+    $have_refresh = false;
 
     if ($s_connected   &&  !empty($s_systable['table'])) {
         include_once './inc/system_table.inc.php';

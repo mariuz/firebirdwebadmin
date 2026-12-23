@@ -15,6 +15,7 @@ use FirebirdWebAdmin\Database\ColumnDiff;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
 use FirebirdWebAdmin\Database\ExportConfig;
+use FirebirdWebAdmin\Database\ExportFormatter;
 use FirebirdWebAdmin\Database\FirebirdConnection;
 use FirebirdWebAdmin\Database\FirebirdMetadata;
 use FirebirdWebAdmin\Database\IsqlRunner;
@@ -476,7 +477,8 @@ class ArchitectureTest extends TestCase
             $this->assertStringContainsString('FirebirdWebAdmin', $body);
             $this->assertStringContainsString('./assets/lib/bootstrap/css/bootstrap.min.css', $body);
             $this->assertStringContainsString('php_csrf_token', $body);
-            $this->assertStringContainsString('function requestClosedPanel', $body);
+            $this->assertStringContainsString('php_xml_http_request_server_url', $body);
+            $this->assertStringContainsString('./js/miscellaneous.js', $body);
         }
 
         // Verify POST to Slim-routed page without CSRF is blocked by CsrfMiddleware
@@ -525,5 +527,86 @@ class ArchitectureTest extends TestCase
         $this->assertEquals(200, $rpcGoodResp->getStatusCode());
         $this->assertEquals('nosniff', $rpcGoodResp->getHeaderLine('X-Content-Type-Options'));
         $this->assertStringContainsString('SELECT 1 FROM RDB$DATABASE', (string) $rpcGoodResp->getBody());
+    }
+
+    public function testExportFormatterAndStaticRpcJs(): void
+    {
+        // CSV formatting with formula neutralization & quote escaping
+        $this->assertSame('"\'=1+1";', ExportFormatter::csvValue('=1+1', false, 'nonnum', '"', '"', 'NULL', ';'));
+        $this->assertSame('42;', ExportFormatter::csvValue(42, true, 'nonnum', '"', '"', 'NULL', ';'));
+        $this->assertSame('"42";', ExportFormatter::csvValue(42, true, 'all', '"', '"', 'NULL', ';'));
+        $this->assertSame('"a""b";', ExportFormatter::csvValue('a"b', false, 'nonnum', '"', '"', 'NULL', ';'));
+        $this->assertSame('"NULL";', ExportFormatter::csvValue(null, false, 'nonnum', '"', '"', 'NULL', ';'));
+        $this->assertSame("a;b\n", ExportFormatter::csvLine('a;b;', ';', "\n"));
+
+        // SQL column clause & INSERT statement building
+        $this->assertSame('', ExportFormatter::sqlColumnsClause(['ID', 'NAME'], false, false));
+        $this->assertSame('(ID, NAME)', ExportFormatter::sqlColumnsClause(['ID', 'NAME'], true, false));
+        $this->assertSame('("ID", "A""B")', ExportFormatter::sqlColumnsClause(['ID', 'A"B'], true, true));
+
+        $insert = ExportFormatter::sqlInsertStatement(
+            'USERS',
+            '(ID, NAME, NOTE)',
+            [7, "O'Reilly", null],
+            [true, false, false],
+            'NULL',
+            "\n"
+        );
+        $this->assertSame("INSERT INTO USERS (ID, NAME, NOTE) VALUES (7, 'O''Reilly', NULL);\n", $insert);
+
+        // SQL dump header formatting (single table, multi-table, multi-line query)
+        $hdrTable = ExportFormatter::sqlExportHeader('4.9.0', 'localhost', '/db/app.fdb', ['option' => 'table', 'table' => 'USERS'], "\n", '2026-12-23 12:00:00');
+        $this->assertStringContainsString('-- FirebirdWebAdmin 4.9.0 - SQL-Dump', $hdrTable);
+        $this->assertStringContainsString('-- Database: localhost:/db/app.fdb', $hdrTable);
+        $this->assertStringContainsString('-- Source:   data from table USERS', $hdrTable);
+
+        $hdrQuery = ExportFormatter::sqlExportHeader('4.9.0', '', '/db/app.fdb', ['option' => 'query', 'query' => "SELECT 1\nFROM RDB\$DATABASE"], "\n", '2026-12-23 12:00:00');
+        $this->assertStringContainsString("-- SELECT 1\n-- FROM RDB\$DATABASE\n", $hdrQuery);
+
+        // Table SELECT query building with BLOB & computed column handling
+        $fields = [
+            ['name' => 'ID', 'type' => 'INTEGER'],
+            ['name' => 'TEXT_BLOB', 'type' => 'BLOB', 'stype' => 1],
+            ['name' => 'BIN_BLOB', 'type' => 'BLOB', 'stype' => 0],
+            ['name' => 'FULL_NAME', 'type' => 'VARCHAR', 'comp' => true],
+        ];
+        $res = ExportFormatter::buildTableSelectQuery('USERS', $fields, 'sql', false, false, 3);
+        $this->assertSame('SELECT "ID","TEXT_BLOB" FROM "USERS"', $res['query']);
+        $this->assertTrue($res['skippedBinaryBlobs']);
+
+        $resIgnore = ExportFormatter::buildTableSelectQuery('USERS', $fields, 'sql', true, true, 3);
+        $this->assertSame('SELECT "ID","FULL_NAME" FROM "USERS"', $resIgnore['query']);
+        $this->assertFalse($resIgnore['skippedBinaryBlobs']);
+
+        // Filename formatting
+        $this->assertSame('query.csv', ExportFormatter::formatExportFilename(['source' => ['option' => 'query']], 'app.fdb'));
+        $this->assertSame(
+            'USERS-20261223.csv',
+            ExportFormatter::formatExportFilename(
+                ['source' => ['option' => 'table', 'table' => 'USERS'], 'target' => ['filename' => '__TABLE__-%Y%m%d']],
+                'app.fdb',
+                gmmktime(0, 0, 0, 12, 23, 2026)
+            )
+        );
+
+        // Verify consolidated static RPC helpers live in js/miscellaneous.js and legacy PHP wrappers emit no inline JS
+        $miscJs = (string) file_get_contents(dirname(__DIR__, 2) . '/js/miscellaneous.js');
+        foreach ([
+            'function checkColConstraint(',
+            'function requestClosedPanel(',
+            'function requestDetail(',
+            'function closeDetail(',
+            'function getFilterFields(',
+            'function getFilterValues(',
+            'function replaceExportFormatOptions(',
+            'function requestSqlBuffer(',
+            'function putSqlBuffer(',
+        ] as $fnSignature) {
+            $this->assertStringContainsString($fnSignature, $miscJs);
+        }
+        $this->assertSame('', js_request_close_panel());
+        $this->assertSame('', js_request_details());
+        $this->assertSame('', js_data_export());
+        $this->assertSame('', js_checkColConstraint());
     }
 }
