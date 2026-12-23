@@ -1199,8 +1199,7 @@ function fb_parse_simple_where($where, $allowed_columns = array(), $dialect = nu
 
 function fb_escape_string($str)
 {
-
-    return str_replace("'", "''", $str);
+    return \FirebirdWebAdmin\Security\Identifiers::escapeString((string) $str);
 }
 
 //

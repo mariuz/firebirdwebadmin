@@ -34,4 +34,9 @@ final class Identifiers
     {
         return (is_string($dir) && strtoupper(trim($dir)) === 'DESC') ? 'DESC' : 'ASC';
     }
+
+    public static function escapeString(string $value): string
+    {
+        return str_replace("'", "''", $value);
+    }
 }
