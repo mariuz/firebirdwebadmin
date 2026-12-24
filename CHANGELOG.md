@@ -3,7 +3,8 @@
 ## Version 4.13.0 (24.12.2026)
 
 * [architecture:] Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with stored-procedure and UDF DDL helpers (`extractProcedureName`, `buildProcedureScript`, `dropProcedure`, `formatProcedureInputParams`, `formatProcedureReturnParams`, `buildModifyProcedureSource`, `dropUdf`, `formatUdfTypeSize`), delegating `inc/procedures.inc.php`, `inc/udfs.inc.php`, and generator creation in `src/Pages/accessories.php`.
-* [bugfix:] Fixed 6 legacy XSS, HTML, and PHP 8 bugs across procedures, UDFs, and foreign-key helpers:
+* [bugfix:] Fixed 7 legacy Firebird 3+, XSS, HTML, and PHP 8 bugs across generators, procedures, UDFs, and foreign-key helpers:
+  * Fixed `drop_generator()` (`src/Pages/accessories.php`) which ran legacy InterBase 6 `DELETE FROM RDB$GENERATORS` (forbidden on Firebird 3/4/5) to use standard `DROP GENERATOR` via `SchemaObjectDdl::dropGenerator()` — caught directly by the new live Generator Playwright E2E test; also removed a stray `<br>\n>` in `$fb_error`.
   * Fixed `get_procedure_name()` (`inc/procedures.inc.php`) to handle `CREATE OR ALTER PROCEDURE`, `RECREATE PROCEDURE`, `ALTER PROCEDURE`, quoted identifiers, and parameter lists.
   * HTML-escaped parameter metadata in `procedure_parameters()`, escaped `$title` and switched `htmlentities()` to UTF-8 `htmlspecialchars()` in `get_procedure_definition()`, and closed the missing `</tr>` before `</table>`.
   * Fixed wrong `fb_error($sql)` argument order in `get_udfs()` (`inc/udfs.inc.php`) to `fb_error(__FILE__, __LINE__, $sql)`.

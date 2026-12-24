@@ -249,7 +249,7 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 
 ## Phase 19 — Procedure/UDF DDL Consolidation, FK Hardening & Live View/Generator E2E (`v4.13.0`)
 
-- [x] **Extend `SchemaObjectDdl` for Procedures & UDFs, Fix 6 Legacy Bugs & Add View/Generator E2E (`v4.13.0`)**
-  - Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with procedure and UDF DDL builders & formatters, delegating `inc/procedures.inc.php`, `inc/udfs.inc.php`, and generator creation in `src/Pages/accessories.php`.
-  - Fixed `get_procedure_name()`, unescaped `procedure_parameters()` / `get_procedure_definition()` (+ missing `</tr>`), `fb_error()` argument order in `get_udfs()`, and PHP 8 `trim(null)` / unguarded `$s_fields` lookups in `inc/foreign_keys.inc.php`.
+- [x] **Extend `SchemaObjectDdl` for Procedures & UDFs, Fix 7 Legacy Bugs & Add View/Generator E2E (`v4.13.0`)**
+  - Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with procedure and UDF DDL builders & formatters, delegating `inc/procedures.inc.php`, `inc/udfs.inc.php`, and generator create/drop in `src/Pages/accessories.php`.
+  - Fixed Firebird 3/4/5 `drop_generator()` (`DROP GENERATOR` replacing forbidden `DELETE FROM RDB$GENERATORS`), `get_procedure_name()`, unescaped `procedure_parameters()` / `get_procedure_definition()` (+ missing `</tr>`), `fb_error()` argument order in `get_udfs()`, and PHP 8 `trim(null)` / unguarded `$s_fields` lookups in `inc/foreign_keys.inc.php`.
   - Expanded live Playwright E2E coverage for Accessories Generator (Create → Drop) and View (Create with `LIKE '%Twig%'` → AJAX `detail_view`/`detail_close` → Drop) lifecycles across Chromium, Firefox, and WebKit.

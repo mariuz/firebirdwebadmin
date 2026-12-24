@@ -59,17 +59,21 @@ function drop_generator($name)
 {
     global $generators, $dbhandle, $fb_error;
 
-    $lsql = 'DELETE FROM RDB$GENERATORS WHERE RDB$GENERATOR_NAME=?';
-    $query = @fbird_prepare($dbhandle, $lsql);
-    if ($query === false || !@fbird_execute($query, (string) $name)) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $lsql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropGenerator((string) $name, $dialect);
+    if ($lsql === null) {
+        $fb_error = 'Invalid generator name';
+        return;
+    }
+
+    if (!@fbird_query($dbhandle, $lsql)) {
         $fb_error = fbird_errmsg();
     } else {
         // remove the dropped generator from the array
         $idx = get_generator_idx($name);
-        array_splice($generators, $idx, 1);
-    }
-    if (is_resource($query)) {
-        fbird_free_query($query);
+        if ($idx !== false) {
+            array_splice($generators, $idx, 1);
+        }
     }
 }
 }
@@ -850,7 +854,7 @@ if ($sql != ''  &&  empty($fb_error)) {
     if (is_array($sql)) {
         foreach ($sql as $idx => $cmd) {
             if (!@fbird_query($dbhandle, $sql[$idx])) {
-                $fb_error .= fbird_errmsg()."<br>\n>";
+                $fb_error .= fbird_errmsg()."\n";
             }
         }
     } else {
