@@ -40,7 +40,10 @@ final class SchemaObjectDdl
         }
 
         $defaultVal = is_string($domdefs['default'] ?? null) ? $domdefs['default'] : '';
-        $notNull = ($domdefs['notnull'] ?? '') === 'yes' ? ' NOT NULL' : '';
+        $rawNotNull = $domdefs['notnull'] ?? false;
+        $notNull = ($rawNotNull === true || $rawNotNull === 'yes' || $rawNotNull === 1 || $rawNotNull === '1')
+            ? ' NOT NULL'
+            : '';
 
         return 'CREATE DOMAIN ' . $quotedName . ' AS ' . $dtype
             . ($defaultVal !== '' ? ' DEFAULT ' . $defaultVal : '')

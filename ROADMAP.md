@@ -258,7 +258,7 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 
 ## Phase 20 — SystemTableHelper, Multi-Column Constraint & Edit-Row Hardening (`v4.14.0`)
 
-- [x] **Extract `SystemTableHelper`, Fix Constraint/Edit Bugs & Add System Table + Domain E2E (`v4.14.0`)**
+- [x] **Extract `SystemTableHelper`, Fix Form/Constraint/Edit Bugs & Add System Table + Domain E2E (`v4.14.0`)**
   - Extracted `FirebirdWebAdmin\Database\SystemTableHelper` (PHPStan Level 8) from `inc/system_table.inc.php` (-67 LOC) and `inc/handle_editdata.inc.php`.
-  - Fixed `$cols = $cols++` no-op post-increment bugs and `trim(null)` in `inc/get_tables.inc.php`, `RDB$CHARACTER_SETS` typos in `systable_textblobs()`, and `strlen(null)` / `empty('0')` in `inc/handle_editdata.inc.php`.
+  - Fixed `get_datatype_definition()` echoing instead of returning HTML (restoring Create/Modify Domain & Table forms), boolean `notnull` handling in `SchemaObjectDdl::createDomain()`, `$cols = $cols++` no-op post-increment bugs and `trim(null)` in `inc/get_tables.inc.php`, `RDB$CHARACTER_SETS` typos in `systable_textblobs()`, and `strlen(null)` / `empty('0')` in `inc/handle_editdata.inc.php`.
   - Expanded live Playwright E2E coverage for System Tables live query execution (`RDB$RELATIONS`) and Accessories Domain Create (`CHECK > 0` → `VALUE > 0`) & Drop lifecycles across Chromium, Firefox, and WebKit.

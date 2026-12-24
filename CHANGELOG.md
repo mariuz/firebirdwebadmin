@@ -3,7 +3,8 @@
 ## Version 4.14.0 (24.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\SystemTableHelper` (system-table parameterized `SELECT` query builder, text-BLOB metadata map, escaped BLOB `WHERE` clause builder, and scalar edit-row value normalizer from `inc/system_table.inc.php` and `inc/handle_editdata.inc.php`, -67 LOC in `inc/system_table.inc.php`), analyzed at PHPStan Level 8.
-* [bugfix:] Fixed 6 legacy PHP 8 and schema metadata bugs:
+* [bugfix:] Fixed 8 legacy PHP 8, Twig rendering, and schema metadata bugs:
+  * Fixed `get_datatype_definition()` (`inc/panel_elements.inc.php`) calling `echo $html` instead of `return $html`, which rendered datatype inputs outside `<form>` on Create/Modify Domain, Create Table, and Modify Table panels — caught directly by the new live Domain Playwright E2E test; also fixed boolean `notnull` handling in `SchemaObjectDdl::createDomain()` and `get_domain_constraint()`.
   * Fixed 3 no-op post-increment bugs (`$cols = $cols++` → `$cols + 1`) in `inc/get_tables.inc.php` so multi-column `PRIMARY KEY`, `UNIQUE`, and `FOREIGN KEY` constraints report accurate column counts, and guarded `LEFT JOIN` `trim(null)` PHP 8 deprecations.
   * Fixed `RDB$DESCRIPTON` → `RDB$DESCRIPTION` and `RDB$RDB$CHARACTER_SET_NAME` → `RDB$CHARACTER_SET_NAME` typos, empty-table guards, `&amp;` escaping, and `trim(null)` in `inc/system_table.inc.php`.
   * Fixed `strlen(null)` PHP 8 deprecation, `empty('0')` coercing `'0'` VARCHAR edits to `NULL`, and unguarded `$s_edit_where[$instance]` lookups in `inc/handle_editdata.inc.php`.

@@ -110,7 +110,7 @@ function get_datatype_definition($idx, $title, $rowspan = 1, $collate = false)
            ."    </td>\n"
            ."  </tr>\n";
 
-    echo $html;
+    return $html;
 }
 
 //

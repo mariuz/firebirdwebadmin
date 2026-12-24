@@ -227,9 +227,10 @@ function get_domain_constraint($domdefs, $notnull = true)
 {
     global $tb_strings;
 
+    $is_notnull = !empty($domdefs['notnull']) && $domdefs['notnull'] !== 'no';
     $nn_checkbox = $notnull == true
         ?  '      <b>'.$tb_strings['NotNull']."</b><br>\n"
-          .'      <input type="checkbox" name="cd_def_notnull" value ="yes"'.($domdefs['notnull'] == 'yes' ? ' checked' : '').'>'."\n"
+          .'      <input type="checkbox" name="cd_def_notnull" value="yes"'.($is_notnull ? ' checked' : '').'>'."\n"
         :  '      &nbsp;';
 
     return "  <tr>\n"
