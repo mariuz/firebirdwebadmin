@@ -86,7 +86,7 @@ final class CsvImportPlanner
         $row = [];
         for ($i = 0; $i < $columnCount; ++$i) {
             $val = $rawRow[$i] ?? '';
-            if (in_array($i, $nullableIndices, true) && ($val === null || $val === '')) {
+            if (in_array($i, $nullableIndices, true) && $val === '') {
                 $row[] = null;
             } else {
                 $row[] = $val;
