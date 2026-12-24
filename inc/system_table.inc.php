@@ -46,37 +46,23 @@ function get_systable($s_systable)
     }
 
     $valid_fields = array_keys($table);
-    $params = array();
-
-    // get the table content
-    $sql = 'SELECT * FROM '.$s_systable['table'];
-    if ($s_systable['sysdata'] == false) {
-        $first_field = $valid_fields[0];
-        $sql .= ' WHERE '.$first_field." NOT LIKE 'RDB\$%'"
-                 .' AND '.$first_field." NOT LIKE 'TMP\$%'";
+    $col_types = array();
+    foreach ($table as $fname => $meta) {
+        $col_types[$fname] = (string) ($meta['type'] ?? '');
     }
 
-    // handle the filter
-    if (!empty($s_systable['ffield'])  &&  in_array($s_systable['ffield'], $valid_fields, true)) {
-        $sql .= $s_systable['sysdata'] == true ? ' WHERE ' : ' AND ';
-        switch ($s_systable['fvalue']) {
-            case '':
-                $sql .= $s_systable['ffield'].' IS NULL';
-                break;
-            case 'BLOB':
-                if ($table[$s_systable['ffield']]['type'] == 'BLOB') {
-                    $sql .= $s_systable['ffield'].' IS NOT NULL';
-                    break;
-                }
-            default:
-                $sql .= $s_systable['ffield'].'=?';
-                $params[] = (string) $s_systable['fvalue'];
-        }
-    }
-
-    if (!empty($s_systable['order']) && in_array($s_systable['order'], $valid_fields, true)) {
-        $sql .= ' ORDER BY '.$s_systable['order'].' '.fb_sanitize_order_dir($s_systable['dir']);
-    }
+    $built = \FirebirdWebAdmin\Database\SystemTableHelper::buildSelectQuery(
+        (string) $s_systable['table'],
+        $valid_fields,
+        !empty($s_systable['sysdata']),
+        (string) ($s_systable['ffield'] ?? ''),
+        (string) ($s_systable['fvalue'] ?? ''),
+        $col_types,
+        (string) ($s_systable['order'] ?? ''),
+        (string) ($s_systable['dir'] ?? 'ASC')
+    );
+    $sql = $built['sql'];
+    $params = $built['params'];
 
     if (!empty($params)) {
         $data_query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
@@ -125,19 +111,16 @@ function get_systable_html($table, $s_systable)
     $html .= "</tr></thead>\n";
 
     $systable_textblobs = systable_textblobs();
-    if (isset($systable_textblobs[$s_systable['table']])) {
-        foreach ($systable_textblobs[$s_systable['table']]['columns'] as $col) {
+    $blob_def = $systable_textblobs[$s_systable['table']] ?? null;
+    if (is_array($blob_def)) {
+        foreach ($blob_def['columns'] as $col) {
             $GLOBALS['s_wt']['blob_as'][$col] = 'text';
         }
-        $where_str = 'WHERE ';
-        foreach ($systable_textblobs[$s_systable['table']]['indices'] as $idx) {
-            $where_str .= $idx."='%s' AND ";
-        }
-        $where_str = substr($where_str, 0, -4);
     }
 
-    if (isset($table[$colname]['col'])) {
-        $rows = count($table[$colname]['col']);
+    $first_col = array_key_first($table);
+    if ($first_col !== null && isset($table[$first_col]['col'])) {
+        $rows = count($table[$first_col]['col']);
         $class = 'wttr2';
 
         // loop the rows
@@ -150,18 +133,15 @@ function get_systable_html($table, $s_systable)
                 $align = ($colarr['type'] == 'BLOB') ? 'center' : 'right';
                 $val = $colarr['col'][$i];
 
-                if (isset($systable_textblobs[$s_systable['table']])
+                if (is_array($blob_def)
                 &&  $val != '&nbsp;'
-                &&  in_array($colname, $systable_textblobs[$s_systable['table']]['columns'])) {
-                    if (count($systable_textblobs[$s_systable['table']]['indices']) == 1) {
-                        $where = urlencode(sprintf($where_str,
-                                                   $table[$systable_textblobs[$s_systable['table']]['indices'][0]]['col'][$i]));
-                    } else {
-                        $where = urlencode(sprintf($where_str,
-                                                   $table[$systable_textblobs[$s_systable['table']]['indices'][0]]['col'][$i],
-                                                   $table[$systable_textblobs[$s_systable['table']]['indices'][1]]['col'][$i]));
+                &&  in_array($colname, $blob_def['columns'], true)) {
+                    $row_idx_values = array();
+                    foreach ($blob_def['indices'] as $idx_col) {
+                        $row_idx_values[$idx_col] = $table[$idx_col]['col'][$i] ?? '';
                     }
-                    $blob_url = 'showblob.php?where='.$where.'&table='.$s_systable['table'].'&col='.$colname;
+                    $where = urlencode(\FirebirdWebAdmin\Database\SystemTableHelper::buildBlobWhereClause($blob_def['indices'], $row_idx_values));
+                    $blob_url = 'showblob.php?where='.$where.'&amp;table='.urlencode((string) $s_systable['table']).'&amp;col='.urlencode((string) $colname);
                     $val = '<a href="'.$blob_url.'" target="_blank">'.$val.'</a>';
                 }
 
@@ -180,54 +160,7 @@ function get_systable_html($table, $s_systable)
 //
 function systable_textblobs()
 {
-    return
-        array('RDB$CHARACTER_SETS' => array('columns' => array('RDB$DESCRIPTON'),
-                                                  'indices' => array('RDB$RDB$CHARACTER_SET_NAME'),
-                                                  ),
-              'RDB$COLLATIONS' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$COLLATION_NAME'),
-                                                  ),
-              'RDB$DATABASE' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$RELATION_ID'),
-                                                  ),
-              'RDB$EXCEPTIONS' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$EXCEPTION_NAME'),
-                                                  ),
-              'RDB$FIELDS' => array('columns' => array('RDB$VALIDATION_SOURCE', 'RDB$COMPUTED_SOURCE',
-                                                                     'RDB$DEFAULT_SOURCE', 'RDB$DESCRIPTION', ),
-                                                  'indices' => array('RDB$FIELD_NAME'),
-                                                  ),
-              'RDB$FILTERS' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$FUNCTION_NAME'),
-                                                  ),
-              'RDB$FUNCTIONS' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$FUNCTION_NAME'),
-                                                  ),
-              'RDB$INDICES' => array('columns' => array('RDB$DESCRIPTION', 'RDB$EXPRESSION_SOURCE'),
-                                                  'indices' => array('RDB$INDEX_NAME'),
-                                                  ),
-              'RDB$PROCEDURE_PARAMETERS' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$PROCEDURE_NAME', 'RDB$PARAMETER_NAME'),
-                                                  ),
-              'RDB$PROCEDURES' => array('columns' => array('RDB$DESCRIPTION', 'RDB$PROCEDURE_SOURCE'),
-                                                  'indices' => array('RDB$PROCEDURE_NAME'),
-                                                  ),
-              'RDB$RELATION_FIELDS' => array('columns' => array('RDB$DESCRIPTION', 'RDB$DEFAULT_SOURCE'),
-                                                  'indices' => array('RDB$FIELD_SOURCE', 'RDB$RELATION_NAME'),
-                                                  ),
-              'RDB$RELATIONS' => array('columns' => array('RDB$VIEW_SOURCE', 'RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$RELATION_ID'),
-                                                  ),
-              'RDB$SECURITY_CLASSES' => array('columns' => array('RDB$DESCRIPTION'),
-                                                   'indices' => array('RDB$SECURITY_CLASS'),
-                                                   ),
-              'RDB$TRIGGERS' => array('columns' => array('RDB$DESCRIPTION', 'RDB$TRIGGER_SOURCE'),
-                                                  'indices' => array('RDB$TRIGGER_NAME'),
-                                                  ),
-              'RDB$TYPES' => array('columns' => array('RDB$DESCRIPTION'),
-                                                  'indices' => array('RDB$TYPE_NAME'),
-                                                  ),
-              );
+    return \FirebirdWebAdmin\Database\SystemTableHelper::textBlobDefinitions();
 }
 
 function systable_field_select($table, $field = null)
@@ -258,7 +191,7 @@ function systable_value_select($table, $field, $value = null)
 
     $values = array();
     while ($row = fbird_fetch_object($res)) {
-        $values[] = trim($row->FNAME);
+        $values[] = trim((string) ($row->FNAME ?? ''));
     }
     fbird_free_result($res);
 

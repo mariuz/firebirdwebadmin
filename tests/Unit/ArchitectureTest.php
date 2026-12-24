@@ -22,6 +22,7 @@ use FirebirdWebAdmin\Database\IsqlRunner;
 use FirebirdWebAdmin\Database\RowCrud;
 use FirebirdWebAdmin\Database\SchemaObjectDdl;
 use FirebirdWebAdmin\Database\SqlSplitter;
+use FirebirdWebAdmin\Database\SystemTableHelper;
 use FirebirdWebAdmin\Database\TableSchemaFilter;
 use FirebirdWebAdmin\Database\WatchTableHelper;
 use FirebirdWebAdmin\Security\Csp;
@@ -780,5 +781,60 @@ class ArchitectureTest extends TestCase
         $this->assertSame('(10,2)', SchemaObjectDdl::formatUdfTypeSize(16, null, 10, -2));
         $this->assertSame('(80)', SchemaObjectDdl::formatUdfTypeSize(37, 80, null, null));
         $this->assertSame('', SchemaObjectDdl::formatUdfTypeSize(8, 4, null, null));
+    }
+
+    public function testSystemTableHelper(): void
+    {
+        // Regression check for RDB$CHARACTER_SETS column & index typo fixes
+        $blobs = SystemTableHelper::textBlobDefinitions();
+        $this->assertSame(['RDB$DESCRIPTION'], $blobs['RDB$CHARACTER_SETS']['columns']);
+        $this->assertSame(['RDB$CHARACTER_SET_NAME'], $blobs['RDB$CHARACTER_SETS']['indices']);
+
+        // System table SELECT query with filter value, NULL filter, BLOB filter, and ORDER BY
+        $q1 = SystemTableHelper::buildSelectQuery(
+            'RDB$RELATIONS',
+            ['RDB$RELATION_NAME', 'RDB$DESCRIPTION'],
+            false,
+            'RDB$RELATION_NAME',
+            'USERS',
+            ['RDB$RELATION_NAME' => 'VARCHAR', 'RDB$DESCRIPTION' => 'BLOB'],
+            'RDB$RELATION_NAME',
+            'desc'
+        );
+        $this->assertSame(
+            "SELECT * FROM RDB\$RELATIONS WHERE RDB\$RELATION_NAME NOT LIKE 'RDB\$%' AND RDB\$RELATION_NAME NOT LIKE 'TMP\$%' AND RDB\$RELATION_NAME=? ORDER BY RDB\$RELATION_NAME DESC",
+            $q1['sql']
+        );
+        $this->assertSame(['USERS'], $q1['params']);
+
+        $qBlob = SystemTableHelper::buildSelectQuery(
+            'RDB$RELATIONS',
+            ['RDB$RELATION_NAME', 'RDB$DESCRIPTION'],
+            true,
+            'RDB$DESCRIPTION',
+            'BLOB',
+            ['RDB$RELATION_NAME' => 'VARCHAR', 'RDB$DESCRIPTION' => 'BLOB'],
+            '',
+            'ASC'
+        );
+        $this->assertSame('SELECT * FROM RDB$RELATIONS WHERE RDB$DESCRIPTION IS NOT NULL', $qBlob['sql']);
+        $this->assertSame([], $qBlob['params']);
+
+        // Escaped BLOB WHERE clause
+        $this->assertSame(
+            "WHERE RDB\$PROCEDURE_NAME='SP_O''NEIL' AND RDB\$PARAMETER_NAME='P1'",
+            SystemTableHelper::buildBlobWhereClause(
+                ['RDB$PROCEDURE_NAME', 'RDB$PARAMETER_NAME'],
+                ['RDB$PROCEDURE_NAME' => "SP_O'NEIL", 'RDB$PARAMETER_NAME' => 'P1']
+            )
+        );
+
+        // Scalar edit value normalization (preserves '0', handles empty string safely without strlen(null))
+        $this->assertSame('0', SystemTableHelper::normalizeScalarEditValue('0', 'VARCHAR', false));
+        $this->assertSame('0', SystemTableHelper::normalizeScalarEditValue('0', 'INTEGER', false));
+        $this->assertNull(SystemTableHelper::normalizeScalarEditValue('', 'VARCHAR', false));
+        $this->assertSame('', SystemTableHelper::normalizeScalarEditValue('', 'VARCHAR', true));
+        $this->assertNull(SystemTableHelper::normalizeScalarEditValue('', 'INTEGER', false));
+        $this->assertNull(SystemTableHelper::normalizeScalarEditValue(null, 'INTEGER', false));
     }
 }

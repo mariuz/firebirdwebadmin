@@ -253,3 +253,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with procedure and UDF DDL builders & formatters, delegating `inc/procedures.inc.php`, `inc/udfs.inc.php`, and generator create/drop in `src/Pages/accessories.php`.
   - Fixed Firebird 3/4/5 `drop_generator()` (`DROP GENERATOR` replacing forbidden `DELETE FROM RDB$GENERATORS`), `get_procedure_name()`, unescaped `procedure_parameters()` / `get_procedure_definition()` (+ missing `</tr>`), `fb_error()` argument order in `get_udfs()`, and PHP 8 `trim(null)` / unguarded `$s_fields` lookups in `inc/foreign_keys.inc.php`.
   - Expanded live Playwright E2E coverage for Accessories Generator (Create → Drop) and View (Create with `LIKE '%Twig%'` → AJAX `detail_view`/`detail_close` → Drop) lifecycles across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 20 — SystemTableHelper, Multi-Column Constraint & Edit-Row Hardening (`v4.14.0`)
+
+- [x] **Extract `SystemTableHelper`, Fix Constraint/Edit Bugs & Add System Table + Domain E2E (`v4.14.0`)**
+  - Extracted `FirebirdWebAdmin\Database\SystemTableHelper` (PHPStan Level 8) from `inc/system_table.inc.php` (-67 LOC) and `inc/handle_editdata.inc.php`.
+  - Fixed `$cols = $cols++` no-op post-increment bugs and `trim(null)` in `inc/get_tables.inc.php`, `RDB$CHARACTER_SETS` typos in `systable_textblobs()`, and `strlen(null)` / `empty('0')` in `inc/handle_editdata.inc.php`.
+  - Expanded live Playwright E2E coverage for System Tables live query execution (`RDB$RELATIONS`) and Accessories Domain Create (`CHECK > 0` → `VALUE > 0`) & Drop lifecycles across Chromium, Firefox, and WebKit.

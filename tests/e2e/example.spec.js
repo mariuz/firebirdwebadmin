@@ -88,12 +88,16 @@ test('end-to-end Firebird workflow across pages, SQL editor, export, and logout'
     await expect(page.locator('body')).toContainText('You have been successfully logged in!');
     await captureScreenshot(page, testInfo, '03-database-connected');
 
-    // Test live System Tables AJAX filter RPC (systable_filter_fields via Slim 4 RpcController)
+    // Test live System Tables AJAX filter RPC (systable_filter_fields via Slim 4 RpcController) & live query rendering
     await page.goto('/toggle_fold_panel.php?p=3&d=open');
     await expect(page.locator('select[name="db_systable"]')).toBeVisible();
     await page.locator('select[name="db_systable"]').selectOption('RDB$RELATIONS');
     await expect(page.locator('#systable_field select[name="db_sysfield"]')).toBeVisible();
     await expect(page.locator('#systable_field select[name="db_sysfield"]')).toContainText('RDB$RELATION_NAME');
+    await page.locator('input[name="db_sysdata"]').check();
+    await page.locator('input[name="db_systable_select"]').click();
+    await expect(page.locator('#systable')).toBeVisible();
+    await expect(page.locator('#systable')).toContainText('RDB$DATABASE');
 
     // Verify Tables and Accessories pages render cleanly
     await page.goto('/tables.php');
@@ -411,6 +415,27 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('form[name="confirm_view"] input[name="confirm_yes"]').click();
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(viewDetailDiv).toHaveCount(0);
+
+    // Verify live Accessories Domain lifecycle (Create with CHECK > 0 -> verify VALUE > 0 -> Drop via confirm_domain)
+    const domName = `D_E2E_${testInfo.project.name.toUpperCase()}`;
+    await page.goto('/toggle_fold_panel.php?p=4&d=open');
+    await page.locator('input[name="acc_domain_create"]').click();
+    await expect(page.locator('input[name="cd_def_namedom"]')).toBeVisible();
+    await page.locator('input[name="cd_def_namedom"]').fill(domName);
+    await page.locator('select[name="cd_def_typedom"]').selectOption('INTEGER');
+    await page.locator('input[name="cd_def_check"]').fill('> 0');
+    await page.locator('input[name="cd_def_notnull"]').check();
+    await page.locator('input[name="acc_dom_create_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).toContainText(domName);
+    await expect(page.locator('body')).toContainText('VALUE > 0');
+
+    await page.locator('select[name="acc_domain_dname"]').selectOption(domName);
+    await page.locator('input[name="acc_domain_del"]').click();
+    await expect(page.locator('form[name="confirm_domain"]')).toBeVisible();
+    await page.locator('form[name="confirm_domain"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).not.toContainText(domName);
 
     // Verify live Roles lifecycle on /users (Create via Bootstrap 5 modal -> Grant PUBLIC -> Revoke PUBLIC -> Delete)
     const roleName = `E2E_ROLE_${testInfo.project.name.toUpperCase()}`;

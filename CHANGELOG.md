@@ -1,5 +1,14 @@
 # ChangeLog
 
+## Version 4.14.0 (24.12.2026)
+
+* [architecture:] Extracted `FirebirdWebAdmin\Database\SystemTableHelper` (system-table parameterized `SELECT` query builder, text-BLOB metadata map, escaped BLOB `WHERE` clause builder, and scalar edit-row value normalizer from `inc/system_table.inc.php` and `inc/handle_editdata.inc.php`, -67 LOC in `inc/system_table.inc.php`), analyzed at PHPStan Level 8.
+* [bugfix:] Fixed 6 legacy PHP 8 and schema metadata bugs:
+  * Fixed 3 no-op post-increment bugs (`$cols = $cols++` → `$cols + 1`) in `inc/get_tables.inc.php` so multi-column `PRIMARY KEY`, `UNIQUE`, and `FOREIGN KEY` constraints report accurate column counts, and guarded `LEFT JOIN` `trim(null)` PHP 8 deprecations.
+  * Fixed `RDB$DESCRIPTON` → `RDB$DESCRIPTION` and `RDB$RDB$CHARACTER_SET_NAME` → `RDB$CHARACTER_SET_NAME` typos, empty-table guards, `&amp;` escaping, and `trim(null)` in `inc/system_table.inc.php`.
+  * Fixed `strlen(null)` PHP 8 deprecation, `empty('0')` coercing `'0'` VARCHAR edits to `NULL`, and unguarded `$s_edit_where[$instance]` lookups in `inc/handle_editdata.inc.php`.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **live System Tables query execution** (`RDB$RELATIONS` with `db_sysdata` → `#systable` renders `RDB$DATABASE`) and the **Accessories Domain lifecycle** (Create `INTEGER NOT NULL CHECK (> 0)` verifying `VALUE > 0` → Drop via `confirm_domain`); added `testSystemTableHelper()` in `ArchitectureTest`.
+
 ## Version 4.13.0 (24.12.2026)
 
 * [architecture:] Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with stored-procedure and UDF DDL helpers (`extractProcedureName`, `buildProcedureScript`, `dropProcedure`, `formatProcedureInputParams`, `formatProcedureReturnParams`, `buildModifyProcedureSource`, `dropUdf`, `formatUdfTypeSize`), delegating `inc/procedures.inc.php`, `inc/udfs.inc.php`, and generator creation in `src/Pages/accessories.php`.

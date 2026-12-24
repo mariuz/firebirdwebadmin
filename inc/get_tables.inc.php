@@ -103,25 +103,31 @@ function get_tables()
 
     $constraints = array();
     while ($row = fbird_fetch_object($res)) {
-        $cname = trim($row->CNAME);
-        switch (trim($row->RTYPE)) {
+        $cname = trim((string) ($row->CNAME ?? ''));
+        $tname_c = trim((string) ($row->TNAME ?? ''));
+        $sename = trim((string) ($row->SENAME ?? ''));
+        $iname = trim((string) ($row->INAME ?? ''));
+        switch (trim((string) ($row->RTYPE ?? ''))) {
             case 'CHECK':
-                $constraints[trim($row->TNAME)][trim($row->DPNAME)]['check'] = $cname;
+                $dpname = trim((string) ($row->DPNAME ?? ''));
+                if ($dpname !== '') {
+                    $constraints[$tname_c][$dpname]['check'] = $cname;
+                }
                 break;
             case 'UNIQUE':
-                $constraints[trim($row->TNAME)][trim($row->SENAME)]['unique'] = $cname;
-                $s_uniques[$cname]['index'] = trim($row->INAME);
-                $s_uniques[$cname]['cols'] = isset($s_uniques[$cname]['cols']) ? $s_uniques[$cname]['cols']++ : 1;
+                $constraints[$tname_c][$sename]['unique'] = $cname;
+                $s_uniques[$cname]['index'] = $iname;
+                $s_uniques[$cname]['cols'] = isset($s_uniques[$cname]['cols']) ? $s_uniques[$cname]['cols'] + 1 : 1;
                 break;
             case 'FOREIGN KEY':
-                $constraints[trim($row->TNAME)][trim($row->SENAME)]['foreign'] = $cname;
-                $s_foreigns[$cname]['index'] = trim($row->INAME);
-                $s_foreigns[$cname]['cols'] = isset($s_foreigns[$cname]['cols']) ? $s_foreigns[$cname]['cols']++ : 1;
+                $constraints[$tname_c][$sename]['foreign'] = $cname;
+                $s_foreigns[$cname]['index'] = $iname;
+                $s_foreigns[$cname]['cols'] = isset($s_foreigns[$cname]['cols']) ? $s_foreigns[$cname]['cols'] + 1 : 1;
                 break;
             case 'PRIMARY KEY':
-                $constraints[trim($row->TNAME)][trim($row->SENAME)]['primary'] = $cname;
-                $s_primaries[$cname]['index'] = trim($row->INAME);
-                $s_primaries[$cname]['cols'] = isset($s_primaries[$cname]['cols']) ? $s_primaries[$cname]['cols']++ : 1;
+                $constraints[$tname_c][$sename]['primary'] = $cname;
+                $s_primaries[$cname]['index'] = $iname;
+                $s_primaries[$cname]['cols'] = isset($s_primaries[$cname]['cols']) ? $s_primaries[$cname]['cols'] + 1 : 1;
                 break;
         }
     }

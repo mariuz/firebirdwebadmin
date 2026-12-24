@@ -15,6 +15,9 @@ foreach ($_POST as $name => $value) {
 
         // index for array $s_edit_where[]
         $instance = $matches[2];
+        if (!isset($s_edit_where[$instance])) {
+            continue;
+        }
         $table = $s_edit_where[$instance]['table'];
         $job = $matches[1];
         $success = false;
@@ -49,43 +52,35 @@ foreach ($_POST as $name => $value) {
                 // type of the field or the origin type of a domain-based field
                 $type = !isset($field['domain']) ? $field['type'] : $s_domains[$field['type']]['type'];
 
-                switch ($type) {
-                    case 'CHARACTER' :
-                    case 'VARCHAR'   :
-                    case 'DATE'      :
-                    case 'TIME'      :
-                    case 'TIMESTAMP' :
-                        $bindargs[] = empty($field['notnull'])  &&  empty($value) ? null : $value;
-                        break;
-                    case 'BLOB' :
-                        // blob from file-upload
-                        if (is_array($value)  &&  strlen(trim($value['name'])) > 0) {
-                            $bfname = $value['tmp_name'];
-                            $bfhandle = fopen($bfname, 'r') or die('cannot open file '.$bfname);
-                            $bstr = fbird_blob_import($dbhandle, $bfhandle);
-                            fclose($bfhandle);
-                            $bindargs[] = $bstr;
-                        }
-                        // drop blob checkbox
-                        elseif (isset($_POST['dt_edit_drop_blob_'.$instance.'_'.$k])
-                                && empty($field['notnull'])) {
-                            $bindargs[] = null;
-                        }
-                        // blob from textarea
-                        elseif (!empty($value)) {
-                            $bhandle = fbird_blob_create($dbhandle) or die('cannot create blob: '.__FILE__.', '.__LINE__);
-                            fbird_blob_add($bhandle, html_to_fb_charset($value));
-                            $bstr = fbird_blob_close($bhandle);
-                            $bindargs[] = $bstr;
-                        } else {
-                            $bindargs[] = null;
-                        }
-                        break;
-                    default:
-                        if ($value == '') {
-                            $value = null;
-                        }
-                        $bindargs[] = empty($field['notnull'])  &&  strlen($value) == 0 ? null : $value;
+                if ($type === 'BLOB') {
+                    // blob from file-upload
+                    if (is_array($value)  &&  strlen(trim((string) $value['name'])) > 0) {
+                        $bfname = $value['tmp_name'];
+                        $bfhandle = fopen($bfname, 'r') or die('cannot open file '.$bfname);
+                        $bstr = fbird_blob_import($dbhandle, $bfhandle);
+                        fclose($bfhandle);
+                        $bindargs[] = $bstr;
+                    }
+                    // drop blob checkbox
+                    elseif (isset($_POST['dt_edit_drop_blob_'.$instance.'_'.$k])
+                            && empty($field['notnull'])) {
+                        $bindargs[] = null;
+                    }
+                    // blob from textarea
+                    elseif (is_string($value) && $value !== '') {
+                        $bhandle = fbird_blob_create($dbhandle) or die('cannot create blob: '.__FILE__.', '.__LINE__);
+                        fbird_blob_add($bhandle, html_to_fb_charset($value));
+                        $bstr = fbird_blob_close($bhandle);
+                        $bindargs[] = $bstr;
+                    } else {
+                        $bindargs[] = null;
+                    }
+                } else {
+                    $bindargs[] = \FirebirdWebAdmin\Database\SystemTableHelper::normalizeScalarEditValue(
+                        $value,
+                        (string) $type,
+                        !empty($field['notnull'])
+                    );
                 }
                 $cols[] = $field['name'];
                 ++$k;
