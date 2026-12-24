@@ -1,5 +1,12 @@
 # ChangeLog
 
+## Version 4.10.0 (24.12.2026)
+
+* [architecture:] Extracted `FirebirdWebAdmin\Database\WatchTableHelper` (column selection, BLOB defaults, key `WHERE` clause building, paginated `SELECT ... ROWS` query construction, pagination math, and primary-key enforcement from `inc/handle_watchtable.inc.php`, -85 LOC), analyzed at PHPStan Level 8.
+* [bugfix:] Fixed undefined `$wt['columns']` variable bug (should be `$s_wt['columns']`) during primary-key column enforcement in `inc/handle_watchtable.inc.php`, HTML-escaped column names in `watchtable_column_options()`, and removed dead InterBase 6 `print_rows_sp()` and obsolete `wt_leave_columns()` functions.
+* [ci:] Upgraded `actions/upload-artifact` from `v4` to `v7` in `.github/workflows/playwright.yml`, eliminating Node.js 20 deprecation warnings in GitHub Actions.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **Watch Table column sorting** (`watchtable.php?order=ID`) and **live BLOB popup rendering via Twig 3 `showblob.html.twig`** (both Text mode and POST-switched Hex dump mode via `HexDumper`); added `WatchTableHelper` unit tests in `ArchitectureTest`.
+
 ## Version 4.9.0 (23.12.2026)
 
 * [architecture:] Consolidated all static RPC and form constraint JavaScript helpers (`checkColConstraint`, `requestClosedPanel`, `requestDetail`, `closeDetail`, `requestColumnConfigForm`, `getFilterFields`, `getFilterValues`, `requestTableColumns`, `requestSqlBuffer`, `putSqlBuffer`, `replaceExportFormatOptions`, `setExportTarget`, `setExportSource`, `requestCommentArea`) into static cacheable `js/miscellaneous.js`, shrinking `inc/javascript.inc.php` by 231 LOC, removing duplicate `requestFKValues`, and reducing inline `<script>` surface across all pages under strict pure-`'self'` CSP.

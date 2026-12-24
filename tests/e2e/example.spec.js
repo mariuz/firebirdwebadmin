@@ -258,10 +258,10 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.getByRole('button', { name: 'Login' }).click();
     await expect(page.locator('body')).toContainText('You have been successfully logged in!');
 
-    // Create a per-browser test table via /sql
+    // Create a per-browser test table (including TEXT BLOB) via /sql
     await page.goto('/sql');
     await page.evaluate((tbl) => {
-        const script = `RECREATE TABLE ${tbl} (ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(50));`;
+        const script = `RECREATE TABLE ${tbl} (ID INTEGER NOT NULL PRIMARY KEY, LABEL VARCHAR(50), NOTES BLOB SUB_TYPE TEXT);`;
         if (window.editor) {
             window.editor.setValue(script);
             window.editor.save();
@@ -292,14 +292,28 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(page.locator('form[name="dt_enter_form"]')).toBeVisible();
     await page.locator('input[name="dt_enter_field_0"]').fill('1');
     await page.locator('input[name="dt_enter_field_1"]').fill('Hello Twig 3');
+    await page.locator('textarea[name="dt_enter_field_2"]').fill('Blob payload Twig 3 - ' + 'A'.repeat(60));
     await page.locator('input[name="dt_enter_insert"]').click();
     await expect(page.locator('body')).not.toContainText('Firebird Error');
 
-    // Verify inserted row appears in Watch Table (tb_watch.html.twig)
+    // Verify inserted row appears in Watch Table (tb_watch.html.twig) and test Watch Table sorting
     await page.goto('/toggle_fold_panel.php?p=1&d=open');
     await page.locator('select[name="tb_watch_table"]').selectOption(tableName);
     await page.locator('input[name="tb_watch_select"]').click();
     await expect(page.locator('body')).toContainText('Hello Twig 3');
+    await page.locator('#watchtable thead a[href*="watchtable.php?order=ID"]').click();
+    await expect(page.locator('#watchtable thead')).toContainText('* ID');
+
+    // Verify live BLOB viewer (showblob.php -> Twig 3 showblob.html.twig text & HexDumper hex mode)
+    const blobHref = await page.locator('#watchtable a[href*="showblob.php"]').first().getAttribute('href');
+    expect(blobHref).toBeTruthy();
+    const blobPage = await page.context().newPage();
+    await blobPage.goto(blobHref.startsWith('/') ? blobHref : '/' + blobHref);
+    await expect(blobPage.locator('pre')).toContainText('Blob payload Twig 3');
+    await blobPage.locator('select[name="blobtype"]').selectOption('hex');
+    await blobPage.locator('input[name="change_blobtype"]').click();
+    await expect(blobPage.locator('table.font-monospace')).toContainText('42 6c 6f 62');
+    await blobPage.close();
 
     // Verify live CSV export to screen renders via Twig 3 iframe_content.html.twig
     await page.goto('/toggle_fold_panel.php?p=2&d=open');

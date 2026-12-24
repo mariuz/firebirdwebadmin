@@ -22,6 +22,7 @@ use FirebirdWebAdmin\Database\IsqlRunner;
 use FirebirdWebAdmin\Database\RowCrud;
 use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Database\TableSchemaFilter;
+use FirebirdWebAdmin\Database\WatchTableHelper;
 use FirebirdWebAdmin\Security\Csp;
 use FirebirdWebAdmin\Security\Csrf;
 use FirebirdWebAdmin\Security\Identifiers;
@@ -608,5 +609,56 @@ class ArchitectureTest extends TestCase
         $this->assertSame('', js_request_details());
         $this->assertSame('', js_data_export());
         $this->assertSame('', js_checkColConstraint());
+    }
+
+    public function testWatchTableHelper(): void
+    {
+        $fields = [
+            ['name' => 'ID', 'type' => 'INTEGER', 'primary' => 'Yes'],
+            ['name' => 'LABEL', 'type' => 'VARCHAR', 'unique' => 'Yes'],
+            ['name' => 'NOTES', 'type' => 'BLOB', 'stype' => 1],
+            ['name' => 'PHOTO', 'type' => 'BLOB', 'stype' => 0],
+        ];
+
+        $this->assertSame(['ID', 'LABEL', 'NOTES', 'PHOTO'], WatchTableHelper::allColumns($fields));
+        $this->assertSame(['NOTES', 'PHOTO'], WatchTableHelper::blobLinkColumns($fields));
+        $this->assertSame(['NOTES' => 'text', 'PHOTO' => 'hex'], WatchTableHelper::defaultBlobModes($fields));
+        $this->assertSame(['ID' => 'INTEGER', 'NOTES' => 'BLOB'], WatchTableHelper::columnTypes($fields, ['ID', 'NOTES', 'MISSING']));
+
+        // Key WHERE clause quotes identifiers and escapes strings
+        $where = WatchTableHelper::buildKeyWhereClause($fields, ['ID' => 42, 'LABEL' => "O'Brien"], 3);
+        $this->assertSame("WHERE \"ID\"=42 AND \"LABEL\"='O''Brien'", $where);
+        $this->assertSame('', WatchTableHelper::buildKeyWhereClause([['name' => 'X', 'type' => 'INTEGER']], ['X' => 1], 3));
+
+        // Paginated SELECT query filters invalid columns and clamps start/rows
+        $sql = WatchTableHelper::buildSelectQuery(
+            'ITEMS',
+            ['ID', 'LABEL', 'INJECTED;DROP'],
+            ['ID', 'LABEL', 'NOTES'],
+            '"ID" > 0',
+            'ID',
+            'desc',
+            0,
+            10,
+            3
+        );
+        $this->assertSame('SELECT "ID","LABEL" FROM "ITEMS" WHERE "ID" > 0 ORDER BY "ID" DESC ROWS 1 TO 10', $sql);
+
+        // Pagination bounds
+        $pg = WatchTableHelper::computePagination(1, 10, 25);
+        $this->assertSame(['start' => 1, 'end' => 10, 'hasPrev' => false, 'hasNext' => true, 'lastStart' => 21], $pg);
+        $pgLast = WatchTableHelper::computePagination(50, 10, 25);
+        $this->assertSame(25, $pgLast['start']);
+        $this->assertTrue($pgLast['hasPrev']);
+        $this->assertFalse($pgLast['hasNext']);
+
+        // Primary/unique key checks and ensurePrimaryKeyColumns
+        $this->assertTrue(WatchTableHelper::hasPrimaryOrUniqueKey($fields));
+        $this->assertFalse(WatchTableHelper::hasPrimaryOrUniqueKey([['name' => 'A', 'type' => 'INTEGER']]));
+        $pkAdded = WatchTableHelper::ensurePrimaryKeyColumns($fields, ['LABEL']);
+        $this->assertTrue($pkAdded['added']);
+        $this->assertSame(['LABEL', 'ID'], $pkAdded['columns']);
+        $pkPresent = WatchTableHelper::ensurePrimaryKeyColumns($fields, ['ID', 'LABEL']);
+        $this->assertFalse($pkPresent['added']);
     }
 }

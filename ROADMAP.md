@@ -217,3 +217,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Consolidated all static RPC and form-constraint JS helpers from `inc/javascript.inc.php` (-231 LOC) into static `js/miscellaneous.js`, shrinking inline `<script>` surface under strict pure-`'self'` CSP.
   - Extracted `FirebirdWebAdmin\Database\ExportFormatter` (PHPStan Level 8) from `inc/export.inc.php` and fixed `$GLOBALS['s_systable']` persistence in `src/Pages/rpc_handlers.php`.
   - Expanded live Playwright E2E coverage for System Tables AJAX filter RPC (`systable_filter_fields`), Table Details AJAX expand/collapse (`detail_view` / `detail_close`), and SQL Export format switch AJAX RPC + live SQL dump rendering (`data_export_format_options` + `ExportFormatter`).
+
+---
+
+## Phase 16 — WatchTableHelper, BLOB Viewer E2E & CI Actions Modernization (`v4.10.0`)
+
+- [x] **Extract `WatchTableHelper`, Harden Watch Table & Expand Live BLOB/Sort E2E (`v4.10.0`)**
+  - Extracted `FirebirdWebAdmin\Database\WatchTableHelper` (PHPStan Level 8) from `inc/handle_watchtable.inc.php` (-85 LOC), fixed undefined `$wt['columns']`, HTML-escaped `watchtable_column_options()`, and deleted dead `print_rows_sp()` / `wt_leave_columns()`.
+  - Upgraded `actions/upload-artifact` to `v7` in `.github/workflows/playwright.yml` (removing Node.js 20 deprecation annotations).
+  - Expanded live Playwright E2E coverage for Watch Table sorting (`watchtable.php?order=ID`) and Twig 3 `showblob.html.twig` text + `HexDumper` hex view across Chromium, Firefox, and WebKit.
