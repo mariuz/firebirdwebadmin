@@ -97,9 +97,9 @@ final class AdminServiceHelper
         $avg = preg_split('/[\s,]+/', $lines[3]);
 
         return [
-            'names' => is_array($names) ? array_values($names) : [],
-            'last' => is_array($last) ? array_values($last) : [],
-            'avg' => is_array($avg) ? array_values($avg) : [],
+            'names' => is_array($names) ? $names : [],
+            'last' => is_array($last) ? $last : [],
+            'avg' => is_array($avg) ? $avg : [],
         ];
     }
 }
