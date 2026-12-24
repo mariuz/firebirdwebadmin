@@ -19,7 +19,7 @@ final class SchemaObjectDdl
     public static function createDomain(array $domdefs, int $dialect = 3): ?string
     {
         $quotedName = Identifiers::quote($domdefs['name'] ?? '', $dialect);
-        $dtype = DdlBuilder::buildDatatype($domdefs, 'domain', 'create');
+        $dtype = DdlBuilder::buildDatatype($domdefs);
         if ($quotedName === false || $dtype === '') {
             return null;
         }
@@ -74,7 +74,7 @@ final class SchemaObjectDdl
         }
 
         if (ColumnDiff::isDatatypeModified($olddef, $domdef)) {
-            $dtype = DdlBuilder::buildDatatype($domdef, 'column', 'create');
+            $dtype = DdlBuilder::buildDatatype($domdef);
             if ($dtype === '') {
                 return null;
             }
