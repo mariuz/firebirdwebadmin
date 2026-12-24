@@ -340,8 +340,8 @@ function get_index_table($indices, $order, $dir)
 {
     global $acc_strings;
 
-    $name_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=name');
-    $table_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=table');
+    $name_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=name', false);
+    $table_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=table', false);
 
     return \FirebirdWebAdmin\Database\IndexHelper::renderIndexTable(
         is_array($indices) ? $indices : array(),

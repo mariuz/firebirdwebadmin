@@ -1080,6 +1080,8 @@ class ArchitectureTest extends TestCase
         );
         $this->assertStringContainsString('*&nbsp;Name', $idxHtml);
         $this->assertStringContainsString('COL_A,&nbsp;COL_B', $idxHtml);
+        $this->assertStringContainsString('href="/accessories?idxorder=1&amp;order=table"', $idxHtml);
+        $this->assertStringNotContainsString('&amp;amp;', $idxHtml);
 
         // UserHelper parsing, validation, normalization & escaped form rendering
         $udata = UserHelper::parsePostedUserData([
