@@ -265,9 +265,8 @@ if (have_panel_permissions($s_login['user'], 'acc_domain', true)) {
     if (isset($_POST['acc_dom_create_doit'])) {
         $s_coldefs['dom'] = save_datatype('dom');
         if (create_domain($s_coldefs['dom'])) {
-            $s_domains[$s_coldefs['dom']['name']] = $s_coldefs['dom'];
-            $s_domains[$s_coldefs['dom']['name']]['status'] = 'open';
-            $s_domains_valid = false;
+            $s_domains = get_domain_definitions($s_domains);
+            $s_domains_valid = true;
         } else {
             $dom_add_flag = true;
         }
