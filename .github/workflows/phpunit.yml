@@ -36,6 +36,8 @@ jobs:
         find . -maxdepth 3 -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
 
     - name: Install dependencies
+      env:
+        COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
       run: composer update --prefer-dist --no-progress --no-interaction
 
     - name: Run tests

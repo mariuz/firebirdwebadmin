@@ -144,9 +144,9 @@ test('end-to-end Firebird workflow across pages, SQL editor, export, and logout'
     await expect(page.locator('#resulttable_0')).toContainText('SELECT MON$SQL_TEXT FROM MON$STATEMENTS');
     await captureScreenshot(page, testInfo, '06-sql-results');
 
-    // Navigate to Data page, open Export Data panel, and verify ignore BLOB fields checkbox exists (Issue #12)
-    await page.goto('/data.php');
-    await page.goto('/toggle_fold_panel.php?p=2&d=open');
+    // Click Export from sql_output -> verify redirect to Data Export with query prefilled & ignore BLOB checkbox (Issue #12)
+    await page.locator('input[name="sql_export_0"]').click();
+    await expect(page.locator('textarea[name="dt_export_query"]')).toContainText('SELECT MON$SQL_TEXT FROM MON$STATEMENTS');
     await expect(page.locator('input[name="dt_export_ignore_blobs"]')).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Non-canonical cast');
     await captureScreenshot(page, testInfo, '07-data-export');
@@ -358,6 +358,18 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('input[name="dt_export_doit"]').click();
     await expect(page.frameLocator('iframe[name="adm_export_iframe"]').locator('pre')).toContainText('INSERT INTO');
     await expect(page.frameLocator('iframe[name="adm_export_iframe"]').locator('pre')).toContainText("'Hello Twig 3'");
+
+    // Verify live CSV Import (dt_import -> CsvImportPlanner + parameterized INSERT with text BLOB)
+    await page.goto('/toggle_fold_panel.php?p=3&d=open');
+    await page.locator('select[name="dt_import_table"]').selectOption(tableName);
+    await page.locator('input[name="dt_import_file"]').setInputFiles({
+        name: 'import.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from('2,"Imported CSV Row","Imported BLOB text"\n', 'utf-8'),
+    });
+    await page.locator('input[name="dt_import_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('#watchtable')).toContainText('Imported CSV Row');
 
     // Edit the row via Watch Table -> Twig 3 dt_edit + data_form.html.twig + RowCrud::buildUpdateStatement
     await page.locator('a[href*="watchtable.php?edit="]').first().click();

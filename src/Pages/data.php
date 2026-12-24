@@ -161,15 +161,7 @@ if (have_panel_permissions($s_login['user'], 'dt_enter', true)
             continue;
         }
 
-        switch ($type) {
-        case 'CHARACTER':
-        case 'VARCHAR':
-        case 'DATE':
-        case 'TIME':
-        case 'TIMESTAMP':
-            $bindargs[] = empty($field['notnull'])  &&  empty($value) ? null : "$value";
-            break;
-        case 'BLOB' :
+        if ($type === 'BLOB') {
             // blob from file-upload
             if (is_array($value)  &&  !empty($value['name'])) {
                 $bfname = $value['tmp_name'];
@@ -179,7 +171,7 @@ if (have_panel_permissions($s_login['user'], 'dt_enter', true)
                 $bindargs[] = $bstr;
             }
             // blob from textarea
-            elseif (!empty($value)) {
+            elseif (is_string($value) && $value !== '') {
                 $bhandle = fbird_blob_create($dbhandle) or die('cannot create blob: '.__FILE__.', '.__LINE__);
                 fbird_blob_add($bhandle, html_to_fb_charset($value));
                 $bstr = fbird_blob_close($bhandle);
@@ -187,13 +179,12 @@ if (have_panel_permissions($s_login['user'], 'dt_enter', true)
             } else {
                 $bindargs[] = null;
             }
-            break;
-        default:
-            if ($value === '') {
-                $value = null;
-            }
-
-            $bindargs[] = $value;
+        } else {
+            $bindargs[] = \FirebirdWebAdmin\Database\SystemTableHelper::normalizeScalarEditValue(
+                $value,
+                (string) $type,
+                !empty($field['notnull'])
+            );
         }
         $cols[] = $field['name'];
         ++$idx;
@@ -304,61 +295,35 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
         $warning .= $WARNINGS['SELECT_FILE_FIRST'];
     } else {
         $ifile = $_FILES['dt_import_file']['tmp_name'];
-        $itable = $_POST['dt_import_table'];
-        $ihandle = fopen($ifile, 'r') or die('Error opening uploaded import file');
+        $itable = (string) $_POST['dt_import_table'];
+        $dialect = isset($s_login['dialect']) ? (int) $s_login['dialect'] : 3;
+        $plan = \FirebirdWebAdmin\Database\CsvImportPlanner::buildPlan(
+            $itable,
+            isset($s_fields[$itable]) && is_array($s_fields[$itable]) ? array_values($s_fields[$itable]) : array(),
+            (bool) $s_csv['import_null'],
+            $dialect
+        );
+        if ($plan === null) {
+            $warning .= $WARNINGS['SELECT_TABLE_FIRST'];
+        } else {
+            $ihandle = fopen($ifile, 'r') or die('Error opening uploaded import file');
+            $sql = $plan['sql'];
+            $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
 
-        // fill $columns[] with the $s_fields[] elements for $itable
-        // but ignore blob fields and computed fields
-        $col_names = array();
-        $columns = array();
-        foreach ($s_fields[$itable] as $field) {
-            if (($field['type'] == 'BLOB'  &&  $field['stype'] != 1)  ||        // only text-blobs are handled
-                (isset($field['comp'])  &&  $field['comp'] == 'Yes')) {         // no computed columns please
-
-                continue;
-            }
-            $col_names[] = fb_quote_identifier($field['name']);
-            $columns[] = $field;
-        }
-
-        $sql = 'INSERT INTO '.fb_quote_identifier($itable).'('.implode(', ', $col_names).')'
-                              .' VALUES ('.implode(', ', array_fill(0, count($col_names), '?')).')';
-        $query = fbird_prepare($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
-
-        // find indexes of blob fields and NULL-able fields
-        $blob_fields = array();
-        $null_fields = array();
-        $idx = 0;
-        foreach ($s_fields[$itable] as $field) {
-            if ($field['type'] == 'BLOB') {
-                $blob_fields[] = $idx;
-            }
-
-            if ($s_csv['import_null'] == true &&
-                (!isset($field['notnull'])  || empty($field['notnull']))) {
-                $null_fields[] = $idx;
-            }
-            ++$idx;
-        }
-
-        // assemble the INSERT-query for putting all values into the selected table,
-        // but omit blob fields and computed fields
-        $csv_cnt = 0;
-        while ($data = fgetcsv($ihandle, MAX_CSV_LINE, ',', '"', '')) {
-
-            // handle NULL values
-            if (!empty($null_fields)) {
-                foreach ($null_fields as $idx) {
-                    if ($data[$idx] == '') {
-                        $data[$idx] = null;
-                    }
+            $csv_cnt = 0;
+            while (($rawData = fgetcsv($ihandle, MAX_CSV_LINE, ',', '"', '')) !== false) {
+                $data = \FirebirdWebAdmin\Database\CsvImportPlanner::prepareRow(
+                    $rawData,
+                    $plan['columnCount'],
+                    $plan['nullableIndices']
+                );
+                if ($data === null) {
+                    continue;
                 }
-            }
 
-            // handle blobs
-            if (!empty($blob_fields)) {
-                foreach ($blob_fields as $idx) {
-                    if (empty($data[$idx])) {
+                // handle text blobs aligned to included column indices
+                foreach ($plan['blobIndices'] as $idx) {
+                    if ($data[$idx] === null || $data[$idx] === '') {
                         $data[$idx] = null;
                     } else {
                         $blob_handle = fbird_blob_create($dbhandle) or fb_error(__FILE__, __LINE__);
@@ -366,25 +331,29 @@ if (have_panel_permissions($s_login['user'], 'dt_import', true)
                         $data[$idx] = fbird_blob_close($blob_handle) or fb_error(__FILE__, __LINE__);
                     }
                 }
-            }
 
-            fbird_execute($query, ...array_values($data))
-                or $fb_error = fb_error(__FILE__, __LINE__, $sql);
+                fbird_execute($query, ...$data)
+                    or $fb_error = fb_error(__FILE__, __LINE__, $sql);
 
-            // an error occurs during the import
-            if (!empty($fb_error)) {
-                break;
+                // an error occurs during the import
+                if (!empty($fb_error)) {
+                    break;
+                }
+                ++$csv_cnt;
             }
-            ++$csv_cnt;
+            fbird_free_query($query);
+            fclose($ihandle);
+            $sql = '';
+
+            // cleanup the watchtable output buffer
+            $s_watch_buffer = '';
+
+            $message .= sprintf(
+                $MESSAGES['CSV_IMPORT_COUNT'],
+                $csv_cnt,
+                htmlspecialchars($itable, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+            );
         }
-        fbird_free_query($query);
-        fclose($ihandle);
-        $sql = '';
-
-        // cleanup the watchtable output buffer
-        $s_watch_buffer = '';
-
-        $message .= sprintf($MESSAGES['CSV_IMPORT_COUNT'], $csv_cnt, $itable);
     }
 }
 

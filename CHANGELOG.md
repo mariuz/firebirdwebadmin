@@ -1,5 +1,17 @@
 # ChangeLog
 
+## Version 4.16.0 (24.12.2026)
+
+* [architecture:] Extracted two more typed PSR-4 services analyzed at PHPStan Level 8:
+  * `FirebirdWebAdmin\Database\CsvImportPlanner` — builds column-aligned parameterized `INSERT` plans skipping binary BLOBs & computed columns and normalizes `fgetcsv()` rows (delegated from `src/Pages/data.php`).
+  * `FirebirdWebAdmin\View\SqlResultFormatter` — renders escaped Bootstrap 5 SQL result tables and manages circular SQL history buffer pointers & persistence limits (delegated from `src/Pages/sql.php`).
+* [bugfix:] Fixed 5 legacy CSV import, SQL page, and data entry bugs:
+  * Fixed misaligned `$blob_fields` / `$null_fields` indices in CSV import (`src/Pages/data.php`) when tables contain binary BLOBs or computed columns, guarded empty CSV lines & missing columns, and HTML-escaped `$itable` in the import summary message.
+  * Fixed `empty('0')` coercing `'0'` VARCHAR values to `NULL` during row insertion (`dt_enter` in `src/Pages/data.php`) by delegating to `SystemTableHelper::normalizeScalarEditValue()`.
+  * Guarded `$_FILES['sql_file']['tmp_name']` and replaced raw `exit()` on unauthorized `sql_run` in `src/Pages/sql.php` with a clean PSR-7 HTTP 403 response under Slim 4.
+* [ci:] Configured `COMPOSER_AUTH` with `${{ secrets.GITHUB_TOKEN }}` in `.github/workflows/phpunit.yml` to prevent transient GitHub `codeload.github.com` HTTP 429 rate-limit failures during Composer installs.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **live CSV Import (`dt_import` uploading an in-memory CSV with text BLOB → verified in Watch Table)** and **SQL Output Export redirect (`sql_export_0` → `/data#dt_export` with query prefilled)**; added `testCsvImportPlannerAndSqlResultFormatter()` in `ArchitectureTest`.
+
 ## Version 4.15.0 (24.12.2026)
 
 * [architecture:] Extracted two more typed PSR-4 services analyzed at PHPStan Level 8:

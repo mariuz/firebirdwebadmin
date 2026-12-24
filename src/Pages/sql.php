@@ -2,40 +2,11 @@
 if (!function_exists('get_result_table')) {
 function get_result_table($result, $fieldinfo, $idx)
 {
-    $headers = array();
-    foreach (array_keys($result[0]) as $col_name) {
-        $headers[] = fb_escape_html($col_name);
-    }
+    $rows = is_array($result) ? array_values($result) : array();
+    $fields = is_array($fieldinfo) ? array_values($fieldinfo) : array();
+    $fbCharset = isset($GLOBALS['s_login']['charset']) ? (string) $GLOBALS['s_login']['charset'] : null;
 
-    $table = '<table class="table table-bordered table-hover" id="resulttable_'.$idx."\">\n"
-            ."   <thead><tr align=\"left\">\n"
-            .'      <th>'.implode('</th><th>', $headers)."</th>\n"
-            ."   </tr></thead>\n";
-
-    foreach ($result as $row) {
-        $table .= "   <tr>\n";
-        $nr = 0;
-        foreach ($row as $val) {
-            if ($val === null) {
-                $val = '<i>NULL</i>';
-            } elseif (is_array($val) && !empty($val['__is_binary_blob'])) {
-                $val = '<i>BLOB</i>';
-            } elseif (is_array($val) && array_key_exists('__blob_text', $val)) {
-                $val = fb_escape_html(trim((string) $val['__blob_text']));
-            } elseif (isset($fieldinfo[$nr]['type']) && $fieldinfo[$nr]['type'] == 'BLOB' && !empty($val)) {
-                $val = '<i>BLOB</i>';
-            } else {
-                $val = fb_escape_html(trim((string) $val));
-            }
-            $table .= '      <td>&nbsp;'.$val."</td>\n";
-            ++$nr;
-        }
-        $table .= "   </tr>\n";
-    }
-
-    $table .= "</table>\n";
-
-    return $table;
+    return \FirebirdWebAdmin\View\SqlResultFormatter::renderTable($rows, $fields, (int) $idx, $fbCharset);
 }
 
 //
@@ -189,9 +160,9 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
     $sql_script = isset($s_sql_buffer[$s_sql_pointer]) ? $s_sql_buffer[$s_sql_pointer] : '';
 
     if (isset($_POST['sql_script'])) {
-        $sql_script = get_request_data('sql_script');
+        $sql_script = (string) get_request_data('sql_script');
 
-        if (SQL_MAXSAVE == 0 || substr_count($sql_script, "\n") <= SQL_MAXSAVE) {
+        if (\FirebirdWebAdmin\View\SqlResultFormatter::shouldPersistScript($sql_script, (int) SQL_MAXSAVE)) {
             $s_sql_buffer[$s_sql_pointer] = $sql_script;
         } else {
             unset($s_sql_buffer[$s_sql_pointer]);
@@ -200,10 +171,11 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
 
     // load file into the textarea
     if (isset($_POST['sql_load'])  &&
+        !empty($_FILES['sql_file']['tmp_name']) &&
         is_uploaded_file($_FILES['sql_file']['tmp_name'])) {
         $sql_script = implode('', file($_FILES['sql_file']['tmp_name']));
 
-        if (SQL_MAXSAVE == 0 || substr_count($sql_script, "\n") <= SQL_MAXSAVE) {
+        if (\FirebirdWebAdmin\View\SqlResultFormatter::shouldPersistScript($sql_script, (int) SQL_MAXSAVE)) {
             $s_sql_buffer[$s_sql_pointer] = $sql_script;
         } else {
             unset($s_sql_buffer[$s_sql_pointer]);
@@ -212,6 +184,7 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
 
     // read and execute a sql file
     if (isset($_POST['sql_execute'])  &&
+        !empty($_FILES['sql_file']['tmp_name']) &&
         is_uploaded_file($_FILES['sql_file']['tmp_name'])) {
         $sql_script = implode('', file($_FILES['sql_file']['tmp_name']));
     }
@@ -241,11 +214,11 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
     }
 
     if (isset($_GET['buf'])) {
-        if ($_GET['buf'] == 'next') {
-            $s_sql_pointer = ($s_sql_pointer < SQL_HISTORY_SIZE - 1) ? $s_sql_pointer + 1 : 0;
-        } elseif ($_GET['buf'] == 'prev') {
-            $s_sql_pointer = ($s_sql_pointer == 0) ? SQL_HISTORY_SIZE - 1 : $s_sql_pointer - 1;
-        }
+        $s_sql_pointer = \FirebirdWebAdmin\View\SqlResultFormatter::advancePointer(
+            (int) $s_sql_pointer,
+            (string) $_GET['buf'],
+            (int) SQL_HISTORY_SIZE
+        );
         $s_sql['buffer'] = '';
         $s_sql['more'] = false;
         $sql_script = isset($s_sql_buffer[$s_sql_pointer]) ? $s_sql_buffer[$s_sql_pointer] : '';
@@ -261,9 +234,6 @@ if (have_panel_permissions($s_login['user'], 'sql_enter')) {
         $s_sql['buffer'] = '';
         $sql_script = isset($s_sql_buffer[$s_sql_pointer]) ? $s_sql_buffer[$s_sql_pointer] : '';
     }
-
-    // include the javascript for sql-buffer requests
-    $js_stack .= js_request_sql_buffer();
 }
 
 //
@@ -273,6 +243,13 @@ if (isset($_POST['sql_run'])  ||
     isset($_POST['sql_display_all'])  ||
     isset($_POST['sql_execute'])) {
     if (!have_panel_permissions($s_login['user'], 'sql_enter')) {
+        if (!empty($GLOBALS['fbwa_slim_request'])) {
+            $GLOBALS['fbwa_status_code'] = 403;
+            $GLOBALS['fbwa_content_type'] = 'text/plain; charset=UTF-8';
+            echo 'Forbidden';
+            return;
+        }
+        http_response_code(403);
         exit();
     }
 

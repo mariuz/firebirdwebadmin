@@ -271,3 +271,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted `FirebirdWebAdmin\Database\TableAlterDdl` (-125 LOC from `src/Pages/tables.php`) and `FirebirdWebAdmin\Database\AdminServiceHelper` (from `src/Pages/admin.php`), both analyzed at PHPStan Level 8.
   - Fixed `uq_del`/`column_fk_is_modified` `elseif` bug, `trim(null)` in `get_column_fk_defs()`, PSR-7 403 handling in `tables.php`, and HTML-escaping of `fb_lock_print` header output & restore error targets in `admin.php`.
   - Expanded live Playwright E2E coverage for Modify Table (`tb_modify` Add & Drop Column) and Admin Database Statistics (`adm_dbstat` header page iframe) across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 22 — CsvImportPlanner, SqlResultFormatter & Live CSV Import E2E (`v4.16.0`)
+
+- [x] **Extract `CsvImportPlanner` & `SqlResultFormatter`, Fix CSV Index Alignment & Add CSV Import E2E (`v4.16.0`)**
+  - Extracted `FirebirdWebAdmin\Database\CsvImportPlanner` and `FirebirdWebAdmin\View\SqlResultFormatter` (PHPStan Level 8) from `src/Pages/data.php` and `src/Pages/sql.php`.
+  - Fixed misaligned CSV import BLOB/nullable column indices when binary BLOBs or computed columns exist, `empty('0')` on `dt_enter` VARCHAR inserts, unguarded `$_FILES['sql_file']`, raw `exit()` 403 under Slim 4, and added `COMPOSER_AUTH` in `.github/workflows/phpunit.yml`.
+  - Expanded live Playwright E2E coverage for live CSV Import (`dt_import` + text BLOB) and `sql_output` Export redirect (`sql_export_0` → `dt_export`) across Chromium, Firefox, and WebKit.

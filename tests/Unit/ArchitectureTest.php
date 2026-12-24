@@ -13,6 +13,7 @@ use FirebirdWebAdmin\Core\SessionStore;
 use FirebirdWebAdmin\Database\AdminServiceHelper;
 use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\ColumnDiff;
+use FirebirdWebAdmin\Database\CsvImportPlanner;
 use FirebirdWebAdmin\Database\CsvSanitizer;
 use FirebirdWebAdmin\Database\DdlBuilder;
 use FirebirdWebAdmin\Database\ExportConfig;
@@ -39,6 +40,7 @@ use FirebirdWebAdmin\View\HexDumper;
 use FirebirdWebAdmin\View\HtmlFormBuilder;
 use FirebirdWebAdmin\View\JsBuilder;
 use FirebirdWebAdmin\View\PageRenderer;
+use FirebirdWebAdmin\View\SqlResultFormatter;
 use FirebirdWebAdmin\View\PanelRenderer;
 use FirebirdWebAdmin\View\TwigFactory;
 use FirebirdWebAdmin\View\UiHelper;
@@ -901,5 +903,58 @@ class ArchitectureTest extends TestCase
         $this->assertSame(['10', '20'], $stats['last']);
         $this->assertSame(['5', '10'], $stats['avg']);
         $this->assertNull(AdminServiceHelper::parseLockStats(['short']));
+    }
+
+    public function testCsvImportPlannerAndSqlResultFormatter(): void
+    {
+        // CsvImportPlanner aligns blobIndices & nullableIndices after skipping binary BLOBs and computed columns
+        $fields = [
+            ['name' => 'ID', 'type' => 'INTEGER', 'notnull' => 'Yes'],
+            ['name' => 'FULL_NAME', 'type' => 'VARCHAR', 'comp' => 'Yes'],
+            ['name' => 'PHOTO', 'type' => 'BLOB', 'stype' => 0],
+            ['name' => 'LABEL', 'type' => 'VARCHAR'],
+            ['name' => 'NOTES', 'type' => 'BLOB', 'stype' => 1],
+        ];
+        $plan = CsvImportPlanner::buildPlan('ITEMS', $fields, true, 3);
+        $this->assertNotNull($plan);
+        $this->assertSame('INSERT INTO "ITEMS"("ID", "LABEL", "NOTES") VALUES (?, ?, ?)', $plan['sql']);
+        $this->assertSame(3, $plan['columnCount']);
+        $this->assertSame([2], $plan['blobIndices']);
+        $this->assertSame([1, 2], $plan['nullableIndices']);
+
+        // prepareRow coerces empty nullable cells to null, preserves '0', and skips blank lines
+        $this->assertSame(['1', null, '0'], CsvImportPlanner::prepareRow(['1', '', '0'], 3, [1, 2]));
+        $this->assertNull(CsvImportPlanner::prepareRow([''], 3, [1, 2]));
+        $this->assertNull(CsvImportPlanner::prepareRow([null], 3, [1, 2]));
+
+        // SqlResultFormatter renders escaped headers, NULL, binary BLOB, and text BLOB cells
+        $html = SqlResultFormatter::renderTable(
+            [[
+                'ID' => 1,
+                'TEXT' => ['__blob_text' => '<hello>'],
+                'BIN' => ['__is_binary_blob' => true],
+                'OPT' => null,
+            ]],
+            [
+                ['type' => 'INTEGER'],
+                ['type' => 'BLOB'],
+                ['type' => 'BLOB'],
+                ['type' => 'VARCHAR'],
+            ],
+            0
+        );
+        $this->assertStringContainsString('id="resulttable_0"', $html);
+        $this->assertStringContainsString('&lt;hello&gt;', $html);
+        $this->assertStringContainsString('<i>BLOB</i>', $html);
+        $this->assertStringContainsString('<i>NULL</i>', $html);
+        $this->assertSame('', SqlResultFormatter::renderTable([], [], 0));
+
+        // Circular SQL history buffer pointer & max-line persistence
+        $this->assertSame(1, SqlResultFormatter::advancePointer(0, 'next', 5));
+        $this->assertSame(0, SqlResultFormatter::advancePointer(4, 'next', 5));
+        $this->assertSame(4, SqlResultFormatter::advancePointer(0, 'prev', 5));
+        $this->assertTrue(SqlResultFormatter::shouldPersistScript("SELECT 1\nFROM RDB\$DATABASE", 10));
+        $this->assertFalse(SqlResultFormatter::shouldPersistScript("a\nb\nc\nd", 2));
+        $this->assertTrue(SqlResultFormatter::shouldPersistScript("a\nb\nc\nd", 0));
     }
 }
