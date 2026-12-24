@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Version 4.13.0 (24.12.2026)
+
+* [architecture:] Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with stored-procedure and UDF DDL helpers (`extractProcedureName`, `buildProcedureScript`, `dropProcedure`, `formatProcedureInputParams`, `formatProcedureReturnParams`, `buildModifyProcedureSource`, `dropUdf`, `formatUdfTypeSize`), delegating `inc/procedures.inc.php`, `inc/udfs.inc.php`, and generator creation in `src/Pages/accessories.php`.
+* [bugfix:] Fixed 6 legacy XSS, HTML, and PHP 8 bugs across procedures, UDFs, and foreign-key helpers:
+  * Fixed `get_procedure_name()` (`inc/procedures.inc.php`) to handle `CREATE OR ALTER PROCEDURE`, `RECREATE PROCEDURE`, `ALTER PROCEDURE`, quoted identifiers, and parameter lists.
+  * HTML-escaped parameter metadata in `procedure_parameters()`, escaped `$title` and switched `htmlentities()` to UTF-8 `htmlspecialchars()` in `get_procedure_definition()`, and closed the missing `</tr>` before `</table>`.
+  * Fixed wrong `fb_error($sql)` argument order in `get_udfs()` (`inc/udfs.inc.php`) to `fb_error(__FILE__, __LINE__, $sql)`.
+  * Guarded `trim(null)` PHP 8 deprecations in `get_fk_lookups_data()` and unguarded `$GLOBALS['s_fields'][$tablename]` access in `have_fk()` (`inc/foreign_keys.inc.php`).
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **Accessories Generator lifecycle** (Create with start value `42` → Drop via `confirm_generator`) and **Accessories View lifecycle** (Create View with `LIKE '%Twig%'` → live AJAX `detail_view`/`detail_close` → Drop via `confirm_view`); expanded `testSchemaObjectDdl()` in `ArchitectureTest`.
+
 ## Version 4.12.0 (24.12.2026)
 
 * [architecture:] Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with pure Firebird DDL builders and bitmask decoders for **Roles** (`createRole`, `dropRole`, `grantRole`, `revokeRole`), **Views** (`extractViewName`, `buildCreateView`, `dropView`), and **Triggers** (`buildCreateTriggerScript`, `buildModifyTriggerScript`, `dropTrigger`, `decodeTriggerPhase`, `decodeTriggerEvents`, `decodeTriggerStatus`), delegating `inc/roles.inc.php`, `inc/views.inc.php`, and `inc/triggers.inc.php`.

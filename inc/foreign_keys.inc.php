@@ -47,7 +47,13 @@ function get_foreignkeys($tablename, $privilege = null)
 //
 function have_fk($tablename)
 {
-    return count(array_filter($GLOBALS['s_fields'][$tablename], function($a) {return isset($a["foreign"]);} )) > 0;
+    if (!isset($GLOBALS['s_fields'][$tablename]) || !is_array($GLOBALS['s_fields'][$tablename])) {
+        return false;
+    }
+
+    return count(array_filter($GLOBALS['s_fields'][$tablename], static function ($a) {
+        return isset($a['foreign']);
+    })) > 0;
 }
 
 //
@@ -89,7 +95,7 @@ function get_fk_lookups_data($tablename, $fk_lookups)
 
         $data = array();
         while ($row = fbird_fetch_row($res)) {
-            $data[trim($row[0])] = trim($row[1]);
+            $data[trim((string) ($row[0] ?? ''))] = trim((string) ($row[1] ?? ''));
         }
         fbird_free_result($res);
 

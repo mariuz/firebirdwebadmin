@@ -371,6 +371,47 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(page.locator('body')).not.toContainText('Updated Firebird Exception');
 
+    // Verify live Accessories Generator lifecycle (Create with start value 42 -> Drop via confirm_generator)
+    const genName = `E2E_GEN_${testInfo.project.name.toUpperCase()}`;
+    const genRow = page.locator('form[name="acc_gen_form"] td', { hasText: genName }).locator('xpath=ancestor::tr[1]');
+    await page.goto('/toggle_fold_panel.php?p=1&d=open');
+    await page.locator('input[name="acc_gen_name"]').fill(genName);
+    await page.locator('input[name="acc_gen_start"]').fill('42');
+    await page.locator('input[name="acc_gen_create"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(genRow).toBeVisible();
+    await expect(genRow).toContainText('42');
+    await genRow.locator('input[name^="acc_gen_drop_"]').click();
+    await expect(page.locator('form[name="confirm_generator"]')).toBeVisible();
+    await page.locator('form[name="confirm_generator"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(genRow).toHaveCount(0);
+
+    // Verify live Accessories View lifecycle (Create with LIKE '%Twig%' -> AJAX detail_view/detail_close -> Drop via confirm_view)
+    const viewName = `E2E_VIEW_${testInfo.project.name.toUpperCase()}`;
+    const viewDetailDiv = page.locator(`#v_${viewName}`);
+    await page.goto('/toggle_fold_panel.php?p=5&d=open');
+    await page.locator('input[name="acc_view_create"]').click();
+    await expect(page.locator('textarea[name="def_view_source"]')).toBeVisible();
+    await page.locator('textarea[name="def_view_source"]').fill(
+        `CREATE VIEW ${viewName} (ID, LABEL) AS SELECT ID, LABEL FROM ${tableName} WHERE LABEL LIKE '%Twig%'`
+    );
+    await page.locator('input[name="acc_view_create_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(viewDetailDiv).toBeVisible();
+    await viewDetailDiv.locator('a[data-action="detail-open"]').click();
+    await expect(viewDetailDiv).toContainText("LIKE '%Twig%'");
+    await expect(viewDetailDiv.locator('a[data-action="detail-close"]')).toBeVisible();
+    await viewDetailDiv.locator('a[data-action="detail-close"]').click();
+    await expect(viewDetailDiv.locator('a[data-action="detail-open"]')).toBeVisible();
+
+    await page.locator('select[name="acc_delview_name"]').selectOption(viewName);
+    await page.locator('input[name="acc_view_del"]').click();
+    await expect(page.locator('form[name="confirm_view"]')).toBeVisible();
+    await page.locator('form[name="confirm_view"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(viewDetailDiv).toHaveCount(0);
+
     // Verify live Roles lifecycle on /users (Create via Bootstrap 5 modal -> Grant PUBLIC -> Revoke PUBLIC -> Delete)
     const roleName = `E2E_ROLE_${testInfo.project.name.toUpperCase()}`;
     const roleRow = page.locator(`input[name="usr_role_dname"][value="${roleName}"]`).locator('xpath=ancestor::tr[1]');

@@ -31,7 +31,7 @@ function get_udfs($order = 1, $dir = 'ASC')
      .' INNER JOIN RDB$FUNCTION_ARGUMENTS A'
              .' ON F.RDB$FUNCTION_NAME=A.RDB$FUNCTION_NAME'
           .' ORDER BY '.$order_int.' '.$safe_dir;
-    $res = fbird_query($dbhandle, $sql) or fb_error($sql);
+    $res = fbird_query($dbhandle, $sql) or fb_error(__FILE__, __LINE__, $sql);
 
     $udfs = array();
     while ($obj = fbird_fetch_object($res)) {
@@ -53,18 +53,12 @@ function get_udfs($order = 1, $dir = 'ASC')
 //
 function get_datatye_size_string($type, $length, $prec, $scale)
 {
-    $str = '';
-    switch ($type) {
-    case 16:
-        $str = '('.$prec.','.abs($scale).')';
-        break;
-    case 37:
-    case 14:
-        $str = '('.$length.')';
-        break;
-    }
-
-    return $str;
+    return \FirebirdWebAdmin\Database\SchemaObjectDdl::formatUdfTypeSize(
+        (int) $type,
+        $length !== null ? (int) $length : null,
+        $prec !== null ? (int) $prec : null,
+        $scale !== null ? (int) $scale : null
+    );
 }
 
 //
@@ -133,13 +127,14 @@ function drop_udf($name)
     global $s_udfs, $dbhandle;
     global $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier($name);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropUdf((string) $name, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid UDF name';
         return false;
     }
 
-    $lsql = 'DROP EXTERNAL FUNCTION '.$quoted;
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }

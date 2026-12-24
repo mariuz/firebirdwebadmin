@@ -409,4 +409,145 @@ final class SchemaObjectDdl
 
         return $types;
     }
+
+    /**
+     * Extract the procedure identifier from a CREATE [OR ALTER] / RECREATE / ALTER PROCEDURE statement.
+     */
+    public static function extractProcedureName(string $source): string
+    {
+        if (preg_match('/\b(?:CREATE(?:\s+OR\s+ALTER)?|RECREATE|ALTER)\s+PROCEDURE\s+(?:"((?:""|[^"])+)"|([A-Za-z_][A-Za-z0-9_$]*))/i', $source, $m) === 1) {
+            if ($m[1] !== '') {
+                return str_replace('""', '"', $m[1]);
+            }
+
+            return $m[2];
+        }
+
+        $chunks = preg_split('/\s+/', trim($source), 4);
+
+        return is_array($chunks) && isset($chunks[2]) ? $chunks[2] : '';
+    }
+
+    public static function buildProcedureScript(string $source): string
+    {
+        if (trim($source) === '') {
+            return '';
+        }
+
+        return "SET TERM !! ;\n" . $source . "\nSET TERM ; !!\n";
+    }
+
+    public static function dropProcedure(string $name, int $dialect = 3): ?string
+    {
+        $quoted = Identifiers::quote($name, $dialect);
+
+        return $quoted === false ? null : 'DROP PROCEDURE ' . $quoted;
+    }
+
+    /**
+     * Format stored-procedure input parameter list: " (P1 INTEGER, P2 VARCHAR (20))".
+     *
+     * @param list<array<string, mixed>> $params
+     */
+    public static function formatProcedureInputParams(array $params): string
+    {
+        if ($params === []) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($params as $param) {
+            $name = is_string($param['name'] ?? null) ? $param['name'] : '';
+            if ($name === '') {
+                continue;
+            }
+            $parts[] = $name . ' ' . DdlBuilder::buildDatatype($param);
+        }
+
+        return $parts === [] ? '' : ' (' . implode(', ', $parts) . ')';
+    }
+
+    /**
+     * Format stored-procedure RETURNS clause: "RETURNS (R1 INTEGER)\n".
+     *
+     * @param list<array<string, mixed>> $params
+     */
+    public static function formatProcedureReturnParams(array $params): string
+    {
+        if ($params === []) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($params as $param) {
+            $name = is_string($param['name'] ?? null) ? $param['name'] : '';
+            if ($name === '') {
+                continue;
+            }
+            $parts[] = $name . ' ' . DdlBuilder::buildDatatype($param);
+        }
+
+        return $parts === [] ? '' : 'RETURNS (' . implode(', ', $parts) . ")\n";
+    }
+
+    /**
+     * Build the ALTER PROCEDURE editable source template from procedure metadata.
+     *
+     * @param array<string, mixed> $procedure
+     */
+    public static function buildModifyProcedureSource(array $procedure): string
+    {
+        $name = is_string($procedure['name'] ?? null) ? $procedure['name'] : '';
+        $rawIn = self::normalizeParamList($procedure['in'] ?? null);
+        $rawOut = self::normalizeParamList($procedure['out'] ?? null);
+        $body = is_string($procedure['source'] ?? null) ? $procedure['source'] : '';
+
+        return 'ALTER PROCEDURE ' . $name
+            . self::formatProcedureInputParams($rawIn) . "\n"
+            . self::formatProcedureReturnParams($rawOut)
+            . "AS\n"
+            . $body . ' !!';
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private static function normalizeParamList(mixed $raw): array
+    {
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $result = [];
+        foreach ($raw as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $entry = [];
+            foreach ($item as $k => $v) {
+                if (is_string($k)) {
+                    $entry[$k] = $v;
+                }
+            }
+            $result[] = $entry;
+        }
+
+        return $result;
+    }
+
+    public static function dropUdf(string $name, int $dialect = 3): ?string
+    {
+        $quoted = Identifiers::quote($name, $dialect);
+
+        return $quoted === false ? null : 'DROP EXTERNAL FUNCTION ' . $quoted;
+    }
+
+    public static function formatUdfTypeSize(int $typeCode, ?int $length, ?int $precision, ?int $scale): string
+    {
+        return match ($typeCode) {
+            16 => '(' . (int) $precision . ',' . abs((int) $scale) . ')',
+            14, 37 => '(' . (int) $length . ')',
+            default => '',
+        };
+    }
 }

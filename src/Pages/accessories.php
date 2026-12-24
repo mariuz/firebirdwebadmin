@@ -214,11 +214,11 @@ if (have_panel_permissions($s_login['user'], 'acc_gen', true)) {
     if (isset($_POST['acc_gen_create']) && $_POST['acc_gen_name'] != '') {
         $start = (!empty($_POST['acc_gen_start'])) ? intval($_POST['acc_gen_start']) : 0;
         $newname = strtoupper(trim((string) $_POST['acc_gen_name']));
-        $quoted_gen = fb_quote_identifier($newname);
+        $dialect = isset($s_login['dialect']) ? (int) $s_login['dialect'] : 3;
+        $genSql = \FirebirdWebAdmin\Database\SchemaObjectDdl::createGenerator($newname, $start, $dialect);
 
-        if ($quoted_gen !== false) {
-            $sql = array('CREATE GENERATOR '.$quoted_gen,
-                         'SET GENERATOR '.$quoted_gen.' TO '.$start, );
+        if ($genSql !== null) {
+            $sql = $genSql;
 
             if (get_generator_idx($newname) === false) {
                 $generators[] = array('name' => $newname,

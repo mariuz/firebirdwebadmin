@@ -762,5 +762,23 @@ class ArchitectureTest extends TestCase
         $this->assertSame(['insert'], SchemaObjectDdl::decodeTriggerEvents(1));
         $this->assertSame(['insert', 'update'], SchemaObjectDdl::decodeTriggerEvents(17));
         $this->assertSame(['insert', 'update', 'delete'], SchemaObjectDdl::decodeTriggerEvents(113));
+
+        // Stored Procedure & UDF DDL helpers
+        $this->assertSame('SP_CALC', SchemaObjectDdl::extractProcedureName('  CREATE OR ALTER PROCEDURE SP_CALC(X INTEGER) AS BEGIN END'));
+        $this->assertSame('SP_Q', SchemaObjectDdl::extractProcedureName('RECREATE PROCEDURE "SP_Q" AS BEGIN END'));
+        $this->assertSame("SET TERM !! ;\nCREATE PROCEDURE P AS BEGIN END\nSET TERM ; !!\n", SchemaObjectDdl::buildProcedureScript('CREATE PROCEDURE P AS BEGIN END'));
+        $this->assertSame('', SchemaObjectDdl::buildProcedureScript('   '));
+        $this->assertSame('DROP PROCEDURE "SP_CALC"', SchemaObjectDdl::dropProcedure('SP_CALC', 3));
+        $modProc = SchemaObjectDdl::buildModifyProcedureSource([
+            'name' => 'SP_CALC',
+            'in' => [['name' => 'A', 'type' => 'INTEGER']],
+            'out' => [['name' => 'RES', 'type' => 'VARCHAR', 'size' => 20]],
+            'source' => 'BEGIN RES = A; SUSPEND; END',
+        ]);
+        $this->assertSame("ALTER PROCEDURE SP_CALC (A INTEGER)\nRETURNS (RES VARCHAR (20))\nAS\nBEGIN RES = A; SUSPEND; END !!", $modProc);
+        $this->assertSame('DROP EXTERNAL FUNCTION "MY_UDF"', SchemaObjectDdl::dropUdf('MY_UDF', 3));
+        $this->assertSame('(10,2)', SchemaObjectDdl::formatUdfTypeSize(16, null, 10, -2));
+        $this->assertSame('(80)', SchemaObjectDdl::formatUdfTypeSize(37, 80, null, null));
+        $this->assertSame('', SchemaObjectDdl::formatUdfTypeSize(8, 4, null, null));
     }
 }
