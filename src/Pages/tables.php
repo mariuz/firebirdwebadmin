@@ -29,8 +29,8 @@ function get_column_fk_defs($cname, $iname)
         fbird_free_result($res);
     }
     fbird_free_query($q1);
-    $defs['on_update'] = $row ? trim($row[0]) : '';
-    $defs['on_delete'] = $row ? trim($row[1]) : '';
+    $defs['on_update'] = $row ? trim((string) ($row[0] ?? '')) : '';
+    $defs['on_delete'] = $row ? trim((string) ($row[1] ?? '')) : '';
 
     $sql = 'SELECT I2.RDB$RELATION_NAME,'
                 .' SE.RDB$FIELD_NAME'
@@ -45,8 +45,8 @@ function get_column_fk_defs($cname, $iname)
         fbird_free_result($res);
     }
     fbird_free_query($q2);
-    $defs['fk_table'] = $row ? trim($row[0]) : '';
-    $defs['fk_column'] = $row ? trim($row[1]) : '';
+    $defs['fk_table'] = $row ? trim((string) ($row[0] ?? '')) : '';
+    $defs['fk_column'] = $row ? trim((string) ($row[1] ?? '')) : '';
 
     fbird_commit($trans);
 
@@ -83,58 +83,34 @@ if (have_panel_permissions($s_login['user'], 'tb_create', true)) {
         //              build the sql-statement and
         //              create the table 
         else {
-            $rwords = array();
+            $colDefsList = array();
             for ($idx = 0; $idx < $s_create_num; ++$idx) {
                 // save the form values into $s_coldefs
                 save_coldef($idx);
-
-                // interbase keywords are not allowed as column names 
-                if (in_array(strtoupper($s_coldefs[$idx]['name']), get_reserved_words(SERVER_FAMILY, SERVER_VERSION))) {
-                    $rwords[] = strtoupper($s_coldefs[$idx]['name']);
-                }
+                $colDefsList[] = $s_coldefs[$idx];
             }
+
+            $rwords = \FirebirdWebAdmin\Database\TableAlterDdl::findReservedColumnNames(
+                $colDefsList,
+                get_reserved_words(SERVER_FAMILY, SERVER_VERSION)
+            );
 
             if (count($rwords) > 0) {
                 $cnt = count($rwords);
                 $warning = ($cnt == 1) ? sprintf($WARNINGS['NAME_IS_KEYWORD'], $rwords[0])
                                        : sprintf($WARNINGS['NAMES_ARE_KEYWORDS'], implode(', ', $rwords));
             } else {
-                // build the CREATE TABLE sql-statement
-                $q_table = fb_quote_identifier($s_create_table);
-                if ($q_table === false) {
-                    $error = 'Invalid table name';
+                $dialect = isset($s_login['dialect']) ? (int) $s_login['dialect'] : 3;
+                $built = \FirebirdWebAdmin\Database\TableAlterDdl::buildCreateTable(
+                    (string) $s_create_table,
+                    $colDefsList,
+                    $dialect
+                );
+                if ($built['error'] !== null) {
+                    $sql = '';
+                    $error = $built['error'];
                 } else {
-                    $sql = "CREATE TABLE $q_table (\n";
-                    $col_error = false;
-
-                    // loop over the number of columns 
-                    // and build the <col_def> parts of the query
-                    for ($idx = 0; $idx < $s_create_num; ++$idx) {
-                        $coldef = build_coldef($idx);
-                        if ($coldef === '') {
-                            $col_error = true;
-                            break;
-                        }
-                        $sql .= $coldef;
-
-                        if (isset($s_coldefs[$idx]['primary'])) {   // collect fieldnames for the PRIMARY KEY
-                            $q_pk = fb_quote_identifier($s_coldefs[$idx]['name']);
-                            if ($q_pk !== false) {
-                                $pkeys[] = $q_pk;
-                            }
-                        }
-                        $sql .= ",\n";
-                    }
-                    if ($col_error) {
-                        $sql = '';
-                        $error = 'Invalid column definition';
-                    } else {
-                        if (isset($pkeys)) {
-                            $sql .= "\tPRIMARY KEY\t(".implode(', ', $pkeys)."),\n";
-                        }
-                        $sql = substr($sql, 0, -2);      // remove the last ',\n'
-                        $sql .= "\n);";
-                    }
+                    $sql = $built['sql'];
                 }
             }
         }
@@ -165,6 +141,12 @@ if (isset($_POST['tb_modify_doit'])) {
 //
 if ((!have_panel_permissions($s_login['user'], 'tb_modify', true))
 &&  (isset($_POST['tb_modify_del'])  ||  isset($_POST['tb_modadd_doit'])  ||  isset($_POST['tb_modcol_doit']))) {
+    if (!empty($GLOBALS['fbwa_slim_request'])) {
+        $GLOBALS['fbwa_status_code'] = 403;
+        $GLOBALS['fbwa_content_type'] = 'text/plain; charset=UTF-8';
+        echo 'Forbidden';
+        return;
+    }
     http_response_code(403);
     die('Forbidden');
 }
@@ -200,13 +182,12 @@ if (isset($_POST['tb_modadd_doit'])) {
         // show the add-column form again
         $col_add_flag = true;
     } else {
-        $q_table = fb_validate_table_name($s_modify_name) ? fb_quote_identifier($s_modify_name) : false;
-        $coldef = build_coldef('add', 'alter');
-        if ($q_table !== false && $coldef !== '') {
-            $sql = "ALTER TABLE $q_table ADD \n";
-            $sql .= $coldef;
-            $sql .= ';';
-
+        $dialect = isset($s_login['dialect']) ? (int) $s_login['dialect'] : 3;
+        $addSql = fb_validate_table_name($s_modify_name)
+            ? \FirebirdWebAdmin\Database\TableAlterDdl::buildAddColumn((string) $s_modify_name, $s_coldefs['add'], $dialect)
+            : null;
+        if ($addSql !== null) {
+            $sql = $addSql;
             $add_flag = true;
         } else {
             $error = 'Invalid table or column definition';
@@ -227,11 +208,13 @@ if (isset($_POST['tb_modify_del'])
     if (count($deps) > 0) {
         $message = sprintf($MESSAGES['HAVE_DEPENDENCIES'], $tb_strings['Column'], $cname, dependencies_string($deps));
     } else {
-        $q_table = fb_quote_identifier($s_modify_name);
-        $q_col = fb_quote_identifier($cname);
-        $drop_statement = count(table_columns($s_modify_name)) > 1
-                            ? 'ALTER TABLE '.$q_table.' DROP '.$q_col
-                            : 'DROP TABLE '.$q_table;
+        $dialect = isset($s_login['dialect']) ? (int) $s_login['dialect'] : 3;
+        $drop_statement = \FirebirdWebAdmin\Database\TableAlterDdl::buildDropColumnOrTable(
+            (string) $s_modify_name,
+            (string) $cname,
+            count(table_columns($s_modify_name)),
+            $dialect
+        );
 
         if ($s_cust['askdel'] == true) {
             $s_confirmations['column'] =
@@ -290,132 +273,24 @@ if (isset($_POST['tb_modify_col'])
 if (isset($_POST['tb_modcol_doit'])
 &&  fb_validate_table_name($s_modify_name)
 &&  fb_validate_column_name($s_modify_name, $s_modify_col)) {
-    $mod_flag = false;
-    $q_table = fb_quote_identifier($s_modify_name);
-    $q_col = fb_quote_identifier($s_modify_col);
-    $valid_fk_actions = array('NO ACTION', 'CASCADE', 'SET DEFAULT', 'SET NULL');
-    $sql = 'ALTER TABLE '.$q_table.' ';
-
     save_coldef('mod');
-
-    if (!isset($s_coldefs['mod']['domain'])  ||  $s_coldefs['mod']['domain'] != 'Yes') {
-        if (datatype_is_modified($s_coldefs['old'], $s_coldefs['mod'])) {
-            $dtype = build_datatype($s_coldefs['mod']);
-            if ($dtype !== '') {
-                // build sql for altering datatype definition
-                $sql .= 'ALTER '.$q_col.' TYPE '.$dtype.', ';
-                $mod_flag = true;
-            }
-        }
-
-        // the delete primary key checkbox is checked
-        if ($s_coldefs['mod']['pk_del'] == true) {
-            $q_c = fb_quote_identifier($s_coldefs['old']['primary']);
-            if ($q_c !== false) {
-                $sql .= 'DROP CONSTRAINT '.$q_c.', ';
-                $mod_flag = true;
-            }
-        }
-
-        // the delete foreign key checkbox is checked
-        if ($s_coldefs['mod']['fk_del'] == true) {
-            $q_c = fb_quote_identifier($s_coldefs['old']['fk_name']);
-            if ($q_c !== false) {
-                $sql .= 'DROP CONSTRAINT '.$q_c.', ';
-                $mod_flag = true;
-            }
-        }
-
-        // the delete unique constraint checkbox is checked
-        if ($s_coldefs['mod']['uq_del'] == true) {
-            $q_c = fb_quote_identifier($s_coldefs['old']['unique']);
-            if ($q_c !== false) {
-                $sql .= 'DROP CONSTRAINT '.$q_c.', ';
-                $mod_flag = true;
-            }
-        }
-
-        // delete and recreate the foreign key constraint
-        elseif (column_fk_is_modified($s_coldefs['old'], $s_coldefs['mod'])) {
-            $q_fk_col_local = fb_quote_identifier($s_coldefs['mod']['name']);
-            $q_fk_table = fb_quote_identifier($s_coldefs['mod']['fk_table']);
-            if ($q_fk_col_local !== false && $q_fk_table !== false) {
-                if (isset($s_coldefs['old']['fk_name'])  &&  !empty($s_coldefs['old']['fk_name'])) {
-                    $q_old_fk = fb_quote_identifier($s_coldefs['old']['fk_name']);
-                    if ($q_old_fk !== false) {
-                        $sql .= 'DROP CONSTRAINT '.$q_old_fk.', ';
-                    }
-                }
-                $sql .= 'ADD';
-                if (!empty($s_coldefs['mod']['fk_name'])) {
-                    $q_new_fk = fb_quote_identifier($s_coldefs['mod']['fk_name']);
-                    if ($q_new_fk !== false) {
-                        $sql .= ' CONSTRAINT '.$q_new_fk;
-                    }
-                }
-                $sql .= ' FOREIGN KEY ('.$q_fk_col_local.')'
-                       .' REFERENCES '.$q_fk_table.' ';
-                if (isset($s_coldefs['mod']['fk_column'])  &&  $s_coldefs['mod']['fk_column'] != '') {
-                    $q_fk_col_ref = fb_quote_identifier($s_coldefs['mod']['fk_column']);
-                    if ($q_fk_col_ref !== false) {
-                        $sql .= '('.$q_fk_col_ref.') ';
-                    }
-                }
-                if (isset($s_coldefs['mod']['on_update'])  &&  $s_coldefs['mod']['on_update'] != '') {
-                    $act = strtoupper(trim((string) $s_coldefs['mod']['on_update']));
-                    if (in_array($act, $valid_fk_actions, true)) {
-                        $sql .= ' ON UPDATE '.$act;
-                    }
-                }
-                if (isset($s_coldefs['mod']['on_delete'])  &&  $s_coldefs['mod']['on_delete'] != '') {
-                    $act = strtoupper(trim((string) $s_coldefs['mod']['on_delete']));
-                    if (in_array($act, $valid_fk_actions, true)) {
-                        $sql .= ' ON DELETE '.$act;
-                    }
-                }
-                $sql .= ', ';
-                $mod_flag = true;
-            }
-        }
+    $dialect = isset($s_login['dialect']) ? (int) $s_login['dialect'] : 3;
+    $modResult = \FirebirdWebAdmin\Database\TableAlterDdl::buildModifyColumn(
+        (string) $s_modify_name,
+        (string) $s_modify_col,
+        $s_coldefs['old'],
+        $s_coldefs['mod'],
+        $_POST,
+        get_reserved_words(SERVER_FAMILY, SERVER_VERSION),
+        $dialect
+    );
+    if ($modResult['newDomainType'] !== null) {
+        $s_coldefs['mod']['type'] = $modResult['newDomainType'];
     }
-
-    // build sql for altering column domain
-    if ((isset($s_coldefs['mod']['domain'])  &&  $s_coldefs['mod']['domain'] == 'Yes')
-    && $_POST['cd_def_domainmod'] != $s_coldefs['mod']['type']) {
-        $q_dom = fb_quote_identifier($_POST['cd_def_domainmod']);
-        if ($q_dom !== false) {
-            $s_coldefs['mod']['type'] = $_POST['cd_def_domainmod'];
-            $sql .= 'ALTER '.$q_col.' '.$q_dom.', ';
-            $mod_flag = true;
-        }
+    if ($modResult['reservedRename'] !== null) {
+        $warning = sprintf($WARNINGS['NAME_IS_KEYWORD'], $modResult['reservedRename']);
     }
-
-    // build sql for changing column position
-    if (isset($_POST['tb_modcol_pos']) && $_POST['tb_modcol_pos'] !== '' && (int) $_POST['tb_modcol_pos'] > 0) {
-        $sql .= 'ALTER '.$q_col.' POSITION '.(int) $_POST['tb_modcol_pos'].', ';
-        $mod_flag = true;
-    }
-
-    // build sql for renaming of the column
-    if (isset($_POST['cd_def_namemod']) && $_POST['cd_def_namemod'] != $s_modify_col) {
-        // interbase keywords are not allowed as column names     
-        if (in_array(strtoupper($s_coldefs['mod']['name']), get_reserved_words(SERVER_FAMILY, SERVER_VERSION))) {
-            $warning = sprintf($WARNINGS['NAME_IS_KEYWORD'], strtoupper($s_coldefs['mod']['name']));
-        } else {
-            $q_new_name = fb_quote_identifier($_POST['cd_def_namemod']);
-            if ($q_new_name !== false) {
-                $sql .= 'ALTER '.$q_col.' TO '.$q_new_name.', ';
-                $mod_flag = true;
-            }
-        }
-    }
-
-    if ($mod_flag) {
-        $sql = substr($sql, 0, -2);      // remove the trailing ', '
-        $sql .= ';';
-    } else {
-        $sql = '';
-    }
+    $sql = $modResult['sql'];
 
     if ($s_wt['table'] == $s_modify_name) {
         $s_watch_buffer = '';

@@ -160,6 +160,12 @@ test('end-to-end Firebird workflow across pages, SQL editor, export, and logout'
     await expect(page).toHaveTitle(/Admin/);
     await captureScreenshot(page, testInfo, '09-admin');
 
+    // Verify live Database Statistics (adm_dbstat -> Twig 3 iframe_content.html.twig)
+    await page.goto('/toggle_fold_panel.php?p=1&d=open');
+    await page.locator('select[name="db_stat_option"]').selectOption({ label: 'header page' });
+    await page.locator('input[name="db_stat_select"]').click();
+    await expect(page.frameLocator('iframe[name="adm_dbstat_iframe"]').locator('pre')).toContainText('Database header page information');
+
     // Verify Bootstrap 5 user dropdown and Logout terminate the session
     await page.locator('.navbar-right .dropdown-toggle').click();
     await page.locator('.navbar-right .dropdown-menu a[href*="logout.php"]').click();
@@ -288,6 +294,27 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(tableDetailDiv.locator('a[data-action="detail-close"]')).toBeVisible();
     await tableDetailDiv.locator('a[data-action="detail-close"]').click();
     await expect(tableDetailDiv.locator('a[data-action="detail-open"]')).toBeVisible();
+
+    // Verify live Modify Table (tb_modify: Add Column -> Drop Column via TableAlterDdl & Twig 3 tb_modify.html.twig)
+    await page.goto('/toggle_fold_panel.php?p=2&d=open');
+    await page.locator('select[name="tb_modify_name"]').selectOption(tableName);
+    await page.locator('input[name="tb_modify_doit"]').click();
+    await page.locator('input[name="tb_modify_add"]').click();
+    await expect(page.locator('input[name="cd_def_nameadd"]')).toBeVisible();
+    await page.locator('input[name="cd_def_nameadd"]').fill('EXTRA_COL');
+    await page.locator('select[name="cd_def_typeadd"]').selectOption('VARCHAR');
+    await page.locator('input[name="cd_def_sizeadd"]').fill('20');
+    await page.locator('input[name="tb_modadd_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('select[name="tb_modify_dname"]')).toContainText('EXTRA_COL');
+
+    await page.locator('select[name="tb_modify_dname"]').selectOption('EXTRA_COL');
+    await page.locator('input[name="tb_modify_del"]').click();
+    await expect(page.locator('form[name="confirm_column"]')).toBeVisible();
+    await page.locator('form[name="confirm_column"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('select[name="tb_modify_dname"]')).not.toContainText('EXTRA_COL');
+    await page.locator('input[name="tb_modify_ready"]').click();
 
     // Insert a row via /data Enter Data (dt_enter.html.twig + Twig 3 data_form.html.twig + RowCrud)
     await page.goto('/data');

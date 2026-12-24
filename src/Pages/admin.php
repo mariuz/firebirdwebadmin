@@ -2,11 +2,10 @@
 if (!function_exists('get_backup_filename')) {
 function get_backup_filename($pname)
 {
-    if (defined('BACKUP_DIR') && BACKUP_DIR !== '') {
-        return rtrim(BACKUP_DIR, '/\\') . DIRECTORY_SEPARATOR . basename((string) $pname);
-    }
-
-    return (string) $pname;
+    return \FirebirdWebAdmin\Database\AdminServiceHelper::backupFilename(
+        (string) $pname,
+        defined('BACKUP_DIR') ? (string) BACKUP_DIR : ''
+    );
 }
 
 //
@@ -193,27 +192,26 @@ if (have_panel_permissions($s_login['user'], 'adm_server', true)) {
     $exe = 'fb_lock_print';
     
     // Construct database path with host if needed (required for Firebird 3+)
-    $db_path = !empty($s_login['host']) ? $s_login['host'].':'.$s_login['database'] : $s_login['database'];
+    $db_path = \FirebirdWebAdmin\Database\AdminServiceHelper::databasePath(
+        (string) ($s_login['host'] ?? ''),
+        (string) ($s_login['database'] ?? '')
+    );
 
-    // get the LOCK_HEADER BLOCK 
+    // get the LOCK_HEADER BLOCK
     list($iblockpr_output, $binary_error) = exec_command($exe, array('-d', $db_path, '-o'));
 
-    $lock_header = '';
-    unset($iblockpr_output[0]);
-    foreach ($iblockpr_output as $line) {
-        if (strlen(trim($line)) == 0) {
-            break;
-        }
-        $lock_header .= $line."<br>\n";
-    }
+    $lock_header = \FirebirdWebAdmin\Database\AdminServiceHelper::parseLockHeader(
+        is_array($iblockpr_output) ? array_values(array_map('strval', $iblockpr_output)) : array()
+    );
 
     // get the server statistics
     list($iblockpr_output, $binary_error) = exec_command($exe, array('-d', $db_path, '-i'));
 
-    if (count($iblockpr_output) > 3) {
-        $iblock['names'] = preg_split('/[\s,]+/', $iblockpr_output[0]);
-        $iblock['last'] = preg_split('/[\s,]+/', $iblockpr_output[1]);
-        $iblock['avg'] = preg_split('/[\s,]+/', $iblockpr_output[3]);
+    $parsedStats = \FirebirdWebAdmin\Database\AdminServiceHelper::parseLockStats(
+        is_array($iblockpr_output) ? array_values(array_map('strval', $iblockpr_output)) : array()
+    );
+    if ($parsedStats !== null) {
+        $iblock = $parsedStats;
     }
 
     // get server version and implementation strings
@@ -258,14 +256,12 @@ if (have_panel_permissions($s_login['user'], 'adm_backup', true)) {
                                 'ignorecs' => IBASE_BKP_IGNORE_CHECKSUMS,
                                 'ignorelt' => IBASE_BKP_IGNORE_LIMBO,
                                 );
-        $options = 0;
-        foreach ($backup_options as $idx => $option) {
-            if ($s_backup[$idx]) {
-                $options |= $option;
-            }
-        }
+        $options = \FirebirdWebAdmin\Database\AdminServiceHelper::computeBackupFlags($s_backup, $backup_options);
 
-        $source_db = !empty($s_login['host']) ? $s_login['host'].':'.$s_login['database'] : $s_login['database'];
+        $source_db = \FirebirdWebAdmin\Database\AdminServiceHelper::databasePath(
+            (string) ($s_login['host'] ?? ''),
+            (string) ($s_login['database'] ?? '')
+        );
         $target_file = get_backup_filename($s_backup['target']);
 
         if ($s_backup['verbose']) {
@@ -316,7 +312,7 @@ if (have_panel_permissions($s_login['user'], 'adm_restore', true)) {
         $s_sysdba_pw = get_sysdba_pw();
 
         if (!is_allowed_db($s_restore['target'])) {
-            $error = sprintf($ERRORS['DB_NOT_ALLOWED'], $s_restore['target']);
+            $error = sprintf($ERRORS['DB_NOT_ALLOWED'], htmlspecialchars((string) $s_restore['target'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
         }
 
         $restore_options = array('inactive' => IBASE_RES_DEACTIVATE_IDX,
@@ -325,17 +321,12 @@ if (have_panel_permissions($s_login['user'], 'adm_restore', true)) {
                                  'novalidity' => IBASE_RES_NO_VALIDITY,
                                  'kill' => IBASE_RES_NO_SHADOW,
                                  );
-        $options = 0;
-        foreach ($restore_options as $idx => $option) {
-            if ($s_restore[$idx]) {
-                $options |= $option;
-            }
-        }
-        if ($s_restore['overwrite']) {
-            $options |= IBASE_RES_REPLACE;
-        } else {
-            $options |= IBASE_RES_CREATE;
-        }
+        $options = \FirebirdWebAdmin\Database\AdminServiceHelper::computeRestoreFlags(
+            $s_restore,
+            $restore_options,
+            IBASE_RES_REPLACE,
+            IBASE_RES_CREATE
+        );
 
         if (empty($error)) {
             $source_file = get_backup_filename($s_restore['source']);

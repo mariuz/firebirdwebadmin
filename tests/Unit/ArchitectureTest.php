@@ -10,6 +10,7 @@ use FirebirdWebAdmin\Core\PermissionPolicy;
 use FirebirdWebAdmin\Core\RequestInput;
 use FirebirdWebAdmin\Core\SessionManager;
 use FirebirdWebAdmin\Core\SessionStore;
+use FirebirdWebAdmin\Database\AdminServiceHelper;
 use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\ColumnDiff;
 use FirebirdWebAdmin\Database\CsvSanitizer;
@@ -23,6 +24,7 @@ use FirebirdWebAdmin\Database\RowCrud;
 use FirebirdWebAdmin\Database\SchemaObjectDdl;
 use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Database\SystemTableHelper;
+use FirebirdWebAdmin\Database\TableAlterDdl;
 use FirebirdWebAdmin\Database\TableSchemaFilter;
 use FirebirdWebAdmin\Database\WatchTableHelper;
 use FirebirdWebAdmin\Security\Csp;
@@ -836,5 +838,68 @@ class ArchitectureTest extends TestCase
         $this->assertSame('', SystemTableHelper::normalizeScalarEditValue('', 'VARCHAR', true));
         $this->assertNull(SystemTableHelper::normalizeScalarEditValue('', 'INTEGER', false));
         $this->assertNull(SystemTableHelper::normalizeScalarEditValue(null, 'INTEGER', false));
+    }
+
+    public function testTableAlterDdlAndAdminServiceHelper(): void
+    {
+        // TableAlterDdl: reserved words & CREATE TABLE with composite PRIMARY KEY
+        $cols = [
+            ['name' => 'ID', 'type' => 'INTEGER', 'notnull' => 'on', 'primary' => 'on'],
+            ['name' => 'LABEL', 'type' => 'VARCHAR', 'size' => 50],
+        ];
+        $this->assertSame([], TableAlterDdl::findReservedColumnNames($cols, ['SELECT', 'FROM']));
+        $this->assertSame(['SELECT'], TableAlterDdl::findReservedColumnNames([['name' => 'select']], ['SELECT']));
+
+        $created = TableAlterDdl::buildCreateTable('ITEMS', $cols, 3);
+        $this->assertNull($created['error']);
+        $this->assertStringContainsString('CREATE TABLE "ITEMS"', $created['sql']);
+        $this->assertStringContainsString('PRIMARY KEY', $created['sql']);
+        $this->assertStringContainsString('"ID"', $created['sql']);
+
+        // ADD COLUMN & DROP COLUMN / DROP TABLE
+        $addSql = TableAlterDdl::buildAddColumn('ITEMS', ['name' => 'EXTRA_COL', 'type' => 'VARCHAR', 'size' => 20], 3);
+        $this->assertNotNull($addSql);
+        $this->assertStringContainsString('ALTER TABLE "ITEMS" ADD', $addSql);
+        $this->assertStringContainsString('"EXTRA_COL"', $addSql);
+
+        $this->assertSame('ALTER TABLE "ITEMS" DROP "EXTRA_COL"', TableAlterDdl::buildDropColumnOrTable('ITEMS', 'EXTRA_COL', 3, 3));
+        $this->assertSame('DROP TABLE "ITEMS"', TableAlterDdl::buildDropColumnOrTable('ITEMS', 'ID', 1, 3));
+
+        // MODIFY COLUMN (type change + drop unique + add FK + position + rename)
+        $mod = TableAlterDdl::buildModifyColumn(
+            'ITEMS',
+            'LABEL',
+            ['name' => 'LABEL', 'type' => 'VARCHAR', 'size' => 50, 'unique' => 'UQ_LABEL'],
+            ['name' => 'LABEL', 'type' => 'VARCHAR', 'size' => 100, 'uq_del' => true, 'fk_del' => false, 'fk_table' => 'CATS', 'fk_column' => 'ID', 'on_delete' => 'CASCADE'],
+            ['tb_modcol_pos' => '2', 'cd_def_namemod' => 'TITLE'],
+            ['SELECT'],
+            3
+        );
+        $this->assertNull($mod['reservedRename']);
+        $this->assertStringContainsString('ALTER "LABEL" TYPE VARCHAR (100)', $mod['sql']);
+        $this->assertStringContainsString('DROP CONSTRAINT "UQ_LABEL"', $mod['sql']);
+        $this->assertStringContainsString('FOREIGN KEY ("LABEL") REFERENCES "CATS" ("ID")  ON DELETE CASCADE', $mod['sql']);
+        $this->assertStringContainsString('ALTER "LABEL" POSITION 2', $mod['sql']);
+        $this->assertStringContainsString('ALTER "LABEL" TO "TITLE"', $mod['sql']);
+
+        // AdminServiceHelper: backup path traversal protection, db path, flags, lock_print parsing
+        $this->assertSame('/var/backups' . DIRECTORY_SEPARATOR . 'app.fbk', AdminServiceHelper::backupFilename('../../etc/app.fbk', '/var/backups/'));
+        $this->assertSame('plain.fbk', AdminServiceHelper::backupFilename('plain.fbk', ''));
+        $this->assertSame('firebird:/data/test.fdb', AdminServiceHelper::databasePath('firebird', '/data/test.fdb'));
+        $this->assertSame('/data/test.fdb', AdminServiceHelper::databasePath('', '/data/test.fdb'));
+
+        $this->assertSame(5, AdminServiceHelper::computeBackupFlags(['a' => true, 'b' => false, 'c' => true], ['a' => 1, 'b' => 2, 'c' => 4]));
+        $this->assertSame(9, AdminServiceHelper::computeRestoreFlags(['a' => true, 'overwrite' => true], ['a' => 1], 8, 16));
+        $this->assertSame(17, AdminServiceHelper::computeRestoreFlags(['a' => true, 'overwrite' => false], ['a' => 1], 8, 16));
+
+        $headerHtml = AdminServiceHelper::parseLockHeader(['LOCK_HEADER BLOCK', 'Version: 145 <ok>', 'Size: 1048576', '', 'Ignored']);
+        $this->assertSame("Version: 145 &lt;ok&gt;<br>\nSize: 1048576<br>\n", $headerHtml);
+
+        $stats = AdminServiceHelper::parseLockStats(['Acquires, Blks', '10 20', 'sep', '5 10']);
+        $this->assertNotNull($stats);
+        $this->assertSame(['Acquires', 'Blks'], $stats['names']);
+        $this->assertSame(['10', '20'], $stats['last']);
+        $this->assertSame(['5', '10'], $stats['avg']);
+        $this->assertNull(AdminServiceHelper::parseLockStats(['short']));
     }
 }

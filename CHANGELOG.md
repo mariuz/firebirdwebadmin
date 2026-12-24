@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Version 4.15.0 (24.12.2026)
+
+* [architecture:] Extracted two more typed PSR-4 services analyzed at PHPStan Level 8:
+  * `FirebirdWebAdmin\Database\TableAlterDdl` — pure `CREATE TABLE`, `ALTER TABLE ADD/DROP/MODIFY COLUMN`, and reserved-keyword checking (delegated from `src/Pages/tables.php`, -125 LOC).
+  * `FirebirdWebAdmin\Database\AdminServiceHelper` — backup path sanitization, `gbak` backup/restore flag bitmasks, database path formatting, and HTML-escaped `fb_lock_print` output parsers (delegated from `src/Pages/admin.php`).
+* [bugfix:] Fixed 4 legacy bugs in `src/Pages/tables.php` and `src/Pages/admin.php`:
+  * Fixed `elseif (column_fk_is_modified(...))` in `tb_modcol_doit` being skipped whenever `uq_del` was checked, guarded `trim(null)` in `get_column_fk_defs()`, and returned PSR-7 HTTP 403 cleanly instead of raw `die('Forbidden')` under Slim 4.
+  * HTML-escaped `fb_lock_print` `$lock_header` lines and `$s_restore['target']` error output in `src/Pages/admin.php`.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **Modify Table (`tb_modify`: Add Column `EXTRA_COL` → Drop Column via `confirm_column`)** on `/tables` and **live Database Statistics (`adm_dbstat`: `header page` → Twig 3 `iframe_content.html.twig`)** on `/admin`; added `testTableAlterDdlAndAdminServiceHelper()` in `ArchitectureTest`.
+
 ## Version 4.14.0 (24.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\SystemTableHelper` (system-table parameterized `SELECT` query builder, text-BLOB metadata map, escaped BLOB `WHERE` clause builder, and scalar edit-row value normalizer from `inc/system_table.inc.php` and `inc/handle_editdata.inc.php`, -67 LOC in `inc/system_table.inc.php`), analyzed at PHPStan Level 8.
