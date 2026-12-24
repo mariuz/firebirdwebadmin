@@ -719,5 +719,48 @@ class ArchitectureTest extends TestCase
         $this->assertSame('DROP EXCEPTION "E_FAIL"', SchemaObjectDdl::dropException('E_FAIL', 3));
         $this->assertSame(['CREATE GENERATOR "GEN_ID"', 'SET GENERATOR "GEN_ID" TO 100'], SchemaObjectDdl::createGenerator('GEN_ID', 100, 3));
         $this->assertSame('DROP GENERATOR "GEN_ID"', SchemaObjectDdl::dropGenerator('GEN_ID', 3));
+
+        // Role DDL
+        $this->assertSame('CREATE ROLE "APP_READER"', SchemaObjectDdl::createRole('app_reader', 3));
+        $this->assertSame('DROP ROLE "APP_READER"', SchemaObjectDdl::dropRole('APP_READER', 3));
+        $this->assertSame('GRANT "APP_READER" TO PUBLIC', SchemaObjectDdl::grantRole('APP_READER', 'public', 3));
+        $this->assertSame('GRANT "APP_READER" TO "ALICE"', SchemaObjectDdl::grantRole('APP_READER', 'alice', 3));
+        $this->assertSame('REVOKE "APP_READER" FROM PUBLIC', SchemaObjectDdl::revokeRole('APP_READER', 'PUBLIC', 3));
+
+        // View DDL & view name extraction
+        $this->assertSame('V_ACTIVE', SchemaObjectDdl::extractViewName("  CREATE OR ALTER VIEW V_ACTIVE(ID) AS SELECT ID FROM T WHERE NAME LIKE '%a%'"));
+        $this->assertSame('V_QUOTED', SchemaObjectDdl::extractViewName('RECREATE VIEW "V_QUOTED" AS SELECT 1 FROM RDB$DATABASE'));
+        $this->assertSame("CREATE VIEW V AS SELECT 1\nWITH CHECK OPTION", SchemaObjectDdl::buildCreateView('CREATE VIEW V AS SELECT 1', true));
+        $this->assertSame('DROP VIEW "V_ACTIVE"', SchemaObjectDdl::dropView('V_ACTIVE', 3));
+
+        // Trigger DDL & RDB$TRIGGER_TYPE bitmask decoding
+        $trgSql = SchemaObjectDdl::buildCreateTriggerScript([
+            'name' => 'TRG_AUDIT',
+            'table' => 'USERS',
+            'status' => 'Active',
+            'phase' => 'after',
+            'type' => ['insert', 'update', 'invalid'],
+            'pos' => 5,
+            'source' => 'BEGIN END',
+        ], 3);
+        $this->assertStringContainsString('CREATE TRIGGER "TRG_AUDIT" FOR "USERS" Active after insert OR update POSITION 5 AS', $trgSql);
+        $modTrgSql = SchemaObjectDdl::buildModifyTriggerScript('TRG_AUDIT', [
+            'name' => 'TRG_AUDIT',
+            'table' => 'USERS',
+            'status' => 'Inactive',
+            'phase' => 'before',
+            'type' => ['delete'],
+            'pos' => 0,
+            'source' => 'BEGIN END',
+        ], 3);
+        $this->assertStringStartsWith("DROP TRIGGER \"TRG_AUDIT\";\nSET TERM !! ;\n", $modTrgSql);
+        $this->assertSame('DROP TRIGGER "TRG_AUDIT"', SchemaObjectDdl::dropTrigger('TRG_AUDIT', 3));
+        $this->assertSame('Active', SchemaObjectDdl::decodeTriggerStatus(0));
+        $this->assertSame('Inactive', SchemaObjectDdl::decodeTriggerStatus(1));
+        $this->assertSame('before', SchemaObjectDdl::decodeTriggerPhase(1));
+        $this->assertSame('after', SchemaObjectDdl::decodeTriggerPhase(2));
+        $this->assertSame(['insert'], SchemaObjectDdl::decodeTriggerEvents(1));
+        $this->assertSame(['insert', 'update'], SchemaObjectDdl::decodeTriggerEvents(17));
+        $this->assertSame(['insert', 'update', 'delete'], SchemaObjectDdl::decodeTriggerEvents(113));
     }
 }

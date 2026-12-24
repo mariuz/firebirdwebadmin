@@ -1,38 +1,37 @@
 {% if confirm is defined and confirm %}
     {% include 'panels/confirm.html.twig' with confirm only %}
 {% elseif connected %}
-    {% if roles is not empty %}
-        <div class="mb-3">
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
-                {{ labels.CreateRole }}
-            </button>
-            <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
-                <form method="post" action="{{ action_url }}" name="usr_role_create">
-                    {{ csrf_field() }}
-                    <div class="modal-dialog">
-                        <div class="modal-content">
-                            <div class="modal-header">
-                                <h5 class="modal-title" id="createRoleModalLabel">{{ labels.CreateRole }}</h5>
-                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                            </div>
-                            <div class="modal-body">
-                                <div class="row mb-3">
-                                    <label for="usr_role_name" class="col-sm-3 col-form-label">{{ labels.Name }}</label>
-                                    <div class="col-sm-9">
-                                        <input type="text" class="form-control" size="32" maxlength="31" id="usr_role_name" name="usr_role_name">
-                                    </div>
+    <div class="mb-3">
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createRoleModal">
+            {{ labels.CreateRole }}
+        </button>
+        <div class="modal fade" id="createRoleModal" tabindex="-1" aria-labelledby="createRoleModalLabel" aria-hidden="true">
+            <form method="post" action="{{ action_url }}" name="usr_role_create">
+                {{ csrf_field() }}
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="createRoleModalLabel">{{ labels.CreateRole }}</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row mb-3">
+                                <label for="usr_role_name" class="col-sm-3 col-form-label">{{ labels.Name }}</label>
+                                <div class="col-sm-9">
+                                    <input type="text" class="form-control" size="32" maxlength="31" id="usr_role_name" name="usr_role_name">
                                 </div>
                             </div>
-                            <div class="modal-footer">
-                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
-                                <input type="submit" class="btn btn-primary" name="usr_role_create" value="{{ buttons.Create }}">
-                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+                            <input type="submit" class="btn btn-primary" name="usr_role_create" value="{{ buttons.Create }}">
                         </div>
                     </div>
-                </form>
-            </div>
+                </div>
+            </form>
         </div>
-        <br>
+    </div>
+    {% if roles is not empty %}
         <div class="row">
             <table class="table table-bordered table-hover">
                 <thead>

@@ -82,60 +82,28 @@ function create_trigger($triggerdefs)
 
 function trigger_create_source($triggerdefs)
 {
-    $q_name = fb_quote_identifier($triggerdefs['name'] ?? '');
-    $q_table = fb_quote_identifier($triggerdefs['table'] ?? '');
-    if ($q_name === false || $q_table === false) {
-        return '';
-    }
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
 
-    $status = (isset($triggerdefs['status']) && strcasecmp((string) $triggerdefs['status'], 'Inactive') === 0)
-        ? 'Inactive'
-        : 'Active';
-    $phase = (isset($triggerdefs['phase']) && strcasecmp((string) $triggerdefs['phase'], 'after') === 0)
-        ? 'after'
-        : 'before';
-
-    $allowed_types = array('insert', 'update', 'delete');
-    $types = array();
-    if (isset($triggerdefs['type']) && is_array($triggerdefs['type'])) {
-        foreach ($triggerdefs['type'] as $t) {
-            $lt = strtolower(trim((string) $t));
-            if (in_array($lt, $allowed_types, true) && !in_array($lt, $types, true)) {
-                $types[] = $lt;
-            }
-        }
-    }
-    if (empty($types)) {
-        return '';
-    }
-
-    $isql = "SET TERM !! ;\n"
-           .'CREATE TRIGGER '.$q_name.' FOR '.$q_table
-            .' '.$status.' '.$phase.' '.implode(' OR ', $types);
-    $pos = isset($triggerdefs['pos']) ? (int) $triggerdefs['pos'] : 0;
-    if ($pos !== 0) {
-        $isql .= ' POSITION '.$pos;
-    }
-
-    $isql .= " AS\n".($triggerdefs['source'] ?? '')."\n"
-             ."SET TERM ; !!\n";
-
-    return $isql;
+    return \FirebirdWebAdmin\Database\SchemaObjectDdl::buildCreateTriggerScript(
+        is_array($triggerdefs) ? $triggerdefs : array(),
+        $dialect
+    );
 }
 
 function modify_trigger($name, $triggerdefs)
 {
     global $s_login, $isql, $binary_output, $binary_error;
 
-    $q_name = fb_quote_identifier($name);
-    $create_sql = trigger_create_source($triggerdefs);
-    if ($q_name === false || $create_sql === '') {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $isql = \FirebirdWebAdmin\Database\SchemaObjectDdl::buildModifyTriggerScript(
+        (string) $name,
+        is_array($triggerdefs) ? $triggerdefs : array(),
+        $dialect
+    );
+    if ($isql === '') {
         $binary_error = 'Invalid trigger definition';
         return false;
     }
-
-    $isql = 'DROP TRIGGER '.$q_name.";\n"
-            .$create_sql;
 
     if (DEBUG) {
         add_debug('isql', __FILE__, __LINE__);
@@ -154,13 +122,14 @@ function drop_trigger($name)
     global $s_triggers, $dbhandle, $fb_error;
     global $lsql;
 
-    $quoted = fb_quote_identifier($name);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropTrigger((string) $name, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid trigger name';
         return;
     }
 
-    $lsql = 'DROP TRIGGER '.$quoted;
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -262,12 +231,7 @@ function get_trigger_source($name)
 //
 function get_trigger_status($int)
 {
-    if ($int == 0) {
-        return 'Active';
-    } elseif ($int == 1) {
-        return 'Inactive';
-    }
-    die('Error: get_trigger_status() bad parameter');
+    return \FirebirdWebAdmin\Database\SchemaObjectDdl::decodeTriggerStatus((int) $int);
 }
 
 //
@@ -275,30 +239,7 @@ function get_trigger_status($int)
 //
 function get_trigger_type($int)
 {
-
-    // skip the phase bit
-    ++$int;
-    $int = $int >> 1;
-
-    $types = array();
-    while ($int != 0) {
-        $slot = $int & 0x03;
-        switch ($slot) {
-        case '1':
-            $types[] = 'insert';
-            break;
-        case '2':
-            $types[] = 'update';
-            break;
-        case '3':
-            $types[] = 'delete';
-            break;
-        }
-        // next type slot
-        $int = $int >> 2;
-    }
-
-    return $types;
+    return \FirebirdWebAdmin\Database\SchemaObjectDdl::decodeTriggerEvents((int) $int);
 }
 
 //
@@ -306,9 +247,7 @@ function get_trigger_type($int)
 //
 function get_trigger_phase($int)
 {
-
-    // before-triggers have bit one set
-    return  $int & 0x01 ? 'before' : 'after';
+    return \FirebirdWebAdmin\Database\SchemaObjectDdl::decodeTriggerPhase((int) $int);
 }
 
 //
@@ -319,11 +258,12 @@ function get_trigger_definition($title)
 {
     global $s_triggerdefs, $acc_strings, $s_cust;
 
-    $trigger_source = htmlspecialchars($s_triggerdefs['source']);
+    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $trigger_source = htmlspecialchars((string) ($s_triggerdefs['source'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 
     $html = "<table class=\"table\">\n"
           ."  <tr>\n"
-          .'    <th colspan="6" align="left">'.$title."</th>\n"
+          .'    <th colspan="6" align="left">'.$safe_title."</th>\n"
           ."  </tr>\n"
           ."  <tr>\n"
           .'    <td valign="top"><b>'.$acc_strings['Name']."</b><br>\n"

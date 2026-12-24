@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Version 4.12.0 (24.12.2026)
+
+* [architecture:] Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with pure Firebird DDL builders and bitmask decoders for **Roles** (`createRole`, `dropRole`, `grantRole`, `revokeRole`), **Views** (`extractViewName`, `buildCreateView`, `dropView`), and **Triggers** (`buildCreateTriggerScript`, `buildModifyTriggerScript`, `dropTrigger`, `decodeTriggerPhase`, `decodeTriggerEvents`, `decodeTriggerStatus`), delegating `inc/roles.inc.php`, `inc/views.inc.php`, and `inc/triggers.inc.php`.
+* [bugfix:] Fixed 5 legacy UI, XSS, and PHP 8 bugs:
+  * Moved the **Create Role** button and `#createRoleModal` outside `{% if roles is not empty %}` in `templates/panels/usr_role.html.twig` so users can create the first role on a fresh database.
+  * Fixed PHP 8 `ValueError` crash in `view_definition()` (`inc/views.inc.php`) whenever SQL view source contained `%` (e.g. `LIKE '%foo%'`) due to interpolating user SQL into `sprintf()`.
+  * Fixed `get_viewname()` to handle `CREATE OR ALTER VIEW`, `RECREATE VIEW`, quoted identifiers, column lists (`VIEW name(col)`), and leading whitespace.
+  * HTML-escaped column metadata in `get_opened_view()` (fixing swapped `</tr></td>` tags) and `$title` in `get_trigger_definition()`, and removed raw `die()` in `get_trigger_status()`.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for the full **Roles Management lifecycle** on `/users` (Create Role via Bootstrap 5 modal → `GRANT ... TO PUBLIC` → `REVOKE ... FROM PUBLIC` → `DROP ROLE`); expanded `testSchemaObjectDdl()` in `ArchitectureTest` for roles, views, and triggers.
+
 ## Version 4.11.0 (24.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\SchemaObjectDdl` (pure Firebird DDL builders for domains, indices, exceptions, and generators from `inc/domains.inc.php`, `inc/indices.inc.php`, and `inc/exceptions.inc.php`), analyzed at PHPStan Level 8.

@@ -237,4 +237,176 @@ final class SchemaObjectDdl
 
         return $quoted === false ? null : 'DROP GENERATOR ' . $quoted;
     }
+
+    public static function createRole(string $name, int $dialect = 3): ?string
+    {
+        $quoted = Identifiers::quote(strtoupper(trim($name)), $dialect);
+
+        return $quoted === false ? null : 'CREATE ROLE ' . $quoted;
+    }
+
+    public static function dropRole(string $name, int $dialect = 3): ?string
+    {
+        $quoted = Identifiers::quote(trim($name), $dialect);
+
+        return $quoted === false ? null : 'DROP ROLE ' . $quoted;
+    }
+
+    public static function grantRole(string $role, string $user, int $dialect = 3): ?string
+    {
+        $quotedRole = Identifiers::quote(trim($role), $dialect);
+        $upperUser = strtoupper(trim($user));
+        $quotedUser = $upperUser === 'PUBLIC' ? 'PUBLIC' : Identifiers::quote($upperUser, $dialect);
+        if ($quotedRole === false || $quotedUser === false) {
+            return null;
+        }
+
+        return 'GRANT ' . $quotedRole . ' TO ' . $quotedUser;
+    }
+
+    public static function revokeRole(string $role, string $user, int $dialect = 3): ?string
+    {
+        $quotedRole = Identifiers::quote(trim($role), $dialect);
+        $upperUser = strtoupper(trim($user));
+        $quotedUser = $upperUser === 'PUBLIC' ? 'PUBLIC' : Identifiers::quote($upperUser, $dialect);
+        if ($quotedRole === false || $quotedUser === false) {
+            return null;
+        }
+
+        return 'REVOKE ' . $quotedRole . ' FROM ' . $quotedUser;
+    }
+
+    /**
+     * Extract the view identifier from a CREATE [OR ALTER] / RECREATE VIEW statement.
+     */
+    public static function extractViewName(string $source): string
+    {
+        if (preg_match('/\b(?:CREATE(?:\s+OR\s+ALTER)?|RECREATE)\s+VIEW\s+(?:"((?:""|[^"])+)"|([A-Za-z_][A-Za-z0-9_$]*))/i', $source, $m) === 1) {
+            if ($m[1] !== '') {
+                return str_replace('""', '"', $m[1]);
+            }
+
+            return $m[2];
+        }
+
+        $chunks = preg_split('/\s+/', trim($source), 4);
+
+        return is_array($chunks) && isset($chunks[2]) ? $chunks[2] : '';
+    }
+
+    public static function buildCreateView(string $source, bool $withCheckOption = false): string
+    {
+        return $withCheckOption ? $source . "\nWITH CHECK OPTION" : $source;
+    }
+
+    public static function dropView(string $name, int $dialect = 3): ?string
+    {
+        $quoted = Identifiers::quote($name, $dialect);
+
+        return $quoted === false ? null : 'DROP VIEW ' . $quoted;
+    }
+
+    /**
+     * Build an isql script to create a trigger from trigger definition fields.
+     *
+     * @param array<string, mixed> $triggerDefs
+     */
+    public static function buildCreateTriggerScript(array $triggerDefs, int $dialect = 3): string
+    {
+        $qName = Identifiers::quote($triggerDefs['name'] ?? '', $dialect);
+        $qTable = Identifiers::quote($triggerDefs['table'] ?? '', $dialect);
+        if ($qName === false || $qTable === false) {
+            return '';
+        }
+
+        $statusRaw = is_string($triggerDefs['status'] ?? null) ? $triggerDefs['status'] : '';
+        $status = strcasecmp($statusRaw, 'Inactive') === 0 ? 'Inactive' : 'Active';
+
+        $phaseRaw = is_string($triggerDefs['phase'] ?? null) ? $triggerDefs['phase'] : '';
+        $phase = strcasecmp($phaseRaw, 'after') === 0 ? 'after' : 'before';
+
+        $allowedTypes = ['insert', 'update', 'delete'];
+        $types = [];
+        if (isset($triggerDefs['type']) && is_array($triggerDefs['type'])) {
+            foreach ($triggerDefs['type'] as $t) {
+                $lt = strtolower(trim(is_scalar($t) ? (string) $t : ''));
+                if (in_array($lt, $allowedTypes, true) && !in_array($lt, $types, true)) {
+                    $types[] = $lt;
+                }
+            }
+        }
+        if ($types === []) {
+            return '';
+        }
+
+        $isql = "SET TERM !! ;\n"
+            . 'CREATE TRIGGER ' . $qName . ' FOR ' . $qTable
+            . ' ' . $status . ' ' . $phase . ' ' . implode(' OR ', $types);
+
+        $pos = isset($triggerDefs['pos']) && is_numeric($triggerDefs['pos']) ? (int) $triggerDefs['pos'] : 0;
+        if ($pos !== 0) {
+            $isql .= ' POSITION ' . $pos;
+        }
+
+        $source = is_string($triggerDefs['source'] ?? null) ? $triggerDefs['source'] : '';
+
+        return $isql . " AS\n" . $source . "\nSET TERM ; !!\n";
+    }
+
+    /**
+     * Build an isql script to drop and recreate an existing trigger.
+     *
+     * @param array<string, mixed> $triggerDefs
+     */
+    public static function buildModifyTriggerScript(string $name, array $triggerDefs, int $dialect = 3): string
+    {
+        $qName = Identifiers::quote($name, $dialect);
+        $createSql = self::buildCreateTriggerScript($triggerDefs, $dialect);
+        if ($qName === false || $createSql === '') {
+            return '';
+        }
+
+        return 'DROP TRIGGER ' . $qName . ";\n" . $createSql;
+    }
+
+    public static function dropTrigger(string $name, int $dialect = 3): ?string
+    {
+        $quoted = Identifiers::quote($name, $dialect);
+
+        return $quoted === false ? null : 'DROP TRIGGER ' . $quoted;
+    }
+
+    public static function decodeTriggerStatus(int $inactiveFlag): string
+    {
+        return $inactiveFlag === 1 ? 'Inactive' : 'Active';
+    }
+
+    public static function decodeTriggerPhase(int $triggerType): string
+    {
+        return ($triggerType & 0x01) !== 0 ? 'before' : 'after';
+    }
+
+    /**
+     * Decode Firebird's RDB$TRIGGER_TYPE bitmask into ordered event names.
+     *
+     * @return list<string>
+     */
+    public static function decodeTriggerEvents(int $triggerType): array
+    {
+        $val = ($triggerType + 1) >> 1;
+        $types = [];
+        while ($val > 0) {
+            $slot = $val & 0x03;
+            if ($slot === 1) {
+                $types[] = 'insert';
+            } elseif ($slot === 2) {
+                $types[] = 'update';
+            } elseif ($slot === 3) {
+                $types[] = 'delete';
+            }
+            $val >>= 2;
+        }
+
+        return $types;
+    }
 }

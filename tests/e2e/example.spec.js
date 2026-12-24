@@ -371,6 +371,44 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(page.locator('body')).not.toContainText('Updated Firebird Exception');
 
+    // Verify live Roles lifecycle on /users (Create via Bootstrap 5 modal -> Grant PUBLIC -> Revoke PUBLIC -> Delete)
+    const roleName = `E2E_ROLE_${testInfo.project.name.toUpperCase()}`;
+    const roleRow = page.locator('tr', { has: page.locator(`input[name="usr_role_dname"][value="${roleName}"]`) });
+    await page.goto('/users');
+    await page.goto('/toggle_fold_panel.php?p=1&d=open');
+    await page.locator('button[data-bs-target="#createRoleModal"]').click();
+    await expect(page.locator('#createRoleModal')).toBeVisible();
+    await page.locator('#createRoleModal input[name="usr_role_name"]').fill(roleName);
+    await page.locator('#createRoleModal input[name="usr_role_create"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(roleRow).toBeVisible();
+
+    await page.locator('select[name="usr_role_addname"]').selectOption(roleName);
+    const addUserField = page.locator('[name="usr_role_adduser"]');
+    if (await addUserField.evaluate((el) => el.tagName === 'SELECT')) {
+        await addUserField.selectOption('PUBLIC');
+    } else {
+        await addUserField.fill('PUBLIC');
+    }
+    await page.locator('input[name="usr_role_add"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(roleRow).toContainText('PUBLIC');
+
+    await page.locator('select[name="usr_role_removename"]').selectOption(roleName);
+    const removeUserField = page.locator('[name="usr_role_removeuser"]');
+    if (await removeUserField.evaluate((el) => el.tagName === 'SELECT')) {
+        await removeUserField.selectOption('PUBLIC');
+    } else {
+        await removeUserField.fill('PUBLIC');
+    }
+    await page.locator('input[name="usr_role_remove"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(roleRow).not.toContainText('PUBLIC');
+
+    await roleRow.locator('input[name="usr_role_del"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(roleRow).toHaveCount(0);
+
     // Clean up test table
     await page.goto('/sql');
     await page.evaluate((tbl) => {

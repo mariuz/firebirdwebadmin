@@ -15,13 +15,14 @@ function create_role($name)
     global $fb_error, $lsql;
 
     $name = strtoupper(trim((string) $name));
-    $quoted = fb_quote_identifier($name);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::createRole($name, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid role name';
         return false;
     }
 
-    $lsql = 'CREATE ROLE '.$quoted;
+    $lsql = $sql;
 
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
@@ -49,13 +50,14 @@ function drop_role($name)
     global $roles, $dbhandle;
     global $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier(trim((string) $name));
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropRole((string) $name, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid role name';
         return false;
     }
 
-    $lsql = 'DROP ROLE '.$quoted;
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -79,14 +81,14 @@ function grant_role_to_user($role, $user)
     global $fb_error, $lsql;
 
     $user = strtoupper(trim((string) $user));
-    $quoted_role = fb_quote_identifier(trim((string) $role));
-    $quoted_user = ($user === 'PUBLIC') ? 'PUBLIC' : fb_quote_identifier($user);
-    if ($quoted_role === false || $quoted_user === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::grantRole((string) $role, $user, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid role or user name';
         return false;
     }
 
-    $lsql = 'GRANT '.$quoted_role.' TO '.$quoted_user;
+    $lsql = $sql;
 
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
@@ -114,14 +116,14 @@ function revoke_role_from_user($role, $user)
     global $fb_error, $lsql;
 
     $user = strtoupper(trim((string) $user));
-    $quoted_role = fb_quote_identifier(trim((string) $role));
-    $quoted_user = ($user === 'PUBLIC') ? 'PUBLIC' : fb_quote_identifier($user);
-    if ($quoted_role === false || $quoted_user === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::revokeRole((string) $role, $user, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid role or user name';
         return false;
     }
 
-    $lsql = 'REVOKE '.$quoted_role.' FROM '.$quoted_user;
+    $lsql = $sql;
 
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);

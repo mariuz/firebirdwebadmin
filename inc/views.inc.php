@@ -14,10 +14,10 @@ function create_view($viewdefs)
     global $dbhandle;
     global $fb_error, $lsql;
 
-    $lsql = $viewdefs['source'];
-    if ($viewdefs['check'] == 'yes') {
-        $lsql .= "\nWITH CHECK OPTION";
-    }
+    $lsql = \FirebirdWebAdmin\Database\SchemaObjectDdl::buildCreateView(
+        (string) ($viewdefs['source'] ?? ''),
+        ($viewdefs['check'] ?? '') === 'yes'
+    );
 
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
@@ -38,13 +38,14 @@ function drop_view($name)
     global $dbhandle, $s_tables;
     global $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier($name);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropView((string) $name, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid view name';
         return false;
     }
 
-    $lsql = 'DROP VIEW '.$quoted;
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -68,8 +69,11 @@ function view_definition($title, $viewdefs)
 
     $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $safe_source = fb_escape_html($viewdefs['source']);
+    $rows = (int) ($s_cust['textarea']['rows'] ?? 10);
+    $cols = (int) ($s_cust['textarea']['cols'] ?? 60);
+    $checked = (($viewdefs['check'] ?? '') == 'yes') ? ' checked' : '';
 
-    $html = <<<EOT
+    return <<<EOT
 <table class="table table-hover">
   <tr>
     <th align="left">$safe_title</th>
@@ -77,23 +81,17 @@ function view_definition($title, $viewdefs)
   <tr>
     <td>
       <b>{$acc_strings['Source']}</b><br>
-      <textarea name="def_view_source" rows="%1\$d" cols="%2\$d" wrap="virtual">{$safe_source}</textarea>
+      <textarea name="def_view_source" rows="{$rows}" cols="{$cols}" wrap="virtual">{$safe_source}</textarea>
     </td>
   </tr>
   <tr>
     <td>
-      <input type="checkbox" name="def_view_check" value="yes"%3\$s>{$acc_strings['CheckOpt']}
+      <input type="checkbox" name="def_view_check" value="yes"{$checked}>{$acc_strings['CheckOpt']}
     </td>
   </tr>
 </table>
 
 EOT;
-
-    return sprintf($html,
-        $s_cust['textarea']['rows'],
-        $s_cust['textarea']['cols'],
-        ($viewdefs['check'] == 'yes' ? ' checked' : '')
-    );
 }
 
 //
@@ -101,9 +99,7 @@ EOT;
 //
 function get_viewname($viewsource)
 {
-    $chunks = preg_split("/[\s]+/", $viewsource, 4);
-
-    return $chunks[2];
+    return \FirebirdWebAdmin\Database\SchemaObjectDdl::extractViewName((string) $viewsource);
 }
 
 //
@@ -140,15 +136,17 @@ EOT;
     $html .= "              </tr>\n";
 
     foreach ($s_fields[$name] as $field) {
-        $size_str = ($field['type'] == 'VARCHAR' || $field['type'] == 'CHARACTER') ? $field['size'] : '&nbsp;';
-        $prec_str = (isset($field['prec'])) ? $field['prec'] : '&nbsp;';
-        $scale_str = (isset($field['scale'])) ? $field['scale'] : '&nbsp;';
-        $char_str = (isset($field['charset'])) ? $field['charset'] : '&nbsp;';
-        $coll_str = (isset($field['collate'])) ? $field['collate'] : '&nbsp;';
+        $safe_fname = htmlspecialchars((string) ($field['name'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $safe_ftype = htmlspecialchars((string) ($field['type'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $size_str = ($field['type'] == 'VARCHAR' || $field['type'] == 'CHARACTER') ? htmlspecialchars((string) ($field['size'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '&nbsp;';
+        $prec_str = (isset($field['prec'])) ? htmlspecialchars((string) $field['prec'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '&nbsp;';
+        $scale_str = (isset($field['scale'])) ? htmlspecialchars((string) $field['scale'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '&nbsp;';
+        $char_str = (isset($field['charset'])) ? htmlspecialchars((string) $field['charset'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '&nbsp;';
+        $coll_str = (isset($field['collate'])) ? htmlspecialchars((string) $field['collate'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') : '&nbsp;';
 
         $html .= "              <tr>
-                <td class=\"detail\">{$field['name']}</td>
-	        <td class=\"detail\">{$field['type']}</td>
+                <td class=\"detail\">{$safe_fname}</td>
+	        <td class=\"detail\">{$safe_ftype}</td>
 	        <td align=\"right\" class=\"detail\">$size_str</td>
 	        <td align=\"right\" class=\"detail\">$prec_str</td>
 	        <td align=\"right\" class=\"detail\">$scale_str</td>
@@ -168,8 +166,8 @@ EOT;
         .'                <td class="detail"><pre>'.fb_escape_html($source)."</pre></td>\n"
         ."              </tr>\n"
         ."            </table>\n"
-        ."          </tr>\n"
-        ."        </td>\n"
+        ."          </td>\n"
+        ."        </tr>\n"
         ."      </table>\n"
         ."    </nobr>\n";
 

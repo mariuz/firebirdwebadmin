@@ -235,3 +235,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) for domain, index, exception, and generator DDL builders, delegating `inc/domains.inc.php`, `inc/indices.inc.php`, and `inc/exceptions.inc.php`.
   - Fixed 5 legacy bugs (`stristr === null` in domain `CHECK`, empty `ADD CHECK` on constraint drop, stray `</a>`/`>`, unquoted index rollback, and `isset` vs `!empty` on rollback `UNIQUE`).
   - Expanded live Playwright E2E coverage for the full Accessories Exception lifecycle (Create → List → Modify → Delete via Twig 3 `acc_exc.html.twig` & `confirm.html.twig`) across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 18 — Role/View/Trigger DDL Consolidation & Live Roles E2E (`v4.12.0`)
+
+- [x] **Extend `SchemaObjectDdl` for Roles, Views & Triggers, Fix UI/PHP 8 Bugs & Add Roles E2E (`v4.12.0`)**
+  - Extended `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) with role, view, and trigger DDL builders & `RDB$TRIGGER_TYPE` bitmask decoders, delegating `inc/roles.inc.php`, `inc/views.inc.php`, and `inc/triggers.inc.php`.
+  - Fixed hidden Create Role modal on empty databases (`templates/panels/usr_role.html.twig`), `sprintf()` `%` crash in `view_definition()`, `get_viewname()` parsing, unescaped `get_opened_view()`/`get_trigger_definition()`, and raw `die()` in `get_trigger_status()`.
+  - Expanded live Playwright E2E coverage for the full Roles Management lifecycle on `/users` (Create via Bootstrap 5 modal → Grant `PUBLIC` → Revoke `PUBLIC` → Drop) across Chromium, Firefox, and WebKit.
