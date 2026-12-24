@@ -226,3 +226,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted `FirebirdWebAdmin\Database\WatchTableHelper` (PHPStan Level 8) from `inc/handle_watchtable.inc.php` (-85 LOC), fixed undefined `$wt['columns']`, HTML-escaped `watchtable_column_options()`, and deleted dead `print_rows_sp()` / `wt_leave_columns()`.
   - Upgraded `actions/upload-artifact` to `v7` in `.github/workflows/playwright.yml` (removing Node.js 20 deprecation annotations).
   - Expanded live Playwright E2E coverage for Watch Table sorting (`watchtable.php?order=ID`) and Twig 3 `showblob.html.twig` text + `HexDumper` hex view across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 17 — SchemaObjectDdl & Live Accessories Lifecycle E2E (`v4.11.0`)
+
+- [x] **Extract `SchemaObjectDdl`, Fix Domain/Index DDL Bugs & Add Accessories E2E (`v4.11.0`)**
+  - Extracted `FirebirdWebAdmin\Database\SchemaObjectDdl` (PHPStan Level 8) for domain, index, exception, and generator DDL builders, delegating `inc/domains.inc.php`, `inc/indices.inc.php`, and `inc/exceptions.inc.php`.
+  - Fixed 5 legacy bugs (`stristr === null` in domain `CHECK`, empty `ADD CHECK` on constraint drop, stray `</a>`/`>`, unquoted index rollback, and `isset` vs `!empty` on rollback `UNIQUE`).
+  - Expanded live Playwright E2E coverage for the full Accessories Exception lifecycle (Create → List → Modify → Delete via Twig 3 `acc_exc.html.twig` & `confirm.html.twig`) across Chromium, Firefox, and WebKit.

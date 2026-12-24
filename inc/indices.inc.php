@@ -13,41 +13,29 @@ function create_index()
 {
     global $dbhandle, $indices, $fb_error, $lsql;
 
-    $dir = fb_sanitize_order_dir($_POST['def_index_dir'] ?? 'ASC');
-    $quoted_name = fb_quote_identifier(trim((string) ($_POST['def_index_name'] ?? '')));
     $table = trim((string) ($_POST['def_index_table'] ?? ''));
-    if ($quoted_name === false || !fb_validate_table_name($table)) {
+    if (!fb_validate_table_name($table)) {
         $fb_error = 'Invalid index or table name';
         return false;
     }
-    $quoted_table = fb_quote_identifier($table);
 
-    $valid_cols = table_columns($table);
-    $raw_segs = array_map('trim', explode(',', (string) ($_POST['def_index_segs'] ?? '')));
-    $quoted_segs = array();
-    foreach ($raw_segs as $seg) {
-        if ($seg === '' || (!empty($valid_cols) && !in_array($seg, $valid_cols, true) && !in_array(strtoupper($seg), $valid_cols, true))) {
-            $fb_error = 'Invalid index column';
-            return false;
-        }
-        $q_seg = fb_quote_identifier(in_array($seg, $valid_cols, true) ? $seg : strtoupper($seg));
-        if ($q_seg === false) {
-            $fb_error = 'Invalid index column';
-            return false;
-        }
-        $quoted_segs[] = $q_seg;
-    }
-    if (empty($quoted_segs)) {
-        $fb_error = 'No index columns specified';
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $raw_segs = explode(',', (string) ($_POST['def_index_segs'] ?? ''));
+    $built = \FirebirdWebAdmin\Database\SchemaObjectDdl::createIndex(
+        (string) ($_POST['def_index_name'] ?? ''),
+        $table,
+        $raw_segs,
+        table_columns($table),
+        (string) ($_POST['def_index_dir'] ?? 'ASC'),
+        isset($_POST['def_index_uniq']),
+        $dialect
+    );
+    if ($built['sql'] === null) {
+        $fb_error = (string) ($built['error'] ?? 'Invalid index definition');
         return false;
     }
 
-    $lsql = 'CREATE ';
-    if (isset($_POST['def_index_uniq'])) {
-        $lsql .= 'UNIQUE ';
-    }
-    $lsql .= $dir.' INDEX '.$quoted_name.' ';
-    $lsql .= 'ON '.$quoted_table.' ('.implode(', ', $quoted_segs).')';
+    $lsql = $built['sql'];
 
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
@@ -113,7 +101,13 @@ function modify_index($iname)
     ||  implode(',', $indices[$iname]['seg']) !=  strtoupper($_POST['def_index_segs'])) {
 
         // drop the old index
-        $lsql = 'DROP INDEX '.$iname;
+        $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+        $dropSql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropIndex((string) $iname, $dialect);
+        if ($dropSql === null) {
+            $fb_error = 'Invalid index name';
+            return false;
+        }
+        $lsql = $dropSql;
         if (DEBUG) {
             add_debug('lsql', __FILE__, __LINE__);
         }
@@ -130,17 +124,23 @@ function modify_index($iname)
 
         // try to recreate the old one
         else {
-            $lsql = 'CREATE ';
-            if (isset($indices[$iname]['uniq'])) {
-                $lsql .= 'UNIQUE ';
-            }
-            $lsql .= $indices[$iname]['dir']." INDEX $iname ON "
-                    .$indices[$iname]['table'].' ('.implode(',', $indices[$iname]['seg']).')';
-            if (DEBUG) {
-                add_debug('lsql', __FILE__, __LINE__);
-            }
-            if (!@fbird_query($dbhandle, $lsql)) {
-                $fb_error = fbird_errmsg();
+            $rebuilt = \FirebirdWebAdmin\Database\SchemaObjectDdl::createIndex(
+                (string) $iname,
+                (string) $indices[$iname]['table'],
+                array_values(array_map('strval', $indices[$iname]['seg'])),
+                array(),
+                (string) $indices[$iname]['dir'],
+                !empty($indices[$iname]['uniq']),
+                $dialect
+            );
+            if ($rebuilt['sql'] !== null) {
+                $lsql = $rebuilt['sql'];
+                if (DEBUG) {
+                    add_debug('lsql', __FILE__, __LINE__);
+                }
+                if (!@fbird_query($dbhandle, $lsql)) {
+                    $fb_error = fbird_errmsg();
+                }
             }
 
             return false;
@@ -157,14 +157,14 @@ function alter_index($iname, $state)
 {
     global $dbhandle, $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier($iname);
-    $safe_state = ($state === 'INACTIVE') ? 'INACTIVE' : 'ACTIVE';
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::alterIndexState((string) $iname, (string) $state, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid index name';
         return false;
     }
 
-    $lsql = "ALTER INDEX $quoted $safe_state";
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }

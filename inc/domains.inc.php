@@ -96,30 +96,14 @@ function create_domain($domdefs)
 {
     global $dbhandle, $lsql, $fb_error;
 
-    $q_name = fb_quote_identifier($domdefs['name'] ?? '');
-    $dtype = build_datatype($domdefs, 'domain');
-    if ($q_name === false || $dtype === '') {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::createDomain(is_array($domdefs) ? $domdefs : array(), $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid domain definition';
         return false;
     }
 
-    $check_str = '';
-    if (!empty($domdefs['check'])) {
-        $check_str = stristr($domdefs['check'], 'VALUE') === null  &&  stristr($domdefs['check'], 'NOT') === false
-            ? ' CHECK (VALUE '.$domdefs['check'].')'
-            : ' CHECK ('.$domdefs['check'].')';
-    }
-
-    $collate_str = '';
-    if (!empty($domdefs['collate']) && fb_is_valid_identifier($domdefs['collate'])) {
-        $collate_str = ' COLLATE '.$domdefs['collate'];
-    }
-
-    $lsql = 'CREATE DOMAIN '.$q_name.' AS '.$dtype
-          .($domdefs['default'] != '' ? ' DEFAULT '.$domdefs['default'] : '')
-          .($domdefs['notnull'] == 'yes' ? ' NOT NULL' : '')
-          .$check_str
-          .$collate_str;
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -139,13 +123,13 @@ function drop_domain($name)
 {
     global $s_domains, $dbhandle, $fb_error;
 
-    $quoted = fb_quote_identifier($name);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $lsql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropDomain((string) $name, $dialect);
+    if ($lsql === null) {
         $fb_error = 'Invalid domain name';
         return;
     }
 
-    $lsql = 'DROP DOMAIN '.$quoted;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -163,44 +147,15 @@ function modify_domain($olddef, $domdef)
 {
     global $dbhandle, $fb_error;
 
-    $q_old = fb_quote_identifier($olddef['name'] ?? '');
-    $q_new = fb_quote_identifier($domdef['name'] ?? '');
-    if ($q_old === false || $q_new === false) {
-        $fb_error = 'Invalid domain name';
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $lsql = \FirebirdWebAdmin\Database\SchemaObjectDdl::alterDomainStatements(
+        is_array($olddef) ? $olddef : array(),
+        is_array($domdef) ? $domdef : array(),
+        $dialect
+    );
+    if ($lsql === null) {
+        $fb_error = 'Invalid domain definition';
         return false;
-    }
-
-    $lsql = array();
-
-    if ($domdef['name'] != $olddef['name']) {
-        $lsql[] = 'ALTER DOMAIN '.$q_old.' TO '.$q_new;
-    }
-
-    if (datatype_is_modified($olddef, $domdef)) {
-        $dtype = build_datatype($domdef);
-        if ($dtype === '') {
-            $fb_error = 'Invalid domain datatype';
-            return false;
-        }
-        $lsql[] = 'ALTER DOMAIN '.$q_new.' TYPE '.$dtype;
-    }
-
-    if (isset($olddef['default'])  &&  $olddef['default'] != ''  &&  $domdef['default'] == '') {
-        $lsql[] = 'ALTER DOMAIN '.$q_new.' DROP DEFAULT';
-    }
-
-    if (isset($olddef['default'])
-    &&  $domdef['default'] != ''  &&  $olddef['default'] != $domdef['default']) {
-        $lsql[] = 'ALTER DOMAIN '.$q_new.' SET DEFAULT '.$domdef['default'];
-    }
-
-    if ((isset($olddef['check'])  && !empty($olddef['check']))
-    &&  (empty($domdef['check'])  ||  $olddef['check'] != $domdef['check'])) {
-        $lsql[] = 'ALTER DOMAIN '.$q_new.' DROP CONSTRAINT';
-    }
-
-    if (isset($olddef['check'])  &&  $olddef['check'] != $domdef['check']) {
-        $lsql[] = 'ALTER DOMAIN '.$q_new.' ADD CHECK '.$domdef['check'];
     }
 
     foreach ($lsql as $sql) {
@@ -208,7 +163,7 @@ function modify_domain($olddef, $domdef)
             add_debug($sql, __FILE__, __LINE__);
         }
         if (!@fbird_query($dbhandle, $sql)) {
-            $fb_error = fbird_errmsg()."<br>\n>";
+            $fb_error = fbird_errmsg();
 
             return false;
         }
@@ -227,7 +182,7 @@ function get_domain_table($domains)
     $html = "<table class=\"table table-bordered table-hover\">\n"
            ."  <tr align=\"left\">\n"
            .'    <th class="detail">'.$acc_strings['Name']."</th>\n"
-           .'    <th class="detail">'.$acc_strings['Type']."</a></th>\n"
+           .'    <th class="detail">'.$acc_strings['Type']."</th>\n"
            .'    <th class="detail">'.$acc_strings['Charset']."</th>\n"
            .'    <th class="detail">'.$acc_strings['Collate']."</th>\n"
            .'    <th class="detail">'.$acc_strings['Subtype']."</th>\n"

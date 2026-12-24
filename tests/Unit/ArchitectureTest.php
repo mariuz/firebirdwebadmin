@@ -20,6 +20,7 @@ use FirebirdWebAdmin\Database\FirebirdConnection;
 use FirebirdWebAdmin\Database\FirebirdMetadata;
 use FirebirdWebAdmin\Database\IsqlRunner;
 use FirebirdWebAdmin\Database\RowCrud;
+use FirebirdWebAdmin\Database\SchemaObjectDdl;
 use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Database\TableSchemaFilter;
 use FirebirdWebAdmin\Database\WatchTableHelper;
@@ -660,5 +661,63 @@ class ArchitectureTest extends TestCase
         $this->assertSame(['LABEL', 'ID'], $pkAdded['columns']);
         $pkPresent = WatchTableHelper::ensurePrimaryKeyColumns($fields, ['ID', 'LABEL']);
         $this->assertFalse($pkPresent['added']);
+    }
+
+    public function testSchemaObjectDdl(): void
+    {
+        // Domain CREATE with CHECK auto-prefixing VALUE (regression fix for stristr === null bug)
+        $domSql = SchemaObjectDdl::createDomain([
+            'name' => 'D_POS_INT',
+            'type' => 'INTEGER',
+            'default' => '1',
+            'notnull' => 'yes',
+            'check' => '> 0',
+            'collate' => '',
+        ], 3);
+        $this->assertSame('CREATE DOMAIN "D_POS_INT" AS INTEGER DEFAULT 1 NOT NULL CHECK (VALUE > 0)', $domSql);
+
+        // Domain CREATE preserving explicit VALUE clause and valid COLLATE
+        $domStr = SchemaObjectDdl::createDomain([
+            'name' => 'D_CODE',
+            'type' => 'VARCHAR',
+            'size' => 10,
+            'charset' => 'UTF8',
+            'collate' => 'UNICODE_CI',
+            'default' => '',
+            'notnull' => '',
+            'check' => 'VALUE IN (\'A\', \'B\')',
+        ], 3);
+        $this->assertSame("CREATE DOMAIN \"D_CODE\" AS VARCHAR (10) CHARACTER SET UTF8 CHECK (VALUE IN ('A', 'B')) COLLATE UNICODE_CI", $domStr);
+
+        // Domain ALTER: dropping check must NOT emit invalid "ADD CHECK " (regression fix)
+        $alterStmts = SchemaObjectDdl::alterDomainStatements(
+            ['name' => 'D_OLD', 'type' => 'INTEGER', 'default' => '0', 'check' => '(VALUE > 0)'],
+            ['name' => 'D_NEW', 'type' => 'BIGINT', 'default' => '', 'check' => ''],
+            3
+        );
+        $this->assertSame([
+            'ALTER DOMAIN "D_OLD" TO "D_NEW"',
+            'ALTER DOMAIN "D_NEW" TYPE BIGINT',
+            'ALTER DOMAIN "D_NEW" DROP DEFAULT',
+            'ALTER DOMAIN "D_NEW" DROP CONSTRAINT',
+        ], $alterStmts);
+        $this->assertSame('DROP DOMAIN "D_NEW"', SchemaObjectDdl::dropDomain('D_NEW', 3));
+
+        // Index DDL with validated columns & direction
+        $idxBuilt = SchemaObjectDdl::createIndex('IDX_NAME', 'USERS', ['name', 'id'], ['ID', 'NAME'], 'desc', true, 3);
+        $this->assertNull($idxBuilt['error']);
+        $this->assertSame('CREATE UNIQUE DESC INDEX "IDX_NAME" ON "USERS" ("NAME", "ID")', $idxBuilt['sql']);
+        $idxBad = SchemaObjectDdl::createIndex('IDX_BAD', 'USERS', ['NONEXISTENT'], ['ID', 'NAME'], 'ASC', false, 3);
+        $this->assertNull($idxBad['sql']);
+        $this->assertSame('Invalid index column', $idxBad['error']);
+        $this->assertSame('ALTER INDEX "IDX_NAME" INACTIVE', SchemaObjectDdl::alterIndexState('IDX_NAME', 'INACTIVE', 3));
+        $this->assertSame('DROP INDEX "IDX_NAME"', SchemaObjectDdl::dropIndex('IDX_NAME', 3));
+
+        // Exception & Generator DDL
+        $this->assertSame("CREATE EXCEPTION \"E_FAIL\" 'Can''t save'", SchemaObjectDdl::createException('E_FAIL', "Can't save", 3));
+        $this->assertSame("ALTER EXCEPTION \"E_FAIL\" 'Updated'", SchemaObjectDdl::alterException('E_FAIL', 'Updated', 3));
+        $this->assertSame('DROP EXCEPTION "E_FAIL"', SchemaObjectDdl::dropException('E_FAIL', 3));
+        $this->assertSame(['CREATE GENERATOR "GEN_ID"', 'SET GENERATOR "GEN_ID" TO 100'], SchemaObjectDdl::createGenerator('GEN_ID', 100, 3));
+        $this->assertSame('DROP GENERATOR "GEN_ID"', SchemaObjectDdl::dropGenerator('GEN_ID', 3));
     }
 }

@@ -87,13 +87,18 @@ function create_exception($exception_defs)
 {
     global $dbhandle, $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier($exception_defs['name']);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::createException(
+        (string) ($exception_defs['name'] ?? ''),
+        (string) ($exception_defs['msg'] ?? ''),
+        $dialect
+    );
+    if ($sql === null) {
         $fb_error = 'Invalid exception name';
         return false;
     }
 
-    $lsql = 'CREATE EXCEPTION ' . $quoted . " '" . fb_escape_string($exception_defs['msg']) . "'";
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -106,19 +111,24 @@ function create_exception($exception_defs)
 }
 
 //
-// create an exception from the definitions in $exception_defs
+// modify an exception from the definitions in $exception_defs
 //
 function modify_exception($exception_defs)
 {
     global $dbhandle, $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier($exception_defs['name']);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::alterException(
+        (string) ($exception_defs['name'] ?? ''),
+        (string) ($exception_defs['msg'] ?? ''),
+        $dialect
+    );
+    if ($sql === null) {
         $fb_error = 'Invalid exception name';
         return false;
     }
 
-    $lsql = 'ALTER EXCEPTION ' . $quoted . " '" . fb_escape_string($exception_defs['msg']) . "'";
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }
@@ -131,20 +141,21 @@ function modify_exception($exception_defs)
 }
 
 //
-// drop the user defined function $name off the database
+// drop the exception $name off the database
 //
 function drop_exception($name)
 {
     global $s_exceptions, $dbhandle;
     global $fb_error, $lsql;
 
-    $quoted = fb_quote_identifier($name);
-    if ($quoted === false) {
+    $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
+    $sql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropException((string) $name, $dialect);
+    if ($sql === null) {
         $fb_error = 'Invalid exception name';
         return false;
     }
 
-    $lsql = 'DROP EXCEPTION ' . $quoted;
+    $lsql = $sql;
     if (DEBUG) {
         add_debug('lsql', __FILE__, __LINE__);
     }

@@ -343,6 +343,34 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(page.locator('body')).not.toContainText('Updated Twig 3');
 
+    // Verify live Accessories Exception lifecycle (Create -> List -> Modify -> Delete via Twig 3 acc_exc & SchemaObjectDdl)
+    const excName = `E2E_EXC_${testInfo.project.name.toUpperCase()}`;
+    await page.goto('/accessories');
+    await page.goto('/toggle_fold_panel.php?p=6&d=open');
+    await page.locator('input[name="acc_exc_create"]').click();
+    await expect(page.locator('form[name="create_exc_form"]')).toBeVisible();
+    await page.locator('input[name="def_exc_name"]').fill(excName);
+    await page.locator('input[name="def_exc_msg"]').fill('Initial Firebird Exception');
+    await page.locator('input[name="acc_exc_create_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).toContainText(excName);
+    await expect(page.locator('body')).toContainText('Initial Firebird Exception');
+
+    await page.locator('select[name="acc_exc_mod_name"]').selectOption(excName);
+    await page.locator('input[name="acc_exc_mod"]').click();
+    await expect(page.locator('form[name="modify_exc_form"]')).toBeVisible();
+    await page.locator('input[name="def_exc_msg"]').fill('Updated Firebird Exception');
+    await page.locator('input[name="acc_exc_mod_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).toContainText('Updated Firebird Exception');
+
+    await page.locator('select[name="acc_exc_del_name"]').selectOption(excName);
+    await page.locator('input[name="acc_exc_del"]').click();
+    await expect(page.locator('form[name="confirm_exc"]')).toBeVisible();
+    await page.locator('form[name="confirm_exc"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator('body')).not.toContainText('Updated Firebird Exception');
+
     // Clean up test table
     await page.goto('/sql');
     await page.evaluate((tbl) => {

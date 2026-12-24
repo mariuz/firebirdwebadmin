@@ -1,5 +1,15 @@
 # ChangeLog
 
+## Version 4.11.0 (24.12.2026)
+
+* [architecture:] Extracted `FirebirdWebAdmin\Database\SchemaObjectDdl` (pure Firebird DDL builders for domains, indices, exceptions, and generators from `inc/domains.inc.php`, `inc/indices.inc.php`, and `inc/exceptions.inc.php`), analyzed at PHPStan Level 8.
+* [bugfix:] Fixed 5 legacy DDL & markup bugs across domain/index helpers:
+  * `create_domain()` checked `stristr(...) === null` (which was always `false`), preventing automatic `VALUE` prefixing in `CHECK` constraints.
+  * `modify_domain()` emitted invalid `ALTER DOMAIN ... ADD CHECK ` when dropping an existing check constraint, and appended a stray `>` to `$fb_error`.
+  * `get_domain_table()` had a stray closing `</a>` inside the Type table header.
+  * `modify_index()` used unquoted identifiers on drop/rollback and `isset($indices[$iname]['uniq'])` instead of `!empty(...)` (forcing non-unique indices to recreate as `UNIQUE` on rollback).
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for the full **Accessories Exception lifecycle** (`CREATE EXCEPTION` → list → `ALTER EXCEPTION` → `DROP EXCEPTION` via Twig 3 `acc_exc.html.twig` & `confirm.html.twig`); added `SchemaObjectDdl` unit tests in `ArchitectureTest`.
+
 ## Version 4.10.0 (24.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\WatchTableHelper` (column selection, BLOB defaults, key `WHERE` clause building, paginated `SELECT ... ROWS` query construction, pagination math, and primary-key enforcement from `inc/handle_watchtable.inc.php`, -85 LOC), analyzed at PHPStan Level 8.
