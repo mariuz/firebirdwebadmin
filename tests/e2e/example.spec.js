@@ -373,7 +373,7 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
 
     // Verify live Roles lifecycle on /users (Create via Bootstrap 5 modal -> Grant PUBLIC -> Revoke PUBLIC -> Delete)
     const roleName = `E2E_ROLE_${testInfo.project.name.toUpperCase()}`;
-    const roleRow = page.locator('tr', { has: page.locator(`input[name="usr_role_dname"][value="${roleName}"]`) });
+    const roleRow = page.locator(`input[name="usr_role_dname"][value="${roleName}"]`).locator('xpath=ancestor::tr[1]');
     await page.goto('/users');
     await page.goto('/toggle_fold_panel.php?p=1&d=open');
     await page.locator('button[data-bs-target="#createRoleModal"]').click();
