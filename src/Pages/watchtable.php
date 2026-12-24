@@ -55,7 +55,7 @@ $no_session_referer = true;
 require './inc/script_start.inc.php';
 require_once './inc/array_functions.inc.php';
 
-if ($s_connected) {
+if ($s_connected && empty($dbhandle)) {
     $dbhandle = db_connect()
          or fb_error();
 }
@@ -65,32 +65,26 @@ if ($s_connected && !empty($s_wt['table']) && fb_validate_table_name($s_wt['tabl
 
     // handle the paging navigation
     if (isset($_GET['go'])) {
-        switch ($_GET['go']) {
-            case 'start' :
-                $s_wt['start'] = 1;
-                break;
-            case 'prev' :
-                $s_wt['start'] = max(1, (int) $s_wt['start'] - (int) $s_wt['rows']);
-                break;
-            case 'next' :
-                $s_wt['start'] = max(1, (int) $s_wt['start'] + (int) $s_wt['rows']);
-                break;
-            default :
-                $s_wt['start'] = max(1, (int) $_GET['go']);
-        }
+        $s_wt['start'] = \FirebirdWebAdmin\Database\WatchTableHelper::applyNavigation(
+            (int) $s_wt['start'],
+            (int) $s_wt['rows'],
+            (string) $_GET['go']
+        );
     }
 
     // ordering by the column headlines
     elseif (isset($_GET['order'])) {
-        $req_order = $_GET['order'];
-        if (in_array($req_order, $wt_columns, true)) {
-            if ($s_wt['order'] == $req_order) {
-                $s_wt['direction'] = ($s_wt['direction'] == 'ASC') ? 'DESC' : 'ASC';
-            } else {
-                $s_wt['order'] = $req_order;
-                $s_wt['direction'] = 'ASC';
-            }
-            $s_wt['start'] = 1;
+        $sorted = \FirebirdWebAdmin\Database\WatchTableHelper::toggleSort(
+            (string) ($s_wt['order'] ?? ''),
+            (string) ($s_wt['direction'] ?? 'ASC'),
+            (string) $_GET['order'],
+            $wt_columns,
+            (int) $s_wt['start']
+        );
+        if ($sorted['changed']) {
+            $s_wt['order'] = $sorted['order'];
+            $s_wt['direction'] = $sorted['direction'];
+            $s_wt['start'] = $sorted['start'];
         }
     }
 

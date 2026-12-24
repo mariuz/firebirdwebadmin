@@ -316,6 +316,29 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(page.locator('select[name="tb_modify_dname"]')).not.toContainText('EXTRA_COL');
     await page.locator('input[name="tb_modify_ready"]').click();
 
+    // Verify live 2-step Create Table UI (tb_create + checkColConstraint JS + TableAlterDdl) & Delete Table (tb_delete)
+    const uiTableName = `E2E_UI_${testInfo.project.name.toUpperCase()}`;
+    await page.goto('/toggle_fold_panel.php?p=1&d=open');
+    await page.locator('input[name="tb_create_table"]').fill(uiTableName);
+    await page.locator('input[name="tb_create_num"]').fill('1');
+    await page.locator('form[name="tb_create_form"] input[name="tb_create_doit"]').click();
+    await expect(page.locator('form[name="tb_create_col_form"]')).toBeVisible();
+    await page.locator('input[name="cd_def_name0"]').fill('ID');
+    await page.locator('select[name="cd_def_type0"]').selectOption('INTEGER');
+    await page.locator('input[name="cd_def_primary0"]').check();
+    await expect(page.locator('input[name="cd_def_notnull0"]')).toBeChecked();
+    await page.locator('form[name="tb_create_col_form"] input[name="tb_create_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator(`#t_${uiTableName}`)).toBeVisible();
+
+    await page.goto('/toggle_fold_panel.php?p=3&d=open');
+    await page.locator('select[name="tb_delete_name"]').selectOption(uiTableName);
+    await page.locator('input[name="tb_delete_doit"]').click();
+    await expect(page.locator('form[name="confirm_table"]')).toBeVisible();
+    await page.locator('form[name="confirm_table"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(page.locator(`#t_${uiTableName}`)).toHaveCount(0);
+
     // Insert a row via /data Enter Data (dt_enter.html.twig + Twig 3 data_form.html.twig + RowCrud)
     await page.goto('/data');
     await page.locator('select[name="dt_enter_name"]').selectOption(tableName);
@@ -370,6 +393,12 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await page.locator('input[name="dt_import_doit"]').click();
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(page.locator('#watchtable')).toContainText('Imported CSV Row');
+
+    // Verify Watch Table sort direction toggle (ASC -> DESC -> ASC via WatchTableHelper::toggleSort)
+    await page.locator('#watchtable thead a[href*="watchtable.php?order=ID"]').click();
+    await expect(page.locator('#watchtable thead')).toContainText('ID *');
+    await page.locator('#watchtable thead a[href*="watchtable.php?order=ID"]').click();
+    await expect(page.locator('#watchtable thead')).toContainText('* ID');
 
     // Edit the row via Watch Table -> Twig 3 dt_edit + data_form.html.twig + RowCrud::buildUpdateStatement
     await page.locator('a[href*="watchtable.php?edit="]').first().click();

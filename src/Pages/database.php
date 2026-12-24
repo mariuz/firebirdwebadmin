@@ -45,25 +45,7 @@ if (isset($_POST['db_login_doit'])) {
         fbird_close($dbhandle);
     }
     $prev_login = $s_login;
-    $login_attempt = $s_login;
-    $login_attempt['database'] = $_POST['db_login_database'];
-    $login_attempt['user'] = strtoupper($_POST['db_login_user']);
-    $login_attempt['host'] = $_POST['db_login_host'];
-
-    // don't overwrite password if submitted empty or only stars
-    $pw = $_POST['db_login_password'];
-    if ($pw !== '' && strspn($pw, '*') != strlen($pw)) {
-        $login_attempt['password'] = $pw;
-    }
-
-    $login_attempt['role'] = !empty($_POST['db_login_role'])  ? $_POST['db_login_role']  : '';
-    $login_attempt['cache'] = !empty($_POST['db_login_cache']) ? $_POST['db_login_cache'] : '';
-    if ($login_attempt['cache'] != null  &&  $login_attempt['cache'] < 10) {
-        $login_attempt['cache'] = 10;
-    }
-    $login_attempt['charset'] = !empty($_POST['db_login_charset']) ? $_POST['db_login_charset'] : '';
-    $login_attempt['dialect'] = !empty($_POST['db_login_dialect']) ? $_POST['db_login_dialect'] : '';
-    $login_attempt['server'] = !empty($_POST['db_login_server'])  ? $_POST['db_login_server']  : '';
+    $login_attempt = \FirebirdWebAdmin\Database\DatabaseDdl::parseLoginAttempt($s_login, $_POST);
 
     if ($login_attempt['database'] == '') {
         $error = $ERRORS['NO_DB_SELECTED'];
@@ -147,40 +129,27 @@ if (have_panel_permissions($s_login['user'], 'db_create')
     // build a sql statement from the values
     // we received from the db_create_form
     if (empty($error)) {
-        if (preg_match('/[\r\n\0;]/', $s_create_db) || preg_match('/[\r\n\0;]/', $s_create_host)
-            || preg_match('/[\r\n\0;]/', $s_create_user) || preg_match('/[\r\n\0]/', $s_create_pw)
-        ) {
-            $error = 'Invalid characters in database creation parameters.';
+        $builtDb = \FirebirdWebAdmin\Database\DatabaseDdl::buildCreateDatabase(
+            (string) $s_create_db,
+            (string) $s_create_host,
+            (string) $s_create_user,
+            (string) $s_create_pw,
+            (int) $s_create_pagesize,
+            (string) $s_create_charset,
+            array_values(array_map('intval', $pagesizes)),
+            get_preset_charsets(SERVER_FAMILY, SERVER_VERSION)
+        );
+        if ($builtDb['error'] !== null) {
+            $error = $builtDb['error'];
         } else {
-            $db_str = (!empty($s_create_host)) ? $s_create_host.':'.$s_create_db : $s_create_db;
-
-            $sql = "CREATE DATABASE '".fb_escape_string($db_str)."'";
-            if (strlen($s_create_user) > 0) {
-                $sql .= " USER '".fb_escape_string($s_create_user)."'";
-                if (strlen($s_create_pw) > 0) {
-                    $sql .= " PASSWORD '".fb_escape_string($s_create_pw)."'";
-                }
-            }
-            $pagesize = (int) $s_create_pagesize;
-            if (in_array($pagesize, $pagesizes, true) && $pagesize != 4096) {
-                //  4096 is the default page size
-                $sql .= ' PAGE_SIZE = '.$pagesize;
-            }
-
-            $allowed_charsets = get_preset_charsets(SERVER_FAMILY, SERVER_VERSION);
-            if ($s_create_charset != 'NONE' && in_array($s_create_charset, $allowed_charsets, true)) {
-                // NONE is the default character set
-                $sql .= ' DEFAULT CHARACTER SET '.$s_create_charset;
-            }
-
-            $sql .= ';';
+            $sql = (string) $builtDb['sql'];
             list($binary_output, $binary_error) = isql_execute($sql);
         }
 
         if (!empty($error)) {
             // validation error already set
         } elseif (empty($binary_error)  &&  !is_file($s_create_db)) {
-            $error = sprintf($ERRORS['CREATE_DB_FAILED'], $s_create_db);
+            $error = sprintf($ERRORS['CREATE_DB_FAILED'], htmlspecialchars((string) $s_create_db, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
         } else { // connect the new created database
 
             $s_login['charset'] = $s_create_charset;
@@ -192,7 +161,7 @@ if (have_panel_permissions($s_login['user'], 'db_create')
                 $s_connected = true;
                 remove_edit_panels();
                 cleanup_session();
-                $message = sprintf($MESSAGES['CREATE_DB_SUCCESS'], $s_create_db);
+                $message = sprintf($MESSAGES['CREATE_DB_SUCCESS'], htmlspecialchars((string) $s_create_db, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
             } else {
                 $fb_error = fbird_errmsg();
             }
@@ -329,28 +298,14 @@ if (have_panel_permissions($s_login['user'], 'db_systable', true)) {
 //
 // determine the accessible databases for the login panel
 //
-$dbfiles = array();
-if (isset($ALLOWED_FILES) && is_array($ALLOWED_FILES) && count($ALLOWED_FILES) > 0) {
-    foreach ($ALLOWED_FILES as $file) {
-        if ((strpos($file, '/') === false  &&  strpos($file, '\\') === false)  ||
-            is_file($file)) {
-            $dbfiles[] = $file;
-        }
-    }
-} elseif (isset($ALLOWED_DIRS) && is_array($ALLOWED_DIRS) &&  count($ALLOWED_DIRS) > 0) {
-    foreach ($ALLOWED_DIRS as $dir) {
-        if (!@is_readable($dir)) {
-            $warning .= sprintf($WARNINGS['CAN_NOT_ACCESS_DIR'], $dir);
-        } else {
-            $dirhandle = opendir($dir);
-            while ($filename = readdir($dirhandle)) {
-                    $dbfiles[] = $dir.$filename;
-            }
-            closedir($dirhandle);
-        }
-    }
+$discovered = \FirebirdWebAdmin\Database\DatabaseDdl::discoverDatabaseFiles(
+    isset($ALLOWED_FILES) && is_array($ALLOWED_FILES) ? array_values(array_map('strval', $ALLOWED_FILES)) : array(),
+    isset($ALLOWED_DIRS) && is_array($ALLOWED_DIRS) ? array_values(array_map('strval', $ALLOWED_DIRS)) : array()
+);
+$dbfiles = $discovered['files'];
+foreach ($discovered['unreadableDirs'] as $unreadableDir) {
+    $warning .= sprintf($WARNINGS['CAN_NOT_ACCESS_DIR'], htmlspecialchars($unreadableDir, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'));
 }
-sort($dbfiles);
 
 //
 // print out all the panels

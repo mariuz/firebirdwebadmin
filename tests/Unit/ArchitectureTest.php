@@ -15,6 +15,7 @@ use FirebirdWebAdmin\Database\Charset;
 use FirebirdWebAdmin\Database\ColumnDiff;
 use FirebirdWebAdmin\Database\CsvImportPlanner;
 use FirebirdWebAdmin\Database\CsvSanitizer;
+use FirebirdWebAdmin\Database\DatabaseDdl;
 use FirebirdWebAdmin\Database\DdlBuilder;
 use FirebirdWebAdmin\Database\ExportConfig;
 use FirebirdWebAdmin\Database\ExportFormatter;
@@ -960,5 +961,66 @@ class ArchitectureTest extends TestCase
         // RedirectValidator preserves safe relative .php#fragment targets (e.g. sql_export -> data.php#dt_export)
         $this->assertSame('data.php#dt_export', RedirectValidator::safeTarget('data.php#dt_export'));
         $this->assertSame('database.php', RedirectValidator::safeTarget('data.php#bad space'));
+    }
+
+    public function testDatabaseDdlAndWatchTableNavigation(): void
+    {
+        // parseLoginAttempt preserves masked password and clamps cache < 10
+        $login = DatabaseDdl::parseLoginAttempt(
+            ['password' => 'secret123'],
+            [
+                'db_login_database' => '/db/test.fdb',
+                'db_login_user' => 'sysdba',
+                'db_login_host' => 'localhost',
+                'db_login_password' => '*********',
+                'db_login_cache' => '3',
+                'db_login_dialect' => '3',
+            ]
+        );
+        $this->assertSame('SYSDBA', $login['user']);
+        $this->assertSame('secret123', $login['password']);
+        $this->assertSame(10, $login['cache']);
+
+        // buildCreateDatabase validates control chars & builds CREATE DATABASE SQL
+        $dbBuilt = DatabaseDdl::buildCreateDatabase('/db/new.fdb', 'localhost', 'SYSDBA', "p'w", 8192, 'UTF8', [4096, 8192], ['UTF8', 'NONE']);
+        $this->assertNull($dbBuilt['error']);
+        $this->assertSame(
+            "CREATE DATABASE 'localhost:/db/new.fdb' USER 'SYSDBA' PASSWORD 'p''w' PAGE_SIZE = 8192 DEFAULT CHARACTER SET UTF8;",
+            $dbBuilt['sql']
+        );
+        $dbBad = DatabaseDdl::buildCreateDatabase("/db/bad;drop.fdb", '', 'SYSDBA', 'pw', 4096, 'NONE', [4096], ['NONE']);
+        $this->assertNull($dbBad['sql']);
+        $this->assertNotNull($dbBad['error']);
+
+        // discoverDatabaseFiles filters dot-entries and subdirectories
+        $tmpDir = sys_get_temp_dir() . '/fbwa_dbscan_' . bin2hex(random_bytes(4));
+        mkdir($tmpDir . '/subdir', 0700, true);
+        file_put_contents($tmpDir . '/b.fdb', '');
+        file_put_contents($tmpDir . '/a.fdb', '');
+        try {
+            $found = DatabaseDdl::discoverDatabaseFiles([], [$tmpDir, $tmpDir . '/does_not_exist']);
+            $this->assertSame([$tmpDir . '/a.fdb', $tmpDir . '/b.fdb'], $found['files']);
+            $this->assertSame([$tmpDir . '/does_not_exist'], $found['unreadableDirs']);
+        } finally {
+            @unlink($tmpDir . '/a.fdb');
+            @unlink($tmpDir . '/b.fdb');
+            @rmdir($tmpDir . '/subdir');
+            @rmdir($tmpDir);
+        }
+
+        // WatchTableHelper navigation & sort toggling
+        $this->assertSame(1, WatchTableHelper::applyNavigation(21, 10, 'start'));
+        $this->assertSame(11, WatchTableHelper::applyNavigation(21, 10, 'prev'));
+        $this->assertSame(1, WatchTableHelper::applyNavigation(5, 10, 'prev'));
+        $this->assertSame(31, WatchTableHelper::applyNavigation(21, 10, 'next'));
+        $this->assertSame(41, WatchTableHelper::applyNavigation(1, 10, '41'));
+
+        $s1 = WatchTableHelper::toggleSort('', 'ASC', 'ID', ['ID', 'LABEL'], 21);
+        $this->assertSame(['order' => 'ID', 'direction' => 'ASC', 'start' => 1, 'changed' => true], $s1);
+        $s2 = WatchTableHelper::toggleSort('ID', 'ASC', 'ID', ['ID', 'LABEL'], 1);
+        $this->assertSame(['order' => 'ID', 'direction' => 'DESC', 'start' => 1, 'changed' => true], $s2);
+        $sBad = WatchTableHelper::toggleSort('ID', 'ASC', 'NOPE', ['ID', 'LABEL'], 11);
+        $this->assertFalse($sBad['changed']);
+        $this->assertSame(11, $sBad['start']);
     }
 }

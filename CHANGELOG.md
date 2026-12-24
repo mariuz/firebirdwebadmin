@@ -1,5 +1,14 @@
 # ChangeLog
 
+## Version 4.17.0 (24.12.2026)
+
+* [architecture:] Extracted `FirebirdWebAdmin\Database\DatabaseDdl` (login form parsing with masked-password preservation & cache clamping, `CREATE DATABASE` SQL building with control-character validation, and safe `$ALLOWED_FILES`/`$ALLOWED_DIRS` discovery from `src/Pages/database.php`) and extended `FirebirdWebAdmin\Database\WatchTableHelper` with `applyNavigation()` and `toggleSort()` (delegated from `src/Pages/watchtable.php`), both analyzed at PHPStan Level 8.
+* [bugfix:] Fixed 4 legacy bugs across database, watchtable, and image blob endpoints:
+  * Fixed `$ALLOWED_DIRS` directory scanning in `src/Pages/database.php` including `.`, `..`, and subdirectories in `$dbfiles`, and HTML-escaped `$s_create_db` and unreadable directory names in status banners.
+  * Removed redundant duplicate `db_connect()` call in `src/Pages/watchtable.php` (which leaked the connection already opened by `inc/script_start.inc.php`).
+  * Converted all 400/415 error paths in `src/Pages/showimage.php` from raw `die()` to clean PSR-7 responses under Slim 4 and closed `$dbhandle` via `FirebirdConnection::close()`.
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **live 2-step Create Table UI (`tb_create` + `checkColConstraint` auto-checking `NotNull` + `TableAlterDdl`) & Delete Table (`tb_delete` + `confirm_table`)** on `/tables` and **Watch Table sort direction toggle (`ASC` → `DESC` → `ASC`)**; added `testDatabaseDdlAndWatchTableNavigation()` in `ArchitectureTest`.
+
 ## Version 4.16.0 (24.12.2026)
 
 * [architecture:] Extracted two more typed PSR-4 services analyzed at PHPStan Level 8:

@@ -280,3 +280,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted `FirebirdWebAdmin\Database\CsvImportPlanner` and `FirebirdWebAdmin\View\SqlResultFormatter` (PHPStan Level 8) from `src/Pages/data.php` and `src/Pages/sql.php`.
   - Fixed `RedirectValidator::safeTarget()` rejecting `data.php#dt_export` fragments and partial `$s_export` hydration in `data.php`, misaligned CSV import BLOB/nullable column indices, `empty('0')` on `dt_enter` VARCHAR inserts, unguarded `$_FILES['sql_file']`, raw `exit()` 403 under Slim 4, and added `COMPOSER_AUTH` in `.github/workflows/phpunit.yml`.
   - Expanded live Playwright E2E coverage for live CSV Import (`dt_import` + text BLOB) and `sql_output` Export redirect (`sql_export_0` → `dt_export`) across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 23 — DatabaseDdl, WatchTable Navigation, showimage PSR-7 & Create Table UI E2E (`v4.17.0`)
+
+- [x] **Extract `DatabaseDdl`, Harden `watchtable`/`showimage` & Add Create/Delete Table UI E2E (`v4.17.0`)**
+  - Extracted `FirebirdWebAdmin\Database\DatabaseDdl` and added `WatchTableHelper::applyNavigation()` / `toggleSort()` (PHPStan Level 8), delegating `src/Pages/database.php` and `src/Pages/watchtable.php`.
+  - Fixed `$ALLOWED_DIRS` listing `.`/`..`/subdirs, removed redundant `db_connect()` leak in `watchtable.php`, and converted `showimage.php` 400/415 responses to clean PSR-7 responses with proper connection cleanup.
+  - Expanded live Playwright E2E coverage for 2-step Create Table UI (`tb_create` + `checkColConstraint`), Delete Table (`tb_delete`), and Watch Table sort direction toggling across Chromium, Firefox, and WebKit.

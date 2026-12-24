@@ -264,4 +264,50 @@ final class WatchTableHelper
             'added' => $added,
         ];
     }
+
+    /**
+     * Compute the new 1-indexed start offset for Watch Table paging navigation.
+     */
+    public static function applyNavigation(int $currentStart, int $rowsPerPage, string $go): int
+    {
+        $safeRows = max(1, $rowsPerPage);
+
+        return match ($go) {
+            'start' => 1,
+            'prev' => max(1, $currentStart - $safeRows),
+            'next' => max(1, $currentStart + $safeRows),
+            default => max(1, (int) $go),
+        };
+    }
+
+    /**
+     * Compute updated Watch Table sort state when a column header link is clicked.
+     *
+     * @param list<string> $validCols
+     * @return array{order: string, direction: string, start: int, changed: bool}
+     */
+    public static function toggleSort(string $currentOrder, string $currentDir, string $requestedCol, array $validCols, int $currentStart): array
+    {
+        if (!in_array($requestedCol, $validCols, true)) {
+            return [
+                'order' => $currentOrder,
+                'direction' => $currentDir,
+                'start' => $currentStart,
+                'changed' => false,
+            ];
+        }
+
+        if ($currentOrder === $requestedCol) {
+            $nextDir = strtoupper($currentDir) === 'ASC' ? 'DESC' : 'ASC';
+        } else {
+            $nextDir = 'ASC';
+        }
+
+        return [
+            'order' => $requestedCol,
+            'direction' => $nextDir,
+            'start' => 1,
+            'changed' => true,
+        ];
+    }
 }

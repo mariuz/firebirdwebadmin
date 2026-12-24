@@ -44,26 +44,38 @@ if (!defined('SERVER_VERSION')) {
 $dbhandle = db_connect()
      or fb_error();
 
-$table = isset($_GET['table']) ? trim($_GET['table']) : '';
-$col = isset($_GET['col']) ? trim($_GET['col']) : '';
-$where = isset($_GET['where']) ? trim($_GET['where']) : '';
+$table = isset($_GET['table']) ? trim((string) $_GET['table']) : '';
+$col = isset($_GET['col']) ? trim((string) $_GET['col']) : '';
+$where = isset($_GET['where']) ? trim((string) $_GET['where']) : '';
+
+$abortImage = static function (int $status, string $msg) use ($dbhandle): void {
+    \FirebirdWebAdmin\Database\FirebirdConnection::close($dbhandle);
+    if (!empty($GLOBALS['fbwa_slim_request'])) {
+        $GLOBALS['fbwa_status_code'] = $status;
+        $GLOBALS['fbwa_content_type'] = 'text/plain; charset=UTF-8';
+        echo $msg;
+        return;
+    }
+    http_response_code($status);
+    die($msg);
+};
 
 $system_tables = get_system_tables(SERVER_FAMILY, SERVER_VERSION);
 if (!fb_validate_table_name($table) && !in_array($table, $system_tables, true)) {
-    http_response_code(400);
-    die('Invalid table name');
+    $abortImage(400, 'Invalid table name');
+    return;
 }
 
 $allowed_cols = isset($s_fields[$table]) ? table_columns($table) : get_table_fields($table);
 if (!in_array($col, $allowed_cols, true)) {
-    http_response_code(400);
-    die('Invalid column name');
+    $abortImage(400, 'Invalid column name');
+    return;
 }
 
 $parsed_where = fb_parse_simple_where($where, $allowed_cols);
 if ($parsed_where === false) {
-    http_response_code(400);
-    die('Invalid WHERE clause');
+    $abortImage(400, 'Invalid WHERE clause');
+    return;
 }
 
 $blob_type = isset($s_wt['blob_as'][$col]) ? $s_wt['blob_as'][$col] : '';
@@ -73,8 +85,8 @@ $mime_map = array(
     'gif' => 'image/gif',
 );
 if (!isset($mime_map[$blob_type])) {
-    http_response_code(415);
-    die('Unsupported image type');
+    $abortImage(415, 'Unsupported image type');
+    return;
 }
 
 $quoted_table = fb_quote_identifier($table);
@@ -82,6 +94,7 @@ $quoted_col = fb_quote_identifier($col);
 
 $sql = sprintf('SELECT %s FROM %s WHERE %s', $quoted_col, $quoted_table, $parsed_where['sql']);
 $blob = get_blob_content($sql, $parsed_where['params']);
+\FirebirdWebAdmin\Database\FirebirdConnection::close($dbhandle);
 
 if (!empty($GLOBALS['fbwa_slim_request'])) {
     $GLOBALS['fbwa_content_type'] = $mime_map[$blob_type];
