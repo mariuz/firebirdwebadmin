@@ -16,13 +16,16 @@ if (have_panel_permissions($s_login['user'], 'usr_user', TRUE)) {
     include_once('./inc/users.inc.php');
 
     // init the array users[]
-    $users = get_user();
+    $fetchedUsers = get_user();
+    $users = is_array($fetchedUsers) ? $fetchedUsers : array();
 
     $s_sysdba_pw = get_sysdba_pw();
 
     if (isset($_POST['usr_user_del'])
         || isset($_POST['usr_user_create'])
+        || isset($_POST['usr_user_create_doit'])
         || isset($_POST['usr_user_mod'])
+        || isset($_POST['usr_user_mod_doit'])
     ) {
         if (!isset($s_sysdba_pw) || empty($s_sysdba_pw)) {
             $warning = $WARNINGS['NEED_SYSDBA_PW'];
@@ -32,10 +35,10 @@ if (have_panel_permissions($s_login['user'], 'usr_user', TRUE)) {
     if (empty($warning)) {
 
         // remove the selected user
-        if (isset($_POST['usr_user_del']) &&
-            trim($_POST['usr_user_dname']) != ''
+        if (isset($_POST['usr_user_del'])
+            && isset($_POST['usr_user_dname'])
+            && trim((string) $_POST['usr_user_dname']) !== ''
         ) {
-
             $duser = get_request_data('usr_user_dname');
             if ($s_cust['askdel'] == true) {
                 $s_confirmations['user'] =
@@ -55,11 +58,11 @@ if (have_panel_permissions($s_login['user'], 'usr_user', TRUE)) {
         if (isset($_POST['usr_user_create_doit'])) {
             $udata = get_posted_user_data();
             if (!create_user($udata, $s_sysdba_pw)) {
-
                 // on error show the create user form again
                 $user_add_flag = true;
             } else {
-                $users = get_user();
+                $refreshed = get_user();
+                $users = is_array($refreshed) ? $refreshed : array();
             }
         }
 
@@ -67,12 +70,16 @@ if (have_panel_permissions($s_login['user'], 'usr_user', TRUE)) {
         if (isset($_POST['usr_user_mod'])
             && !empty($_POST['usr_user_mname'])
         ) {
-            $s_user_name = get_request_data('usr_user_mname');
-            $udata = array('uname' => $s_user_name,
-                'fname' => $users[$s_user_name]['FIRST_NAME'],
-                'mname' => $users[$s_user_name]['MIDDLE_NAME'],
-                'lname' => $users[$s_user_name]['LAST_NAME']
-            );
+            $requestedUser = get_request_data('usr_user_mname');
+            if (isset($users[$requestedUser])) {
+                $s_user_name = $requestedUser;
+                $udata = array(
+                    'uname' => $s_user_name,
+                    'fname' => $users[$s_user_name]['FIRST_NAME'] ?? '',
+                    'mname' => $users[$s_user_name]['MIDDLE_NAME'] ?? '',
+                    'lname' => $users[$s_user_name]['LAST_NAME'] ?? '',
+                );
+            }
         }
 
         // modify the user from the form values
@@ -81,11 +88,12 @@ if (have_panel_permissions($s_login['user'], 'usr_user', TRUE)) {
             if (modify_user($udata, $s_sysdba_pw)) {
                 // on success don't show the modify user form again
                 $s_user_name = '';
-                $users = get_user();
+                $refreshed = get_user();
+                $users = is_array($refreshed) ? $refreshed : array();
             }
         }
 
-        // modifying an index was canceled
+        // modifying a user was canceled
         if (isset($_POST['usr_user_mod_cancel'])) {
             $s_user_name = '';
         }
@@ -104,36 +112,33 @@ if (have_panel_permissions($s_login['user'], 'usr_role', true)) {
 
     // create a role
     if (isset($_POST['usr_role_create'])
-        && $_POST['usr_role_name'] != ''
+        && isset($_POST['usr_role_name'])
+        && $_POST['usr_role_name'] !== ''
     ) {
         create_role($_POST['usr_role_name']);
     }
 
-    //print_r($_POST);
-
     // drop a role
     if (isset($_POST['usr_role_del'])
-        && $_POST['usr_role_dname'] != ''
+        && isset($_POST['usr_role_dname'])
+        && $_POST['usr_role_dname'] !== ''
     ) {
-
         drop_role($_POST['usr_role_dname']);
     }
 
     // add user to role
     if (isset($_POST['usr_role_add'])
-        && $_POST['usr_role_addname'] != ''
-        && $_POST['usr_role_adduser'] != ''
+        && isset($_POST['usr_role_addname']) && $_POST['usr_role_addname'] !== ''
+        && isset($_POST['usr_role_adduser']) && $_POST['usr_role_adduser'] !== ''
     ) {
-
         grant_role_to_user($_POST['usr_role_addname'], $_POST['usr_role_adduser']);
     }
 
     // remove user from role
     if (isset($_POST['usr_role_remove'])
-        && $_POST['usr_role_removename'] != ''
-        && $_POST['usr_role_removeuser'] != ''
+        && isset($_POST['usr_role_removename']) && $_POST['usr_role_removename'] !== ''
+        && isset($_POST['usr_role_removeuser']) && $_POST['usr_role_removeuser'] !== ''
     ) {
-
         revoke_role_from_user($_POST['usr_role_removename'], $_POST['usr_role_removeuser']);
     }
 }
@@ -143,7 +148,10 @@ if (have_panel_permissions($s_login['user'], 'usr_role', true)) {
 if (isset($_POST['confirm_yes']) && isset($_POST['confirm_subject'])) {
     switch ($_POST['confirm_subject']) {
         case 'user':
-            if (have_panel_permissions($s_login['user'], 'usr_user', true) && isset($s_confirmations['user']['obj'])) {
+            if (have_panel_permissions($s_login['user'], 'usr_user', true)
+                && isset($s_confirmations['user']['obj'])
+                && !empty($s_sysdba_pw)
+            ) {
                 if (drop_user($s_confirmations['user']['obj'], $s_sysdba_pw)) {
                     unset($users[$s_confirmations['user']['obj']]);
                 }
@@ -154,7 +162,7 @@ if (isset($_POST['confirm_yes']) && isset($_POST['confirm_subject'])) {
 }
 
 // deleting a subject is canceled
-if (isset($_POST['confirm_no'])) {
+if (isset($_POST['confirm_no']) && isset($_POST['confirm_subject'])) {
     unset($s_confirmations[$_POST['confirm_subject']]);
 }
 
@@ -165,5 +173,3 @@ $s_page = 'Users';
 $panels = $s_users_panels;
 
 require('./inc/script_end.inc.php');
-
-?>

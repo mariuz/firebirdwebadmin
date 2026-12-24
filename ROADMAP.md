@@ -289,3 +289,12 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
   - Extracted `FirebirdWebAdmin\Database\DatabaseDdl` and added `WatchTableHelper::applyNavigation()` / `toggleSort()` (PHPStan Level 8), delegating `src/Pages/database.php` and `src/Pages/watchtable.php`.
   - Fixed `$ALLOWED_DIRS` listing `.`/`..`/subdirs, removed redundant `db_connect()` leak in `watchtable.php`, and converted `showimage.php` 400/415 responses to clean PSR-7 responses with proper connection cleanup.
   - Expanded live Playwright E2E coverage for 2-step Create Table UI (`tb_create` + `checkColConstraint`), Delete Table (`tb_delete`), and Watch Table sort direction toggling across Chromium, Firefox, and WebKit.
+
+---
+
+## Phase 24 — IndexHelper, UserHelper & Live Index / User Management E2E (`v4.18.0`)
+
+- [x] **Extract `IndexHelper` & `UserHelper`, Fix 7 Legacy Index/User Bugs & Add Live E2E (`v4.18.0`)**
+  - Extracted `FirebirdWebAdmin\Database\IndexHelper` and `FirebirdWebAdmin\Database\UserHelper` (PHPStan Level 8) from `inc/indices.inc.php`, `src/Pages/accessories.php`, and `inc/users.inc.php`.
+  - Fixed Firebird 3/4/5 `UFLAG=0` non-unique indices displaying as `Unique = Yes`, untrimmed multi-column `INAME` keys, `drop_index()` returning `true` on failure, `index_definition()` defaulting new indices to inactive & echoing directly, `fbird_service_detach()` handle leaks on user-service errors, unguarded `user.php` POST accesses, and `build_user_options(false)` unsetting index `0` when `SYSDBA` is absent.
+  - Expanded live Playwright E2E coverage for Accessories Index lifecycle (Create → Sort → Modify → Delete) and Users Management lifecycle (Create → Modify → Delete) across Chromium, Firefox, and WebKit.

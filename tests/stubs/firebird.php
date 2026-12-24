@@ -100,7 +100,7 @@ if (!function_exists('fbird_connect')) {
     function fbird_blob_import(mixed ...$args): string|false {}
     function fbird_service_attach(string $host, string $dba_username, string $dba_password): mixed {}
     function fbird_service_detach(mixed $service_handle): bool {}
-    function fbird_server_info(mixed $service_handle, int $action): string|false {}
+    function fbird_server_info(mixed $service_handle, int $action): string|array|false {}
     function fbird_db_info(mixed $service_handle, string $db, int $action, int $argument = 0): string|false {}
     function fbird_backup(mixed $service_handle, string $source_db, string $dest_file, int $options = 0, bool $verbose = false): mixed {}
     function fbird_restore(mixed $service_handle, string $source_file, string $dest_db, int $options = 0, bool $verbose = false): mixed {}

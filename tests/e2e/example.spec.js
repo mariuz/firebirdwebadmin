@@ -484,6 +484,44 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(viewDetailDiv).toHaveCount(0);
 
+    // Verify live Accessories Index lifecycle (Create non-unique active -> verify Unique=No -> Sort -> Modify to Unique+Inactive -> Drop via confirm_index)
+    const idxName = `E2E_IDX_${testInfo.project.name.toUpperCase()}`;
+    const idxRow = page.locator('td.detail', { hasText: idxName }).locator('xpath=ancestor::tr[1]');
+    await page.goto('/toggle_fold_panel.php?p=0&d=open');
+    await page.locator('input[name="acc_index_create"]').click();
+    await expect(page.locator('input[name="def_index_name"]')).toBeVisible();
+    await expect(page.locator('input[name="def_index_activ"]')).toBeChecked();
+    await page.locator('input[name="def_index_name"]').fill(idxName);
+    await page.locator('select[name="def_index_table"]').selectOption(tableName);
+    await page.locator('input[name="def_index_segs"]').fill('LABEL');
+    await page.locator('input[name="acc_ind_create_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(idxRow).toBeVisible();
+    await expect(idxRow.locator('td').nth(1)).toHaveText('Yes');
+    await expect(idxRow.locator('td').nth(2)).toHaveText('No');
+
+    await page.locator('a[href*="idxorder=1&order=table"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(idxRow).toBeVisible();
+
+    await page.locator('select[name="acc_index_mname"]').selectOption(idxName);
+    await page.locator('input[name="acc_index_mod"]').click();
+    await expect(page.locator('form[name="acc_indmod_form"]')).toBeVisible();
+    await page.locator('input[name="def_index_activ"]').uncheck();
+    await page.locator('input[name="def_index_uniq"]').check();
+    await page.locator('input[name="acc_modind_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(idxRow).toBeVisible();
+    await expect(idxRow.locator('td').nth(1)).toHaveText('No');
+    await expect(idxRow.locator('td').nth(2)).toHaveText('Yes');
+
+    await page.locator('select[name="acc_index_dname"]').selectOption(idxName);
+    await page.locator('input[name="acc_index_del"]').click();
+    await expect(page.locator('form[name="confirm_index"]')).toBeVisible();
+    await page.locator('form[name="confirm_index"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(idxRow).toHaveCount(0);
+
     // Verify live Accessories Domain lifecycle (Create with CHECK > 0 -> verify VALUE > 0 -> Drop via confirm_domain)
     const domName = `D_E2E_${testInfo.project.name.toUpperCase()}`;
     await page.goto('/toggle_fold_panel.php?p=4&d=open');
@@ -542,6 +580,41 @@ test('live Firebird table and row CRUD via extensionless Slim 4 routes and Twig 
     await roleRow.locator('input[name="usr_role_del"]').click();
     await expect(page.locator('body')).not.toContainText('Firebird Error');
     await expect(roleRow).toHaveCount(0);
+
+    // Verify live Users Management lifecycle on /users (Create -> Modify -> Delete via confirm_user)
+    const userName = `E2E_USR_${testInfo.project.name.toUpperCase()}`;
+    const userRow = page.locator('table.table-hover td', { hasText: userName }).locator('xpath=ancestor::tr[1]');
+    await page.goto('/toggle_fold_panel.php?p=0&d=open');
+    await page.locator('input[name="usr_user_create"]').click();
+    await expect(page.locator('input[name="def_user_name"]')).toBeVisible();
+    await page.locator('input[name="def_user_name"]').fill(userName);
+    await page.locator('input[name="def_user_pw"]').fill('E2ePass123!');
+    await page.locator('input[name="def_user_pwa"]').fill('E2ePass123!');
+    await page.locator('input[name="def_user_fname"]').fill('Ada');
+    await page.locator('input[name="def_user_lname"]').fill('Lovelace');
+    await page.locator('input[name="usr_user_create_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(userRow).toBeVisible();
+    await expect(userRow).toContainText('Ada');
+    await expect(userRow).toContainText('Lovelace');
+
+    await page.locator('select[name="usr_user_mname"]').selectOption(userName);
+    await page.locator('input[name="usr_user_mod"]').click();
+    await expect(page.locator('input[name="def_user_name"][readonly]')).toBeVisible();
+    await page.locator('input[name="def_user_fname"]').fill('Grace');
+    await page.locator('input[name="def_user_lname"]').fill('Hopper');
+    await page.locator('input[name="usr_user_mod_doit"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(userRow).toBeVisible();
+    await expect(userRow).toContainText('Grace');
+    await expect(userRow).toContainText('Hopper');
+
+    await page.locator('select[name="usr_user_dname"]').selectOption(userName);
+    await page.locator('input[name="usr_user_del"]').click();
+    await expect(page.locator('form[name="confirm_user"]')).toBeVisible();
+    await page.locator('form[name="confirm_user"] input[name="confirm_yes"]').click();
+    await expect(page.locator('body')).not.toContainText('Firebird Error');
+    await expect(userRow).toHaveCount(0);
 
     // Clean up test table
     await page.goto('/sql');

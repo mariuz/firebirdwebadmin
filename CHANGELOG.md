@@ -1,5 +1,17 @@
 # ChangeLog
 
+## Version 4.18.0 (24.12.2026)
+
+* [architecture:] Extracted two more typed PSR-4 services analyzed at PHPStan Level 8:
+  * `FirebirdWebAdmin\Database\IndexHelper` — Firebird index row normalization, sort allowlisting/toggling, segment normalization, modification diffing, and escaped Bootstrap 5 index table rendering (delegated from `inc/indices.inc.php` and `src/Pages/accessories.php`).
+  * `FirebirdWebAdmin\Database\UserHelper` — user form parsing, create/modify validation, `IBASE_SVC_GET_USERS` normalization, and escaped Bootstrap 5 user form rendering (delegated from `inc/users.inc.php`).
+* [bugfix:] Fixed 7 legacy index and user management bugs:
+  * Fixed `get_indices()` (`inc/indices.inc.php`) checking untrimmed Firebird CHAR `INAME` keys and testing `isset($obj->UFLAG)` instead of `(int) $obj->UFLAG === 1` (which caused Firebird 3/4/5 non-unique indices with `UFLAG=0` to display as `Unique = Yes`), added `fbird_free_result()`, and fixed `fb_error()` arguments.
+  * Fixed `drop_index()` returning `true` on SQL failure, `create_index()`/`modify_index()` leaving untrimmed segment/name whitespace or stale renamed `$indices` entries, `index_definition()` defaulting new indices to inactive and echoing instead of returning HTML (cleaned up `AccessoriesPanelRenderer`), and unvalidated `$_GET['order']` in `src/Pages/accessories.php`.
+  * Fixed `fbird_service_detach()` resource leaks on failed `create_user()`, `modify_user()`, and `drop_user()` calls in `inc/users.inc.php`, surfaced `fbird_errmsg()`, and hardened unguarded `$_POST` / `$users` accesses and SYSDBA password checks in `src/Pages/user.php`.
+  * Fixed `build_user_options(false)` (`inc/panel_elements.inc.php`) accidentally removing index `0` when `'SYSDBA'` was absent (`array_search()` returning `false`).
+* [testing:] Expanded live Playwright E2E coverage across Chromium, Firefox, and WebKit for **Accessories Index lifecycle** (Create active non-unique → verify `Active=Yes`/`Unique=No` → Sort → Modify to `Active=No`/`Unique=Yes` → Delete via `confirm_index`) and **Users Management lifecycle** (Create → Modify → Delete via `confirm_user`); added `testIndexHelperAndUserHelper()` in `ArchitectureTest`.
+
 ## Version 4.17.0 (24.12.2026)
 
 * [architecture:] Extracted `FirebirdWebAdmin\Database\DatabaseDdl` (login form parsing with masked-password preservation & cache clamping, `CREATE DATABASE` SQL building with control-character validation, and safe `$ALLOWED_FILES`/`$ALLOWED_DIRS` discovery from `src/Pages/database.php`) and extended `FirebirdWebAdmin\Database\WatchTableHelper` with `applyNavigation()` and `toggleSort()` (delegated from `src/Pages/watchtable.php`), both analyzed at PHPStan Level 8.

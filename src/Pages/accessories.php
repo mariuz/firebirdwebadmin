@@ -103,12 +103,13 @@ if (have_panel_permissions($s_login['user'], 'acc_index', true)) {
 
     // ordering the index details table
     if (isset($_GET['idxorder'])) {
-        if ($s_index_order == $_GET['order']) {
-            $s_index_dir = ($s_index_dir == 'ASC') ? 'DESC' : 'ASC';
-        } else {
-            $s_index_order = $_GET['order'];
-            $s_index_dir = 'ASC';
-        }
+        $nextSort = \FirebirdWebAdmin\Database\IndexHelper::toggleSortOrder(
+            (string) $s_index_order,
+            (string) $s_index_dir,
+            (string) ($_GET['order'] ?? '')
+        );
+        $s_index_order = $nextSort['order'];
+        $s_index_dir = $nextSort['dir'];
     }
 
     // init the array indices[]

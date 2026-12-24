@@ -12,26 +12,26 @@
 //
 function get_user()
 {
-    global $dbhandle, $s_login;
-
-    $users = array();
+    global $s_login;
 
     if (($service = fbird_service_attach($s_login['host'], $s_login['user'], $s_login['password'])) != false) {
-        $users_info = fbird_server_info($service, IBASE_SVC_GET_USERS);
-        fbird_service_detach($service);
-        foreach ($users_info as $user) {
-            $users[$user['user_name']] = array('FIRST_NAME' => $user['first_name'],
-                'MIDDLE_NAME' => $user['middle_name'],
-                'LAST_NAME' => $user['last_name'],
-            );
+        try {
+            $users_info = fbird_server_info($service, IBASE_SVC_GET_USERS);
+        } finally {
+            fbird_service_detach($service);
         }
-    } else {
-        $GLOBALS['fb_error'] = fbird_errmsg();
+        if (!is_array($users_info)) {
+            $GLOBALS['fb_error'] = fbird_errmsg();
 
-        return false;
+            return false;
+        }
+
+        return \FirebirdWebAdmin\Database\UserHelper::normalizeUsersInfo($users_info);
     }
 
-    return $users;
+    $GLOBALS['fb_error'] = fbird_errmsg();
+
+    return false;
 }
 
 //
@@ -41,31 +41,28 @@ function create_user($udata, $s_sysdba_pw)
 {
     global $s_login, $fb_error, $warning, $WARNINGS;
 
-    if (empty($udata['uname'])) {
-        $warning = $WARNINGS['UN_REQUIRED'];
-
-        return false;
-    }
-
-    if (empty($udata['password'])) {
-        $warning = $WARNINGS['PW_REQUIRED'];
-
-        return false;
-    }
-
-    if (empty($udata['pw_repeat'])
-        || $udata['pw_repeat'] != $udata['password']
-    ) {
-        $warning = $WARNINGS['PW_WRONG_REPEAT'];
+    $validationError = \FirebirdWebAdmin\Database\UserHelper::validateCreateUser(
+        is_array($udata) ? $udata : array(),
+        is_array($WARNINGS) ? $WARNINGS : array()
+    );
+    if ($validationError !== null) {
+        $warning = $validationError;
 
         return false;
     }
 
     if (($service = fbird_service_attach($s_login['host'], 'SYSDBA', $s_sysdba_pw)) == false) {
         $fb_error = fbird_errmsg();
-    } elseif (false == fbird_add_user($service, $udata['uname'], $udata['password'], $udata['fname'], $udata['mname'], $udata['lname'])) {
-        $fb_error = 'Creating user failed!';
-    } else {
+
+        return false;
+    }
+
+    try {
+        if (false == fbird_add_user($service, $udata['uname'], $udata['password'], $udata['fname'], $udata['mname'], $udata['lname'])) {
+            $err = fbird_errmsg();
+            $fb_error = ($err !== false && $err !== '') ? $err : 'Creating user failed!';
+        }
+    } finally {
         fbird_service_detach($service);
     }
 
@@ -79,23 +76,28 @@ function modify_user($udata, $s_sysdba_pw)
 {
     global $s_login, $fb_error, $WARNINGS, $warning;
 
-    if (!empty($udata['password'])) {
-        if (empty($udata['pw_repeat'])
-            || $udata['pw_repeat'] != $udata['password']
-        ) {
-            $warning = $WARNINGS['PW_WRONG_REPEAT'];
+    $validationError = \FirebirdWebAdmin\Database\UserHelper::validateModifyUser(
+        is_array($udata) ? $udata : array(),
+        is_array($WARNINGS) ? $WARNINGS : array()
+    );
+    if ($validationError !== null) {
+        $warning = $validationError;
 
-            return false;
-        } else {
-            $change_pw = true;
-        }
+        return false;
     }
 
     if (($service = fbird_service_attach($s_login['host'], 'SYSDBA', $s_sysdba_pw)) == false) {
         $fb_error = fbird_errmsg();
-    } elseif (false == fbird_modify_user($service, $udata['uname'], $udata['password'], $udata['fname'], $udata['mname'], $udata['lname'])) {
-        $fb_error = 'Modifying user failed!';
-    } else {
+
+        return false;
+    }
+
+    try {
+        if (false == fbird_modify_user($service, $udata['uname'], $udata['password'], $udata['fname'], $udata['mname'], $udata['lname'])) {
+            $err = fbird_errmsg();
+            $fb_error = ($err !== false && $err !== '') ? $err : 'Modifying user failed!';
+        }
+    } finally {
         fbird_service_detach($service);
     }
 
@@ -111,9 +113,15 @@ function drop_user($uname, $s_sysdba_pw)
 
     if (($service = fbird_service_attach($s_login['host'], 'SYSDBA', $s_sysdba_pw)) == false) {
         $fb_error = fbird_errmsg();
-    } elseif (fbird_delete_user($service, $uname) == false) {
-        $fb_error = fbird_errmsg();
-    } else {
+
+        return false;
+    }
+
+    try {
+        if (fbird_delete_user($service, $uname) == false) {
+            $fb_error = fbird_errmsg();
+        }
+    } finally {
         fbird_service_detach($service);
     }
 
@@ -121,59 +129,20 @@ function drop_user($uname, $s_sysdba_pw)
 }
 
 //
-// output a html-table with a form to define/modify an user
+// return a html-table with a form to define/modify a user
 //
-// Variables:  $uname  name of the user to modify or NULL to create a new one
+// Variables:  $udata  user field values
 //             $title  headline-string for the table
 function user_definition($udata, $title, $modify = false)
 {
     global $usr_strings;
 
-    $readonly_str = $modify ? ' readonly="readonly"' : '';
-    $safe_title = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_uname = htmlspecialchars((string) ($udata['uname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_fname = htmlspecialchars((string) ($udata['fname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_mname = htmlspecialchars((string) ($udata['mname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-    $safe_lname = htmlspecialchars((string) ($udata['lname'] ?? ''), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-
-    $html = <<<EOT
-<table class="table table-bordered">
-  <tr>
-    <th colspan="3" align="left">$safe_title</th>
-  </tr>
-  <tr>
-    <td>
-      <label for="def_user_name">{$usr_strings['UName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_name" name="def_user_name" value="{$safe_uname}"$readonly_str>
-    </td>
-    <td>
-      <label for="def_user_pw">{$usr_strings['Password']}</label><br>
-      <input type="password" size="20" maxlength="31" class="form-control" id="def_user_pw" name="def_user_pw" value="">
-    </td>
-    <td>
-      <label for="def_user_pwa">{$usr_strings['RepeatPW']}</label><br>
-      <input type="password" size="20" maxlength="31" class="form-control" id="def_user_pwa" name="def_user_pwa" value="">
-    </td>
-  </tr>
-  <tr>
-    <td>
-      <label for="def_user_fname">{$usr_strings['FName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_fname" name="def_user_fname" value="{$safe_fname}">
-    </td>
-    <td>
-      <label for="def_user_mname">{$usr_strings['MName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_mname" name="def_user_mname" value="{$safe_mname}">
-    </td>
-    <td>
-      <label for="def_user_lname">{$usr_strings['LName']}</label><br>
-      <input type="text" size="20" maxlength="128" class="form-control" id="def_user_lname" name="def_user_lname" value="{$safe_lname}">
-    </td>
-  </tr>
-</table>
-
-EOT;
-
-    return $html;
+    return \FirebirdWebAdmin\Database\UserHelper::renderUserDefinitionForm(
+        is_array($udata) ? $udata : array(),
+        (string) $title,
+        is_array($usr_strings) ? $usr_strings : array(),
+        (bool) $modify
+    );
 }
 
 //
@@ -181,11 +150,5 @@ EOT;
 //
 function get_posted_user_data()
 {
-    return array('uname' => get_request_data('def_user_name'),
-        'password' => get_request_data('def_user_pw'),
-        'pw_repeat' => get_request_data('def_user_pwa'),
-        'fname' => get_request_data('def_user_fname'),
-        'mname' => get_request_data('def_user_mname'),
-        'lname' => get_request_data('def_user_lname'),
-    );
+    return \FirebirdWebAdmin\Database\UserHelper::parsePostedUserData($_POST);
 }

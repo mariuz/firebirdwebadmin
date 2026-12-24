@@ -445,7 +445,10 @@ function build_user_options($with_sysdba = true)
     if (is_array($users)) {
         $unames = array_keys($users);
         if ($with_sysdba == false) {
-            unset($unames[array_search('SYSDBA', $unames)]);
+            $sysdbaIdx = array_search('SYSDBA', $unames, true);
+            if ($sysdbaIdx !== false) {
+                unset($unames[$sysdbaIdx]);
+            }
         }
         foreach ($unames as $uname) {
             echo '<option> '.htmlspecialchars((string) $uname, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."\n";

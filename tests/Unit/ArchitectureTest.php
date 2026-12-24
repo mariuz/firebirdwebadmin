@@ -21,6 +21,7 @@ use FirebirdWebAdmin\Database\ExportConfig;
 use FirebirdWebAdmin\Database\ExportFormatter;
 use FirebirdWebAdmin\Database\FirebirdConnection;
 use FirebirdWebAdmin\Database\FirebirdMetadata;
+use FirebirdWebAdmin\Database\IndexHelper;
 use FirebirdWebAdmin\Database\IsqlRunner;
 use FirebirdWebAdmin\Database\RowCrud;
 use FirebirdWebAdmin\Database\SchemaObjectDdl;
@@ -28,6 +29,7 @@ use FirebirdWebAdmin\Database\SqlSplitter;
 use FirebirdWebAdmin\Database\SystemTableHelper;
 use FirebirdWebAdmin\Database\TableAlterDdl;
 use FirebirdWebAdmin\Database\TableSchemaFilter;
+use FirebirdWebAdmin\Database\UserHelper;
 use FirebirdWebAdmin\Database\WatchTableHelper;
 use FirebirdWebAdmin\Security\Csp;
 use FirebirdWebAdmin\Security\Csrf;
@@ -1022,5 +1024,88 @@ class ArchitectureTest extends TestCase
         $sBad = WatchTableHelper::toggleSort('ID', 'ASC', 'NOPE', ['ID', 'LABEL'], 11);
         $this->assertFalse($sBad['changed']);
         $this->assertSame(11, $sBad['start']);
+    }
+
+    public function testIndexHelperAndUserHelper(): void
+    {
+        // IndexHelper::parseIndexRows handles Firebird CHAR padding and UFLAG=0 (non-unique) vs 1 (unique)
+        $parsed = IndexHelper::parseIndexRows([
+            ['INAME' => 'IDX_MULTI   ', 'RNAME' => 'ITEMS   ', 'UFLAG' => 0, 'IFLAG' => 0, 'ITYPE' => 0, 'FNAME' => 'COL_A ', 'POS' => 0],
+            ['INAME' => 'IDX_MULTI   ', 'RNAME' => 'ITEMS   ', 'UFLAG' => 0, 'IFLAG' => 0, 'ITYPE' => 0, 'FNAME' => 'COL_B ', 'POS' => 1],
+            ['INAME' => 'IDX_UNIQ    ', 'RNAME' => 'ITEMS   ', 'UFLAG' => 1, 'IFLAG' => 1, 'ITYPE' => 1, 'FNAME' => 'CODE  ', 'POS' => 0],
+        ]);
+        $this->assertArrayHasKey('IDX_MULTI', $parsed);
+        $this->assertFalse($parsed['IDX_MULTI']['uniq']);
+        $this->assertTrue($parsed['IDX_MULTI']['active']);
+        $this->assertSame('ASC', $parsed['IDX_MULTI']['dir']);
+        $this->assertSame([0 => 'COL_A', 1 => 'COL_B'], $parsed['IDX_MULTI']['seg']);
+
+        $this->assertArrayHasKey('IDX_UNIQ', $parsed);
+        $this->assertTrue($parsed['IDX_UNIQ']['uniq']);
+        $this->assertFalse($parsed['IDX_UNIQ']['active']);
+        $this->assertSame('DESC', $parsed['IDX_UNIQ']['dir']);
+
+        // Sort order sanitization and toggling
+        $this->assertSame('name', IndexHelper::sanitizeSortOrder('invalid'));
+        $this->assertSame(['order' => 'name', 'dir' => 'DESC'], IndexHelper::toggleSortOrder('name', 'ASC', 'name'));
+        $this->assertSame(['order' => 'table', 'dir' => 'ASC'], IndexHelper::toggleSortOrder('name', 'DESC', 'table'));
+
+        // Segment normalization & modification detection
+        $this->assertSame(['COL_A', 'COL_B'], IndexHelper::normalizeSegments(' col_a , col_b , '));
+        $this->assertFalse(IndexHelper::isModified('IDX_MULTI', $parsed['IDX_MULTI'], [
+            'name' => 'idx_multi',
+            'table' => 'ITEMS',
+            'dir' => 'ASC',
+            'uniq' => false,
+            'active' => true,
+            'segs' => 'col_a, col_b',
+        ]));
+        $this->assertTrue(IndexHelper::isModified('IDX_MULTI', $parsed['IDX_MULTI'], [
+            'name' => 'IDX_MULTI',
+            'table' => 'ITEMS',
+            'dir' => 'ASC',
+            'uniq' => true,
+            'active' => true,
+            'segs' => 'COL_A,COL_B',
+        ]));
+
+        // Escaped index table rendering
+        $idxHtml = IndexHelper::renderIndexTable(
+            $parsed,
+            'name',
+            'ASC',
+            '/accessories?idxorder=1&order=name',
+            '/accessories?idxorder=1&order=table',
+            ['Name' => 'Name', 'Table' => 'Table', 'Active' => 'Active', 'Unique' => 'Unique', 'Sort' => 'Sort', 'Columns' => 'Columns', 'Yes' => 'Yes', 'No' => 'No']
+        );
+        $this->assertStringContainsString('*&nbsp;Name', $idxHtml);
+        $this->assertStringContainsString('COL_A,&nbsp;COL_B', $idxHtml);
+
+        // UserHelper parsing, validation, normalization & escaped form rendering
+        $udata = UserHelper::parsePostedUserData([
+            'def_user_name' => ' alice ',
+            'def_user_pw' => 'secret',
+            'def_user_pwa' => 'secret',
+            'def_user_fname' => ' Ada ',
+            'def_user_mname' => '',
+            'def_user_lname' => ' <Lovelace> ',
+        ]);
+        $this->assertSame('alice', $udata['uname']);
+        $this->assertSame('<Lovelace>', $udata['lname']);
+        $this->assertNull(UserHelper::validateCreateUser($udata, []));
+        $this->assertNotNull(UserHelper::validateCreateUser(['uname' => '', 'password' => 'x', 'pw_repeat' => 'x'], ['UN_REQUIRED' => 'Need user']));
+        $this->assertNotNull(UserHelper::validateModifyUser(['password' => 'new', 'pw_repeat' => 'diff'], ['PW_WRONG_REPEAT' => 'Mismatch']));
+        $this->assertNull(UserHelper::validateModifyUser(['password' => '', 'pw_repeat' => ''], []));
+
+        $normalizedUsers = UserHelper::normalizeUsersInfo([
+            ['user_name' => 'SYSDBA ', 'first_name' => 'Sql', 'middle_name' => '', 'last_name' => 'Admin'],
+            'invalid-row',
+        ]);
+        $this->assertSame(['FIRST_NAME' => 'Sql', 'MIDDLE_NAME' => '', 'LAST_NAME' => 'Admin'], $normalizedUsers['SYSDBA']);
+
+        $userFormHtml = UserHelper::renderUserDefinitionForm($udata, 'Modify <alice>', ['UName' => 'User'], true);
+        $this->assertStringContainsString('readonly="readonly"', $userFormHtml);
+        $this->assertStringContainsString('&lt;Lovelace&gt;', $userFormHtml);
+        $this->assertStringContainsString('Modify &lt;alice&gt;', $userFormHtml);
     }
 }

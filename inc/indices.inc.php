@@ -20,13 +20,15 @@ function create_index()
     }
 
     $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
-    $raw_segs = explode(',', (string) ($_POST['def_index_segs'] ?? ''));
+    $raw_segs = \FirebirdWebAdmin\Database\IndexHelper::normalizeSegments((string) ($_POST['def_index_segs'] ?? ''));
+    $iname_raw = trim((string) ($_POST['def_index_name'] ?? ''));
+    $dir = strtoupper(trim((string) ($_POST['def_index_dir'] ?? 'ASC'))) === 'DESC' ? 'DESC' : 'ASC';
     $built = \FirebirdWebAdmin\Database\SchemaObjectDdl::createIndex(
-        (string) ($_POST['def_index_name'] ?? ''),
+        $iname_raw,
         $table,
         $raw_segs,
         table_columns($table),
-        (string) ($_POST['def_index_dir'] ?? 'ASC'),
+        $dir,
         isset($_POST['def_index_uniq']),
         $dialect
     );
@@ -45,27 +47,25 @@ function create_index()
         $fb_error = fbird_errmsg();
     }
 
-    if ((!isset($_POST['def_index_activ']) ||  $_POST['def_index_activ'] == false)  &&
-        (empty($fb_error))) {
-        alter_index($_POST['def_index_name'], 'INACTIVE');
+    if ((!isset($_POST['def_index_activ']) || $_POST['def_index_activ'] == false) &&
+        empty($fb_error)) {
+        alter_index($iname_raw, 'INACTIVE');
     }
 
     if (empty($fb_error)) {
-        $iname = strtoupper($_POST['def_index_name']);
-        $indices[$iname]['table'] = $_POST['def_index_table'];
-        $indices[$iname]['dir'] = $_POST['def_index_dir'];
-        $indices[$iname]['uniq'] = (isset($_POST['def_index_uniq']))  ? true : false;
-        $indices[$iname]['active'] = (isset($_POST['def_index_activ'])) ? true : false;
-        $segs = explode(',', strtoupper($_POST['def_index_segs']));
-        $indices[$iname]['seg'] = array();
-        foreach ($segs as $seg) {
-            $indices[$iname]['seg'][] = $seg;
-        }
+        $iname = strtoupper($iname_raw);
+        $indices[$iname] = array(
+            'table' => $table,
+            'dir' => $dir,
+            'uniq' => isset($_POST['def_index_uniq']),
+            'active' => isset($_POST['def_index_activ']),
+            'seg' => $raw_segs,
+        );
 
         return true;
-    } else {
-        return false;
     }
+
+    return false;
 }
 
 //
@@ -75,14 +75,21 @@ function modify_index($iname)
 {
     global $dbhandle, $indices, $fb_error, $lsql;
 
+    if (!isset($indices[$iname]) || !is_array($indices[$iname])) {
+        $fb_error = 'Invalid index name';
+        return false;
+    }
+
+    $existing = $indices[$iname];
+
     // alter the active/inactive status if the change was selected
-    if (isset($_POST['def_index_activ'])  && $indices[$iname]['active'] == false) {
+    if (isset($_POST['def_index_activ']) && empty($indices[$iname]['active'])) {
         if (alter_index($iname, 'ACTIVE')) {
             $indices[$iname]['active'] = true;
         } else {
             return false;
         }
-    } elseif (!isset($_POST['def_index_activ'])  && $indices[$iname]['active'] == true) {
+    } elseif (!isset($_POST['def_index_activ']) && !empty($indices[$iname]['active'])) {
         if (alter_index($iname, 'INACTIVE')) {
             $indices[$iname]['active'] = false;
         } else {
@@ -90,16 +97,16 @@ function modify_index($iname)
         }
     }
 
-    // check if the index properties are modified
-    $uniq_flag = (isset($_POST['def_index_uniq']))  ? true : false;
-    $acti_flag = (isset($_POST['def_index_activ'])) ? true : false;
-    if ($indices[$iname]['table'] != $_POST['def_index_table']
-    ||  $iname != $_POST['def_index_name']
-    ||  $indices[$iname]['dir']   != $_POST['def_index_dir']
-    ||  $indices[$iname]['uniq']  != $uniq_flag
-    ||  $indices[$iname]['active'] != $acti_flag
-    ||  implode(',', $indices[$iname]['seg']) !=  strtoupper($_POST['def_index_segs'])) {
+    $submitted = array(
+        'name' => (string) ($_POST['def_index_name'] ?? ''),
+        'table' => (string) ($_POST['def_index_table'] ?? ''),
+        'dir' => (string) ($_POST['def_index_dir'] ?? 'ASC'),
+        'uniq' => isset($_POST['def_index_uniq']),
+        'active' => isset($_POST['def_index_activ']),
+        'segs' => (string) ($_POST['def_index_segs'] ?? ''),
+    );
 
+    if (\FirebirdWebAdmin\Database\IndexHelper::isModified((string) $iname, $indices[$iname], $submitted)) {
         // drop the old index
         $dialect = isset($GLOBALS['s_login']['dialect']) ? (int) $GLOBALS['s_login']['dialect'] : 3;
         $dropSql = \FirebirdWebAdmin\Database\SchemaObjectDdl::dropIndex((string) $iname, $dialect);
@@ -119,32 +126,35 @@ function modify_index($iname)
 
         // try to recreate with the new properties
         if (create_index()) {
+            $newName = strtoupper(trim($submitted['name']));
+            if ($newName !== strtoupper(trim((string) $iname))) {
+                unset($indices[$iname]);
+            }
+
             return true;
         }
 
         // try to recreate the old one
-        else {
-            $rebuilt = \FirebirdWebAdmin\Database\SchemaObjectDdl::createIndex(
-                (string) $iname,
-                (string) $indices[$iname]['table'],
-                array_values(array_map('strval', $indices[$iname]['seg'])),
-                array(),
-                (string) $indices[$iname]['dir'],
-                !empty($indices[$iname]['uniq']),
-                $dialect
-            );
-            if ($rebuilt['sql'] !== null) {
-                $lsql = $rebuilt['sql'];
-                if (DEBUG) {
-                    add_debug('lsql', __FILE__, __LINE__);
-                }
-                if (!@fbird_query($dbhandle, $lsql)) {
-                    $fb_error = fbird_errmsg();
-                }
+        $rebuilt = \FirebirdWebAdmin\Database\SchemaObjectDdl::createIndex(
+            (string) $iname,
+            (string) $existing['table'],
+            array_values(array_map('strval', $existing['seg'])),
+            array(),
+            (string) $existing['dir'],
+            !empty($existing['uniq']),
+            $dialect
+        );
+        if ($rebuilt['sql'] !== null) {
+            $lsql = $rebuilt['sql'];
+            if (DEBUG) {
+                add_debug('lsql', __FILE__, __LINE__);
             }
-
-            return false;
+            if (!@fbird_query($dbhandle, $lsql)) {
+                $fb_error = fbird_errmsg();
+            }
         }
+
+        return false;
     }
 
     return true;
@@ -197,22 +207,23 @@ function drop_index($name)
     if (!@fbird_query($dbhandle, $lsql)) {
         $fb_error = fbird_errmsg();
 
-        return true;
-    } else {
-        unset($indices[$name]);
-
-        return true;
+        return false;
     }
+
+    unset($indices[$name]);
+
+    return true;
 }
 
 //
-// return an array with the properties of the defined indeces
+// return an array with the properties of the defined indices
 //
 function get_indices($order, $dir)
 {
     global $dbhandle;
 
-    $order_field = ($order == 'name') ? 'I.RDB$INDEX_NAME' : 'I.RDB$RELATION_NAME';
+    $sortOrder = \FirebirdWebAdmin\Database\IndexHelper::sanitizeSortOrder((string) $order);
+    $order_field = ($sortOrder === 'name') ? 'I.RDB$INDEX_NAME' : 'I.RDB$RELATION_NAME';
 
     $sql = 'SELECT I.RDB$INDEX_NAME AS INAME, '
                  .'I.RDB$RELATION_NAME AS RNAME, '
@@ -227,94 +238,99 @@ function get_indices($order, $dir)
            .'WHERE (I.RDB$SYSTEM_FLAG IS NULL  OR  I.RDB$SYSTEM_FLAG=0)'
              .'AND I.RDB$FOREIGN_KEY IS NULL '
              ."AND I.RDB\$INDEX_NAME NOT STARTING WITH 'RDB\$' "
-           .'ORDER BY '.$order_field.' '.fb_sanitize_order_dir($dir);
+           .'ORDER BY '.$order_field.' '.fb_sanitize_order_dir($dir).', S.RDB$FIELD_POSITION ASC';
     $trans = fbird_trans(TRANS_READ, $dbhandle);
-    $res = fbird_query($trans, $sql) or fb_error();
+    $res = fbird_query($trans, $sql) or fb_error(__FILE__, __LINE__, $sql);
 
-    $indices = array();
-    while ($obj = fbird_fetch_object($res)) {
-        if (!isset($indices[$obj->INAME])) {
-            $iname = trim($obj->INAME);
-            $indices[$iname]['table'] = trim($obj->RNAME);
-            $indices[$iname]['dir'] = (isset($obj->ITYPE)  &&  $obj->ITYPE == 1) ? 'DESC' : 'ASC';
-            $indices[$iname]['uniq'] = (isset($obj->UFLAG)) ? true  : false;
-            $indices[$iname]['active'] = (isset($obj->IFLAG)  && $obj->IFLAG == 1) ? false : true;
-            $indices[$iname]['pos'] = $obj->POS;
-        }
-        $indices[$iname]['seg'][$obj->POS] = trim($obj->FNAME);
+    $rows = array();
+    while ($row = fbird_fetch_assoc($res)) {
+        $rows[] = $row;
     }
+    fbird_free_result($res);
     fbird_commit($trans);
 
-    return $indices;
+    return \FirebirdWebAdmin\Database\IndexHelper::parseIndexRows($rows);
 }
 
 //
-// output a html-table with a form to define/modify an index
+// return a html-table with a form to define/modify an index
 //
-// Variables:  $indexname  name of the index to modify
+// Variables:  $indexname  name of the index to modify or null for a new index
 //             $title      headline-string for the table
 function index_definition($indexname, $title)
 {
     global $indices, $acc_strings;
 
-    if ($indexname != null  &&  !isset($_POST['acc_modind_doit'])) {
-        $name = $indexname;
-        $table = $indices[$indexname]['table'];
-        $dir = $indices[$indexname]['dir'];
-        $uniq = $indices[$indexname]['uniq'];
-        $active = $indices[$indexname]['active'];
-        $segs = implode(',', $indices[$indexname]['seg']);
+    if ($indexname !== null && isset($indices[$indexname]) && !isset($_POST['acc_modind_doit'])) {
+        $name = (string) $indexname;
+        $table = (string) ($indices[$indexname]['table'] ?? '');
+        $dir = (string) ($indices[$indexname]['dir'] ?? 'ASC');
+        $uniq = !empty($indices[$indexname]['uniq']);
+        $active = !empty($indices[$indexname]['active']);
+        $segs = isset($indices[$indexname]['seg']) && is_array($indices[$indexname]['seg'])
+            ? implode(',', $indices[$indexname]['seg'])
+            : '';
+    } elseif ($indexname === null && !isset($_POST['acc_ind_create_doit'])) {
+        $name = '';
+        $table = '';
+        $dir = 'ASC';
+        $uniq = false;
+        $active = true;
+        $segs = '';
     } else {
-        $name = (isset($_POST['def_index_name']))  ? $_POST['def_index_name']  : '';
-        $table = (isset($_POST['def_index_table'])) ? $_POST['def_index_table'] : '';
-        $dir = (isset($_POST['def_index_dir']))   ? $_POST['def_index_dir']   : 'ASC';
-        $uniq = (isset($_POST['def_index_uniq']))  ? true : false;
-        $active = (isset($_POST['def_index_activ'])) ? true : false;
-        $segs = (isset($_POST['def_index_segs']))  ? $_POST['def_index_segs']  : '';
+        $name = (string) ($_POST['def_index_name'] ?? '');
+        $table = (string) ($_POST['def_index_table'] ?? '');
+        $dir = (string) ($_POST['def_index_dir'] ?? 'ASC');
+        $uniq = isset($_POST['def_index_uniq']);
+        $active = isset($_POST['def_index_activ']);
+        $segs = (string) ($_POST['def_index_segs'] ?? '');
     }
 
-    ?>
-    <h5>
-        <?php echo htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>
-    </h5>
-<table class="table table-bordered table-hover">
-    <thead>
-  <tr>
-    <th ><label for="def_index_name"><?php echo $acc_strings['Name'];  ?></label>     </th>
-    <th ><label for="def_index_table"><?php echo $acc_strings['Table'];    ?></label>    </th>
-    <th align="center" ><label for="def_index_activ"><?php echo $acc_strings['Active'];    ?></label>    </th>
-    <th align="center" ><label for="def_index_uniq"><?php echo $acc_strings['Unique'];    ?></label>    </th>
-    <th align="center" ><label for="def_index_dir"><?php echo $acc_strings['Sort'];    ?></label>    </th>
-    <th ><label for="def_index_segs"><?php echo $acc_strings['ColExpl']; ?></label>    </th>
-  </tr>
-    </thead>
+    $safeTitle = htmlspecialchars((string) $title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safeName = htmlspecialchars($name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $safeSegs = htmlspecialchars($segs, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $tableSelect = get_table_selectlist('def_index_table', array('noviews', 'owner'), $table, true);
+    $activeChecked = $active ? ' checked' : '';
+    $uniqChecked = $uniq ? ' checked' : '';
+    $ascSelected = ($dir === 'ASC') ? ' selected' : '';
+    $descSelected = ($dir === 'DESC') ? ' selected' : '';
 
-    <tr>
-    <td >
-        <input type="text" size="20" maxlength="31" name="def_index_name" id="def_index_name" value="<?php echo htmlspecialchars((string) $name, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" class="form-control">
-    </td>
-    <td >
-      <?php echo get_table_selectlist('def_index_table', array('noviews', 'owner'), $table, true);    ?>
-    </td>
-    <td align="center" >
-      <input type="checkbox" name="def_index_activ" id="def_index_activ" <?php if ($active) {    echo 'checked';}    ?>>
-    </td>
-    <td align="center" >
-      <input type="checkbox" name="def_index_uniq" id="def_index_uniq" <?php if ($uniq) { echo 'checked'; } ?> >
-    </td>
-    <td align="center" >
-      <select name="def_index_dir" id="def_index_dir" class="form-control">
-        <option<?php if ($dir == 'ASC') {    echo ' selected';}    ?>> ASC
-        <option<?php if ($dir == 'DESC') {    echo ' selected';}    ?>> DESC
-      </select>
-    </td>
-    <td >
-        <input type="text" size="30" maxlength="128" name="def_index_segs" id="def_index_segs" value="<?php echo htmlspecialchars((string) $segs, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); ?>" class="form-control">
-    </td>
-  </tr>
-</table>
-<?php
-
+    return "    <h5>{$safeTitle}</h5>\n"
+        ."<table class=\"table table-bordered table-hover\">\n"
+        ."    <thead>\n"
+        ."  <tr>\n"
+        .'    <th><label for="def_index_name">'.htmlspecialchars((string) ($acc_strings['Name'] ?? 'Name'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</label></th>\n"
+        .'    <th><label for="def_index_table">'.htmlspecialchars((string) ($acc_strings['Table'] ?? 'Table'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</label></th>\n"
+        .'    <th align="center"><label for="def_index_activ">'.htmlspecialchars((string) ($acc_strings['Active'] ?? 'Active'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</label></th>\n"
+        .'    <th align="center"><label for="def_index_uniq">'.htmlspecialchars((string) ($acc_strings['Unique'] ?? 'Unique'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</label></th>\n"
+        .'    <th align="center"><label for="def_index_dir">'.htmlspecialchars((string) ($acc_strings['Sort'] ?? 'Sort'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</label></th>\n"
+        .'    <th><label for="def_index_segs">'.htmlspecialchars((string) ($acc_strings['ColExpl'] ?? 'Columns'), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')."</label></th>\n"
+        ."  </tr>\n"
+        ."    </thead>\n"
+        ."    <tr>\n"
+        ."    <td>\n"
+        ."        <input type=\"text\" size=\"20\" maxlength=\"31\" name=\"def_index_name\" id=\"def_index_name\" value=\"{$safeName}\" class=\"form-control\">\n"
+        ."    </td>\n"
+        ."    <td>\n"
+        ."      {$tableSelect}\n"
+        ."    </td>\n"
+        ."    <td align=\"center\">\n"
+        ."      <input type=\"checkbox\" name=\"def_index_activ\" id=\"def_index_activ\"{$activeChecked}>\n"
+        ."    </td>\n"
+        ."    <td align=\"center\">\n"
+        ."      <input type=\"checkbox\" name=\"def_index_uniq\" id=\"def_index_uniq\"{$uniqChecked}>\n"
+        ."    </td>\n"
+        ."    <td align=\"center\">\n"
+        ."      <select name=\"def_index_dir\" id=\"def_index_dir\" class=\"form-control\">\n"
+        ."        <option{$ascSelected}>ASC</option>\n"
+        ."        <option{$descSelected}>DESC</option>\n"
+        ."      </select>\n"
+        ."    </td>\n"
+        ."    <td>\n"
+        ."        <input type=\"text\" size=\"30\" maxlength=\"128\" name=\"def_index_segs\" id=\"def_index_segs\" value=\"{$safeSegs}\" class=\"form-control\">\n"
+        ."    </td>\n"
+        ."  </tr>\n"
+        ."</table>\n";
 }
 
 //
@@ -327,42 +343,12 @@ function get_index_table($indices, $order, $dir)
     $name_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=name');
     $table_url = url_session($_SERVER['SCRIPT_NAME'].'?idxorder=1&order=table');
 
-    if ($order == 'name') {
-        $name_title = ($dir == 'ASC') ? '*&nbsp;'.$acc_strings['Name'] : $acc_strings['Name'].'&nbsp;*';
-        $table_title = $acc_strings['Table'];
-    } else {
-        $name_title = $acc_strings['Name'];
-        $table_title = ($dir == 'ASC') ? '*&nbsp;'.$acc_strings['Table'] : $acc_strings['Table'].'&nbsp;*';
-    }
-
-    $html = "<table class=\"table table-bordered table-hover\">\n"
-           ."  <tr align=\"left\">\n"
-           .'    <th class="detail"><a href="'.$name_url.'">'.$name_title."</a></th>\n"
-           .'    <th class="detail">'.$acc_strings['Active']."</th>\n"
-           .'    <th class="detail">'.$acc_strings['Unique']."</th>\n"
-           .'    <th class="detail">'.$acc_strings['Sort']."</th>\n"
-           .'    <th class="detail"><a href="'.$table_url.'">'.$table_title."</a></th>\n"
-           .'    <th class="detail">'.$acc_strings['Columns']."</th>\n"
-           ."  </tr>\n";
-
-    foreach ($indices as $iname => $index) {
-        $uniq_flag = ($index['uniq'] == true)   ? $acc_strings['Yes'] : $acc_strings['No'];
-        $active_flag = ($index['active'] == true) ? $acc_strings['Yes'] : $acc_strings['No'];
-        $segs = implode(',&nbsp;', array_map('fb_escape_html', $index['seg']));
-
-        $html .= "  <tr>\n"
-                .'    <td class="detail">'.fb_escape_html($iname)."</td>\n"
-                .'    <td align="center" class="detail">'.$active_flag."</td>\n"
-                .'    <td align="center" class="detail">'.$uniq_flag."</td>\n"
-                .'    <td class="detail">'.fb_escape_html($index['dir'])."</td>\n"
-                .'    <td class="detail">'.fb_escape_html($index['table'])."</td>\n"
-                .'    <td class="detail">'.$segs."</td>\n"
-                ."  </tr>\n";
-    }
-
-    $html .= "</table>\n";
-
-    return $html;
+    return \FirebirdWebAdmin\Database\IndexHelper::renderIndexTable(
+        is_array($indices) ? $indices : array(),
+        (string) $order,
+        (string) $dir,
+        (string) $name_url,
+        (string) $table_url,
+        is_array($acc_strings) ? $acc_strings : array()
+    );
 }
-
-?>

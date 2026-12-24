@@ -33,11 +33,9 @@ final class AccessoriesPanelRenderer
                 $buttonStrings = is_array($vars['button_strings'] ?? null) ? $vars['button_strings'] : [];
 
                 if (isset($vars['index_add_flag'])) {
-                    $indexDef = PanelRenderer::capture(static function () use ($accStrings): void {
-                        if (function_exists('index_definition')) {
-                            index_definition(null, (string) ($accStrings['CreateIdx'] ?? 'Create Index'));
-                        }
-                    });
+                    $indexDef = function_exists('index_definition')
+                        ? (string) index_definition(null, (string) ($accStrings['CreateIdx'] ?? 'Create Index'))
+                        : '';
                     return [
                         'html' => $env->render('panels/acc_index.html.twig', [
                             'mode' => 'add',
@@ -51,11 +49,9 @@ final class AccessoriesPanelRenderer
 
                 $modIndex = (string) ($vars['s_mod_index'] ?? '');
                 if ($modIndex !== '') {
-                    $indexDef = PanelRenderer::capture(static function () use ($modIndex, $accStrings): void {
-                        if (function_exists('index_definition')) {
-                            index_definition($modIndex, sprintf((string) ($accStrings['ModIdx'] ?? 'Modify %s'), $modIndex));
-                        }
-                    });
+                    $indexDef = function_exists('index_definition')
+                        ? (string) index_definition($modIndex, sprintf((string) ($accStrings['ModIdx'] ?? 'Modify %s'), $modIndex))
+                        : '';
                     return [
                         'html' => $env->render('panels/acc_index.html.twig', [
                             'mode' => 'mod',
