@@ -956,5 +956,9 @@ class ArchitectureTest extends TestCase
         $this->assertTrue(SqlResultFormatter::shouldPersistScript("SELECT 1\nFROM RDB\$DATABASE", 10));
         $this->assertFalse(SqlResultFormatter::shouldPersistScript("a\nb\nc\nd", 2));
         $this->assertTrue(SqlResultFormatter::shouldPersistScript("a\nb\nc\nd", 0));
+
+        // RedirectValidator preserves safe relative .php#fragment targets (e.g. sql_export -> data.php#dt_export)
+        $this->assertSame('data.php#dt_export', RedirectValidator::safeTarget('data.php#dt_export'));
+        $this->assertSame('database.php', RedirectValidator::safeTarget('data.php#bad space'));
     }
 }

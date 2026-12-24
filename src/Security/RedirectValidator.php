@@ -37,8 +37,8 @@ final class RedirectValidator
             return $clean;
         }
 
-        // Allow simple relative script filenames like "sql.php" or "database.php?a=1"
-        if (preg_match('/^[A-Za-z0-9._-]+\.php(?:\?[^\s]*)?$/', $clean) === 1) {
+        // Allow simple relative script filenames like "sql.php", "database.php?a=1", or "data.php#dt_export"
+        if (preg_match('/^[A-Za-z0-9._-]+\.php(?:\?[^\s#]*)?(?:#[A-Za-z0-9_-]+)?$/', $clean) === 1) {
             return $clean;
         }
 

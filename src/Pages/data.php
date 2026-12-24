@@ -217,8 +217,12 @@ if (isset($_POST['dt_enter_ready'])  ||
 if (have_panel_permissions($s_login['user'], 'dt_export', true)) {
     include_once './inc/export.inc.php';
 
-    if (empty($s_export)) {
-        $s_export = get_export_defaults();
+    if (empty($s_export) || empty($s_export['format'])) {
+        $defaults = get_export_defaults();
+        if (isset($s_export['source']) && is_array($s_export['source'])) {
+            $defaults['source'] = array_merge($defaults['source'], $s_export['source']);
+        }
+        $s_export = $defaults;
     }
 
     // set default values for general options and selected format options

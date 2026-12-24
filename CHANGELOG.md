@@ -5,7 +5,8 @@
 * [architecture:] Extracted two more typed PSR-4 services analyzed at PHPStan Level 8:
   * `FirebirdWebAdmin\Database\CsvImportPlanner` — builds column-aligned parameterized `INSERT` plans skipping binary BLOBs & computed columns and normalizes `fgetcsv()` rows (delegated from `src/Pages/data.php`).
   * `FirebirdWebAdmin\View\SqlResultFormatter` — renders escaped Bootstrap 5 SQL result tables and manages circular SQL history buffer pointers & persistence limits (delegated from `src/Pages/sql.php`).
-* [bugfix:] Fixed 5 legacy CSV import, SQL page, and data entry bugs:
+* [bugfix:] Fixed 7 legacy CSV import, SQL export redirect, SQL page, and data entry bugs:
+  * Fixed `RedirectValidator::safeTarget()` (`src/Security/RedirectValidator.php`) rejecting relative `.php#fragment` URLs (such as `data.php#dt_export` from `sql_output`'s Export button) and fixed `src/Pages/data.php` failing to hydrate `get_export_defaults()` when `$s_export` was partially pre-populated with only `source` from `sql.php` — both caught directly by the new `sql_export_0` Playwright E2E test.
   * Fixed misaligned `$blob_fields` / `$null_fields` indices in CSV import (`src/Pages/data.php`) when tables contain binary BLOBs or computed columns, guarded empty CSV lines & missing columns, and HTML-escaped `$itable` in the import summary message.
   * Fixed `empty('0')` coercing `'0'` VARCHAR values to `NULL` during row insertion (`dt_enter` in `src/Pages/data.php`) by delegating to `SystemTableHelper::normalizeScalarEditValue()`.
   * Guarded `$_FILES['sql_file']['tmp_name']` and replaced raw `exit()` on unauthorized `sql_run` in `src/Pages/sql.php` with a clean PSR-7 HTTP 403 response under Slim 4.

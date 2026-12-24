@@ -276,7 +276,7 @@ Staged strangler-fig migration from procedural PHP + global session soup to a cl
 
 ## Phase 22 — CsvImportPlanner, SqlResultFormatter & Live CSV Import E2E (`v4.16.0`)
 
-- [x] **Extract `CsvImportPlanner` & `SqlResultFormatter`, Fix CSV Index Alignment & Add CSV Import E2E (`v4.16.0`)**
+- [x] **Extract `CsvImportPlanner` & `SqlResultFormatter`, Fix CSV/Redirect Bugs & Add CSV Import E2E (`v4.16.0`)**
   - Extracted `FirebirdWebAdmin\Database\CsvImportPlanner` and `FirebirdWebAdmin\View\SqlResultFormatter` (PHPStan Level 8) from `src/Pages/data.php` and `src/Pages/sql.php`.
-  - Fixed misaligned CSV import BLOB/nullable column indices when binary BLOBs or computed columns exist, `empty('0')` on `dt_enter` VARCHAR inserts, unguarded `$_FILES['sql_file']`, raw `exit()` 403 under Slim 4, and added `COMPOSER_AUTH` in `.github/workflows/phpunit.yml`.
+  - Fixed `RedirectValidator::safeTarget()` rejecting `data.php#dt_export` fragments and partial `$s_export` hydration in `data.php`, misaligned CSV import BLOB/nullable column indices, `empty('0')` on `dt_enter` VARCHAR inserts, unguarded `$_FILES['sql_file']`, raw `exit()` 403 under Slim 4, and added `COMPOSER_AUTH` in `.github/workflows/phpunit.yml`.
   - Expanded live Playwright E2E coverage for live CSV Import (`dt_import` + text BLOB) and `sql_output` Export redirect (`sql_export_0` → `dt_export`) across Chromium, Firefox, and WebKit.
